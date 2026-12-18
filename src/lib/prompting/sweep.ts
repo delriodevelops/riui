@@ -1,4 +1,5 @@
 import type { Asset, Bible } from "@/lib/domain/types";
+import { lightFor } from "./light";
 import { EMPTY_BIBLE } from "@/lib/domain/types";
 import type { VideoModel } from "@/lib/providers/catalog";
 import { IF_ANY, MUSIC_TAIL, NO_TEXT_SHORT, NO_TEXT_VIDEO } from "./blocks";
@@ -57,7 +58,7 @@ export function compileSweep(asset: Asset, model: VideoModel, bible: Bible = EMP
     `THE PLACE: ${sentence(asset.description)}${asset.scale ? ` Size: ${asset.scale.trim().replace(/\.?$/, ".")}` : ""}${asset.locks.length ? ` ${asset.locks.map(sentence).join(" ")}` : ""}`,
     bible.geography && `GEOGRAPHY, fixed as the camera turns: ${sentence(bible.geography)}`,
     "The place is completely empty for the whole turn: no people, no animals, no vehicles, nothing that walks or drives through. Only what the air moves may move — leaves, petals, water — slowly. Every object keeps its place; nothing appears or disappears between one turn of the camera and the next.",
-    bible.light && `LIGHT: ${sentence(bible.light)} The light direction stays fixed in the world, so it swings across the frame as the camera turns.`,
+    lightFor(bible) && `LIGHT: ${sentence(lightFor(bible))} The light direction stays fixed in the world, so it swings across the frame as the camera turns.`,
     bible.look && sentence(bible.look),
     `AUDIO: only the room tone of the place. Nobody speaks. ${MUSIC_TAIL}`,
     happy &&

@@ -29,6 +29,7 @@ const shotFields = {
   duration: { type: "number" },
   assetIds: { ...strArr, description: "Ids o @slugs de los assets que salen en el plano" },
   view: { type: "string", enum: ["master", "reverse"] },
+  lightState: { type: "string", description: "Nombre del estado de luz de la biblia para este plano (lightStates). Vacío = el primero." },
   propStates: { type: "object", additionalProperties: { type: "string" }, description: "assetId → estado en este plano (en inglés). Para un personaje ausente: dónde está." },
   dialogue: {
     type: "array",
@@ -67,7 +68,22 @@ export const TOOLS: ToolSpec[] = [
   {
     name: "update_bible",
     description: "Actualiza la biblia (look, luz, mapa del lugar con distancias fijas, reglas, lo que nunca debe pasar). Textos en inglés salvo la logline.",
-    parameters: { type: "object", properties: { logline: str, look: str, light: str, geography: str, rules: strArr, forbidden: strArr } },
+    parameters: {
+      type: "object",
+      properties: {
+        logline: str,
+        look: str,
+        light: { type: "string", description: "Luz común a todos los planos (en inglés). Si la luz cambia durante la película, aquí solo lo común y cada estado en lightStates." },
+        lightStates: {
+          type: "array",
+          description: "Estados de luz cuando cambia durante la película (farolillos encendidos → apagados). Cada plano elige el suyo con lightState; el primero es el de las referencias y la plancha.",
+          items: { type: "object", required: ["name", "light"], properties: { name: str, light: { type: "string", description: "La luz de este estado, en inglés" }, transition: { type: "boolean", description: "true si la luz cambia DURANTE el plano (se apagan los farolillos): el texto dice cómo empieza y cómo acaba" } } },
+        },
+        geography: str,
+        rules: strArr,
+        forbidden: strArr,
+      },
+    },
   },
   {
     name: "create_asset",
@@ -120,6 +136,7 @@ const ShotInput = z
     duration: z.number().min(1).max(60),
     assetIds: z.array(z.string()),
     view: z.string(),
+    lightState: z.string(),
     propStates: z.record(z.string(), z.string()),
     dialogue: z.array(z.object({ assetId: z.string(), line: z.string(), delivery: z.string().optional() })),
     notes: z.string(),
@@ -209,7 +226,10 @@ export async function runTool(projectId: string, name: string, rawArgs: Record<s
       return { result: p ? summary(p, lib.assets) : "no encontrado" };
     }
     case "update_bible": {
-      const patch = z.object({ logline: z.string(), look: z.string(), light: z.string(), geography: z.string(), rules: z.array(z.string()), forbidden: z.array(z.string()) }).partial().parse(args);
+      const patch = z
+        .object({ logline: z.string(), look: z.string(), light: z.string(), lightStates: z.array(z.object({ name: z.string().min(1), light: z.string(), transition: z.boolean().optional() })), geography: z.string(), rules: z.array(z.string()), forbidden: z.array(z.string()) })
+        .partial()
+        .parse(args);
       await updateProject(projectId, (p) => void Object.assign(p.bible, patch));
       return { result: "ok", changed: "biblia" };
     }

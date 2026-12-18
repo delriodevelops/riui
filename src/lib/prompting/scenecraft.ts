@@ -1,4 +1,5 @@
-import type { Asset, Bible } from "@/lib/domain/types";
+import type { Asset, Bible, Shot } from "@/lib/domain/types";
+import { lightFor } from "./light";
 import { DEFAULT_FINISH, NO_TEXT_IMAGE } from "./blocks";
 import {
   absentCharacters,
@@ -40,9 +41,10 @@ function peopleParagraph(ctx: PromptContext): string {
   return out.join(" ");
 }
 
-function lightParagraph(bible: Bible): string {
+function lightParagraph(bible: Bible, shot?: Shot): string {
+  const light = lightFor(bible, shot);
   return joinParas(
-    bible.light && sentence(bible.light),
+    light && sentence(light),
     bible.geography && `The place is fixed and identical in every shot: ${sentence(bible.geography)}`,
     bible.rules.length > 0 && bible.rules.map(sentence).join(" "),
   ).replace(/\n\n/g, " ");
@@ -77,7 +79,7 @@ export function compileKeyframe(ctx: PromptContext): { prompt: string; refs: Ref
     framing,
     NO_TEXT_IMAGE,
     joinParas(referenceParagraph(refs), peopleParagraph(ctx)).replace(/\n\n/g, " "),
-    lightParagraph(project.bible),
+    lightParagraph(project.bible, shot),
     shot.notes && sentence(shot.notes),
     project.bible.look ? sentence(project.bible.look) : DEFAULT_FINISH,
   );
@@ -93,7 +95,7 @@ export function compileLocationPlate(asset: Asset, bible: Bible, view: "master" 
     NO_TEXT_IMAGE,
     asset.locks.length > 0 && asset.locks.map(sentence).join(" "),
     "No people anywhere, no luggage, nothing left behind.",
-    bible.light && sentence(bible.light),
+    lightFor(bible) && sentence(lightFor(bible)),
     bible.look ? sentence(bible.look) : DEFAULT_FINISH,
   );
 }

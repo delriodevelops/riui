@@ -479,3 +479,4 @@ a.ref:hover .ref__img, a.ref:focus-visible .ref__img { outline: 2px solid var(--
 .budget__table td:nth-child(2), .budget__table td:nth-child(3) { text-align: right; padding-left: 12px; white-space: nowrap; }
 .budget__plan { display: grid; gap: 6px; padding: 10px 12px; border-radius: 8px; background: var(--subtle); }
 .budget__tip { margin: 0; }
+.light-state { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }

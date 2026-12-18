@@ -4,7 +4,15 @@ import { SHOT_SIZES, type ShotSize } from "@/lib/domain/types";
 const sizes = SHOT_SIZES.map((s) => s.id) as [ShotSize, ...ShotSize[]];
 
 export const BiblePatch = z
-  .object({ logline: z.string(), look: z.string(), light: z.string(), geography: z.string(), rules: z.array(z.string()), forbidden: z.array(z.string()) })
+  .object({
+    logline: z.string(),
+    look: z.string(),
+    light: z.string(),
+    lightStates: z.array(z.object({ name: z.string(), light: z.string(), transition: z.boolean().optional() })),
+    geography: z.string(),
+    rules: z.array(z.string()),
+    forbidden: z.array(z.string()),
+  })
   .partial();
 
 export const SettingsPatch = z
@@ -35,6 +43,7 @@ export const ShotPatch = z
     duration: z.number().min(1).max(60),
     assetIds: z.array(z.string()),
     view: z.string(),
+    lightState: z.string(),
     propStates: z.record(z.string(), z.string()),
     dialogue: z.array(z.object({ assetId: z.string(), line: z.string(), delivery: z.string().optional(), audioMediaId: z.string().optional() })),
     editOf: z.string().nullable(),

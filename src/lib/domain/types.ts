@@ -98,12 +98,31 @@ export interface DialogueLine {
   audioMediaId?: string;
 }
 
+export interface LightState {
+  /** Short name the shots refer to, e.g. "lanterns on". */
+  name: string;
+  /** What the light is in this state, in English. */
+  light: string;
+  /**
+   * The light changes during the shot (lanterns going out): its text says how,
+   * the keyframe takes the opening instant and video prompts stop saying the
+   * light never changes.
+   */
+  transition?: boolean;
+}
+
 export interface Bible {
   logline: string;
   /** Look and finish, verbatim in every image prompt. */
   look: string;
-  /** Light and time of day, verbatim in every prompt. Never changes between shots. */
+  /** Light and time of day shared by every shot, verbatim in every prompt. */
   light: string;
+  /**
+   * When the light changes during the film (lanterns go out), one entry per
+   * state; each shot names its own (Shot.lightState) and gets only that one.
+   * The first is the master look used by references, plates and sweeps.
+   */
+  lightStates?: LightState[];
   /**
    * Fixed map of the location with world-anchored positions and distances.
    * Lesson learned: character-relative directions ("her right") flip between
@@ -178,6 +197,8 @@ export interface Shot {
   assetIds: string[];
   /** Which location view the shot uses ("master", "reverse"). */
   view: string;
+  /** Name of the bible light state for this shot; empty = the first one. */
+  lightState?: string;
   /** State of each prop in this shot (assetId -> state), e.g. envelope: "in her hands". */
   propStates: Record<string, string>;
   /** Build the keyframe as an edit of another shot's keyframe (Target / Change / Protected). */

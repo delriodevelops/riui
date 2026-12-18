@@ -22,6 +22,17 @@ export function faceOnly(description: string): string {
   return (kept.length ? kept : sentences).join(" ");
 }
 
+/**
+ * Station 2 dresses the face from the attached reference: only the wardrobe
+ * sentences, so the text never redescribes (and fights) the face. Keeps
+ * everything if the description has no wardrobe sentence.
+ */
+export function wardrobeOnly(description: string): string {
+  const sentences = description.match(/[^.!?]+[.!?]*/g)?.map((x) => x.trim()).filter(Boolean) ?? [];
+  const kept = sentences.filter((x) => WARDROBE.test(x));
+  return (kept.length ? kept : sentences).join(" ");
+}
+
 export function compileFaceLock(asset: Asset): string {
   return joinParas(
     `A chest-up character reference photograph of one person, head dead-on to camera, squared and level, eyes directly into the lens, neutral relaxed expression, lips closed. ${sentence(faceOnly(asset.description))}`,
@@ -36,7 +47,7 @@ export function compileOutfit(asset: Asset): string {
   return joinParas(
     "A full-body character reference of the same person as the attached face reference, standing relaxed, body angled about twenty degrees, eyes to camera, framed head to toe with the footwear entirely in frame.",
     "The face, bone structure, skin tone and hair come only from the attached face reference; its top and its lighting are not used.",
-    `The outfit: ${sentence(asset.description)}`,
+    `The outfit: ${sentence(wardrobeOnly(asset.description))}`,
     asset.locks.length > 0 && asset.locks.map(sentence).join(" "),
     GREY_BACKDROP,
     NO_TEXT_IMAGE,

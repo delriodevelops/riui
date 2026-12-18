@@ -289,6 +289,21 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
                 <option value="reverse">Contraplano</option>
               </select>
             )}
+            {(project.bible.lightStates?.length ?? 0) > 1 && (
+              <select
+                className="select select--sm"
+                value={project.bible.lightStates!.find((l) => l.name.toLowerCase() === shot.lightState?.toLowerCase())?.name ?? project.bible.lightStates![0].name}
+                onChange={(e) => set({ lightState: e.target.value })}
+                aria-label="Luz del plano"
+                title="Estado de luz de la biblia: el prompt lleva solo este"
+              >
+                {project.bible.lightStates!.map((l) => (
+                  <option key={l.name} value={l.name}>
+                    Luz: {l.name}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
         </div>
 

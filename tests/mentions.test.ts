@@ -90,3 +90,14 @@ test("the face lock keeps identity and leaves the wardrobe for the outfit", asyn
   // Nothing left without wardrobe: keep the whole description rather than nothing.
   assert.equal(faceOnly("A long grey wool coat."), "A long grey wool coat.");
 });
+
+test("the outfit dresses the attached face without redescribing it", async () => {
+  const { compileOutfit } = await import("@/lib/prompting/castkit");
+  const lucia = {
+    ...ASSETS[0],
+    description: "A woman, 165 cm, olive skin with faint freckles, dark brown eyes, a blunt black bob. A mustard-yellow raincoat over a charcoal sweater, black jeans, white trainers.",
+  };
+  const p = compileOutfit(lucia);
+  assert.match(p, /The outfit: A mustard-yellow raincoat/);
+  assert.ok(!/freckles|dark brown eyes|black bob/.test(p), p);
+});
