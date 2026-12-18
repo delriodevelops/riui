@@ -55,3 +55,31 @@ Prompt de la cara de Marta tras el arreglo:
 - **Presupuesto de HANAMI** con el catálogo: $7,20 conocidos (barrido $1,03 y 60 s de vídeo $6,17) + 25 imágenes con Nano Banana Pro, que no tiene precio publicado (con Nano Banana 3 serían ~$0,84) + 470 créditos de voz.
 - Gastado: 0 €.
 - Capturas: `02_ajustes-saldos.png`, `03_presupuesto-y-saldos.mp4`, `04_presupuesto-inicio.png`.
+
+## Día 1, bloque 3: referencias, luz por plano y que nadie se quede quieto
+
+**Caras (Nano Banana Pro).** Lucía, Dani y Marta, a la primera. → `05_tres-caras-generando.mp4`, `06_tres-caras.png`
+
+**Dos fallos del motor, pillados al leer los prompts antes de pagar:**
+- El vestuario volvía a describir la cara. Ahora el prompt de vestuario solo lleva la ropa (`wardrobeOnly`).
+- La plancha mezclaba farolillos encendidos y apagados. Nacen los **estados de luz**: una luz común y, por separado, «lanterns on», «lanterns off» y «lanterns going out» (este último cambia durante el plano 5). Cada plano elige el suyo. → `07_estados-de-luz.png`, `08_luz-del-plano.png`
+
+**Plancha, vestuarios y atrezo (Seedream 5 Pro).** Siete imágenes. → `09_lote-referencias-generando.mp4`, `10_recursos-con-referencias.png`
+- La plancha respeta el mapa: canal y farolillos a la izquierda, puestos a la derecha, torii al fondo.
+- Los vestuarios mantienen la cara de cada uno.
+- El kitsune salió sobre un torii de juguete. La descripción decía dónde estaba. Se quitó y se repitió: el torii desapareció, pero los ojos siguen encendidos. Se queda así, porque el plano 11 controla cuándo se encienden.
+
+**Hojas (Nano Banana Pro).** Las tres, bien: cara y vestuario coinciden y el reloj de Dani está en la muñeca correcta en las dos vistas.
+
+**Barrido 360° (Seedance 2.5, ~0,51 $).** Gira unos 180° hacia la izquierda, a velocidad irregular, y luego se confunde y vuelve a la vista principal.
+- RIUI ahora acepta el segundo real de cada ángulo, y se guardan solo los 5 filmados: 0°, 315°, 270°, 225° y 180°.
+- → `11_hojas-y-barrido-generando.mp4`, `12_barrido-fallido-cada-0-25s.jpg`, `13_barrido-con-sus-angulos.png`
+
+**Nadie quieto mientras otro actúa** (petición del usuario):
+- Con dos o más personas, el prompt de vídeo pide que todos respiren, se muevan y reaccionen a su ritmo.
+- El linter avisa, con el nombre, de quien sale sin acción propia.
+- Se reescribieron 8 planos con la acción, la microacción y la microexpresión de cada uno, con segundos.
+
+**Gastado en Krea:** 3 caras + 8 imágenes de Seedream + 3 hojas, todas sin precio publicado, y el barrido (~0,51 $).
+
+**Siguiente:** los fotogramas de los 12 planos.
