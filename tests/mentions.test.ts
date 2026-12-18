@@ -79,3 +79,14 @@ test("to-do list: face without outfit asks for the outfit, a speaker without voi
   const empty = todos({ ...project([]), script: "", assetIds: [] }, map);
   assert.equal(empty[0].id, "script");
 });
+
+test("the face lock keeps identity and leaves the wardrobe for the outfit", async () => {
+  const { compileFaceLock, faceOnly } = await import("@/lib/prompting/castkit");
+  const desc = "A woman, 165 cm, olive skin, a black bob with a fringe. A mustard-yellow raincoat, open, hood down; black jeans, white trainers. A cream instant camera hangs at her chest.";
+  assert.equal(faceOnly(desc), "A woman, 165 cm, olive skin, a black bob with a fringe.");
+  const face = compileFaceLock({ ...elena, description: desc });
+  assert.ok(!/raincoat|instant camera|jeans/.test(face));
+  assert.match(face, /plain neutral top/);
+  // Nothing left without wardrobe: keep the whole description rather than nothing.
+  assert.equal(faceOnly("A long grey wool coat."), "A long grey wool coat.");
+});

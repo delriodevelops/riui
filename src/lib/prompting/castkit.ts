@@ -8,9 +8,23 @@ import { joinParas, sentence } from "./context";
  * (skills/castkit-v1/SKILL.md). Wardrobe is approved in text before generating.
  */
 
+/** Words that mark a sentence as wardrobe or a carried object, not the face or body. */
+const WARDROBE = /\b(wear(s|ing)?|outfit|dress(ed)?|coat|raincoat|jacket|blazer|hoodie|hood|shirt|t-shirt|blouse|sweater|jumper|cardigan|vest|top|jeans|trousers|pants|shorts|skirt|yukata|kimono|obi|sash|uniform|socks|tabi|shoes|trainers|sneakers|boots|sandals|geta|heels|hat|cap|scarf|towel|gloves?|belt|bag|backpack|strap|camera|watch|necklace|earrings?|bracelet|ring|glasses|sunglasses|apron|cloak|armou?r)\b/i;
+
+/**
+ * Station 0 locks identity only: the description minus its wardrobe sentences,
+ * so the face lock never fights its own "plain neutral top" (castkit: the
+ * outfit comes at station 2). Keeps everything if nothing would be left.
+ */
+export function faceOnly(description: string): string {
+  const sentences = description.match(/[^.!?]+[.!?]*/g)?.map((x) => x.trim()).filter(Boolean) ?? [];
+  const kept = sentences.filter((x) => !WARDROBE.test(x));
+  return (kept.length ? kept : sentences).join(" ");
+}
+
 export function compileFaceLock(asset: Asset): string {
   return joinParas(
-    `A chest-up character reference photograph of one person, head dead-on to camera, squared and level, eyes directly into the lens, neutral relaxed expression, lips closed. ${sentence(asset.description)}`,
+    `A chest-up character reference photograph of one person, head dead-on to camera, squared and level, eyes directly into the lens, neutral relaxed expression, lips closed. ${sentence(faceOnly(asset.description))}`,
     "A plain neutral top with no logos. No jewelry, no makeup beyond natural skin.",
     GREY_BACKDROP,
     "Flat, soft, even frontal light with no shadows on the face. Every facial plane, the eyes, brows, nose, lips and hairline read at maximum detail.",

@@ -91,7 +91,7 @@ export function shotRefs(ctx: PromptContext): RefSlot[] {
 /** Asset text that travels into every prompt the asset appears in. */
 export function assetLine(a: Asset, state?: string): string {
   const parts = [a.description.trim()];
-  if (a.scale) parts.push(`Size: ${a.scale}.`);
+  if (a.scale) parts.push(`Size: ${a.scale.trim().replace(/\.?$/, ".")}`);
   if (a.locks.length) parts.push(a.locks.map((l) => l.replace(/\.?$/, ".")).join(" "));
   if (state) parts.push(`In this shot: ${state.replace(/\.?$/, ".")}`);
   return parts.filter(Boolean).join(" ");
