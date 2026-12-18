@@ -37,10 +37,10 @@ export const DEFAULT_FINISH =
 
 /** shotcaller slot 2. The render quad is always all four. */
 export const STYLE_PREFIX = [
-  "Style: 8K photorealism, real organic film grain and halation, high dynamic range, large-format film look. NOT a 3D render, NOT a game engine, NOT a game-cutscene aesthetic, NOT a cartoon.",
-  "Texture: matte non-reflective surfaces, lived-in worn materials, organic grain, no digital gloss, no plastic sheen.",
+  "Style: 8K large-format photorealism, organic film grain, halation and HDR. No CGI, game engine, cutscene or cartoon.",
+  "Texture: matte worn surfaces without digital gloss or plastic sheen.",
   "Skin: pore-level realism, fine vellus hair, natural asymmetry, no smoothing, no retouching.",
-  "Technical: real-time 24fps, true 180-degree shutter with a real 1/48 second exposure on every frame, genuine photographic motion blur, each frame blending smoothly into the next. No flicker, no warping, no morphing, no frame interpolation, no frame blending, no ghosting, no high-shutter video crispness.",
+  "Technical: real-time 24 fps, 180° shutter at 1/48 s, genuine motion blur. No flicker, warping, morphing, interpolation, frame blending, ghosting or high-shutter crispness.",
 ].join("\n\n");
 
 /** shotcaller slot 11 (no fog: air is density; vapor only from a source in frame). */
@@ -53,11 +53,11 @@ export const PHYSICS =
 
 /** shotcaller music suppression tail: every diegetic prompt closes its audio on it. */
 export const MUSIC_TAIL =
-  "No music, no score, no singing, no humming, no laugh track, no ambient pad, no swell, no drone, no rising tone, no added foley beyond what is physically in frame, no voices off-frame.";
+  "No music, score, singing, humming, laugh track, ambient pad, swell, drone, rising tone, added foley or off-screen voices.";
 
 /** shotcaller slot 16 closing tail. */
 export const SKIN_TAIL =
-  "Skin reads true cinematic matte — zero shine on forehead, nose bridge, cheekbones and collarbones, real fine even pore texture, peach fuzz at the jaw and hairline, rendering true and natural, never plastic — no blemishes, fine flattering texture. No CGI, no rendered look, no digital cleanliness, no AI smoothness, no frozen posing, no stabilized glide, no high-shutter crispness, no frame interpolation, no dropped frames.";
+  "Skin: natural matte forehead, nose, cheeks and collarbones, fine even pores and peach fuzz at jaw and hairline, no blemishes or plastic sheen. No CGI, no rendered look, no digital cleanliness, no AI smoothness, no frozen posing, no stabilized glide, no high-shutter crispness, no frame interpolation, no dropped frames.";
 
 /** castkit: the neutral reference background. */
 export const GREY_BACKDROP =

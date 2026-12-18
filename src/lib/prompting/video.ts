@@ -97,7 +97,7 @@ function speech(ctx: PromptContext, model: VideoModel, refs: RefSlot[]): { lines
   if (sheets.length === 1) lines.push(`${sheets[0].v} is ${voiceSheetScope(sheets[0].who)}.`);
   else if (sheets.length > 1)
     lines.push(`${sheets.map((x) => `${x.v} → ${x.who}`).join(", ")}: each video is ${voiceSheetScope("that image").replace("a video character reference", "the video character reference")}.`);
-  lines.push(SCRIPT_RULE, EYELINES, "No other voice, no voice off-frame.");
+  lines.push(SCRIPT_RULE, EYELINES);
   if (sp.audios.length) lines.push("Each line lip-syncs exactly to the @audio after it, which is that line in that person's voice.");
   if (sp.audios.length) lines.push("Every closed consonant lands as a complete, visible lip seal; the speaking mouth stays visible and readable, hands below the collarbone.");
   return { lines, silent: false };
@@ -248,7 +248,7 @@ export function compileShotcaller(ctx: PromptContext, model: VideoModel): string
   const times = cuts ? cutTimes(cuts) : [];
   const total = cuts ? times[times.length - 1][1] : d;
   const header = cuts
-    ? `${cuts.length} shots. Total ${total} seconds — ${times.map(([a, b], i) => `shot ${i + 1} runs ${fmt(a)}–${fmt(b)}s`).join(", ")}. Hard cuts between them, no transitions, no dissolves. All shots real-time, no slow motion, no speed ramping anywhere.${talk.silent ? "" : " Cuts fall between lines and never inside a word."}`
+    ? `${cuts.length} shots. Total ${total} seconds — ${times.map(([a, b], i) => `shot ${i + 1} runs ${fmt(a)}–${fmt(b)}s`).join(", ")}. Hard cuts only, no transitions or dissolves. Real-time, no slow motion or speed ramps.`
     : `1 continuous shot. Total ${d} seconds, no cuts. Real-time throughout, no slow motion, no speed ramping.`;
   const lens = cuts
     ? cuts.map((c, i) => `LENS LOCK SHOT ${i + 1} = ${(c.lens || shot.lens || "natural").replace(/\.$/, "")}, ${SIZE_EN(c.size)}.`).join(" ") + " No focal drift mid-shot."
@@ -277,7 +277,7 @@ export function compileShotcaller(ctx: PromptContext, model: VideoModel): string
     timing,
     endLine(ctx),
     !drop.has("physics") && `${PHYSICS} ${CAUSALITY}`,
-    `ACTING: natural, uneven blinking, small real micro-expressions, no frozen mask-face, no dead eyes, nobody looks into the lens.${chars.length >= 2 && !drop.has("ensemble") ? ` ${ENSEMBLE}` : ""}`,
+    `ACTING: uneven blinks, subtle expressions, alert eyes. No frozen faces or looks into the lens.${chars.length >= 2 && !drop.has("ensemble") ? ` ${ENSEMBLE}` : ""}`,
     !talk.silent && `DIALOGUE:\n${talk.lines.filter((l) => !(drop.has("eyelines") && l === EYELINES)).join("\n")}`,
     `AUDIO: fully diegetic — only the sounds of this place and of the action${talk.silent ? ". No words are spoken by anyone." : ", and the dialogue above."} ${MUSIC_TAIL}`,
     `LOCKS: the action runs in order as timed. Same identities, wardrobe, positions and light ${hasStart(ctx) ? "as the start frame " : ""}${cuts ? "across all cuts" : "for the whole take"}; every lock in ASSETS holds.${forbidden ? ` Never: ${forbidden}.` : ""} ${TAIL_ONCE}`,
