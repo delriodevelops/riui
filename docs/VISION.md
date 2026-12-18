@@ -1,0 +1,94 @@
+# Visión de producto de RIUI
+
+## En una frase
+
+**RIUI convierte un guion en un storyboard y un vídeo coherentes.** Lo hace guiando al usuario por el oficio que funciona: referencias, fotogramas por plano, QC y montaje. Los modelos de imagen, vídeo y lenguaje son intercambiables.
+
+## El problema
+
+Generar una imagen bonita con IA es fácil. Generar cinco planos seguidos donde la misma persona lleva la misma ropa en el mismo sitio, con la misma luz y con los objetos en el estado correcto es difícil. Hoy se consigue a base de oficio disperso: prompts larguísimos, skills, carpetas de referencias, hojas de cálculo y revisión a ojo. Cada modelo nuevo obliga a reaprenderlo todo.
+
+## Para quién
+
+- **Directores y directoras de animática, guionistas y creativos de agencia** que necesitan un storyboard creíble hoy y un vídeo de prueba mañana.
+- **Equipos de producción** que reutilizan personajes y escenarios entre piezas.
+- No hace falta saber escribir prompts. Hace falta saber qué plano se quiere.
+
+## Principios
+
+Ordenados: si chocan, gana el de arriba.
+
+1. **La coherencia antes que la espectacularidad.** Un plano precioso que rompe la continuidad es un plano malo. La app frena a quien vaya a romperla.
+2. **El oficio va dentro del producto.** Las buenas prácticas de [la biblia de producción](PRODUCTION_BIBLE.md) y las [skills](../skills/README.md) no son documentación aparte: son el motor que compone cada prompt y la lista que revisa cada resultado.
+3. **Los datos son la verdad; el prompt, un derivado.** Lo que el usuario edita son personajes, lugares, planos y estados. El prompt se compila a partir de eso para el modelo elegido y se puede ver y retocar, pero no es la fuente de verdad.
+4. **Los modelos son intercambiables.** Cambiar de Seedance a Kling, o de Krea a otro proveedor, no cambia el proyecto. Cada modelo declara qué sabe hacer y la app se adapta.
+5. **Un fotograma fijo por plano.** El espacio se fija en imágenes, no en texto (lección de las pruebas, §2 de la biblia).
+6. **Nunca se gasta sin que el usuario lo sepa.** Cada generación enseña su coste estimado antes de lanzarse. El asistente prepara, pero no genera por su cuenta.
+7. **Siempre se sabe dónde se está.** Tres zonas fijas (navegación, lienzo, inspector) y una timeline. Sin modales anidados ni paneles que se mueven.
+
+## Conceptos del producto
+
+| Concepto | Qué es |
+|---|---|
+| **Proyecto** | Una pieza: su guion, su biblia, sus planos y la timeline. |
+| **Biblia** | Lo que no cambia entre planos: logline, look, luz y hora, mapa del lugar con distancias y reglas de continuidad. |
+| **Biblioteca de assets** | Personajes, localizaciones, atrezo y estilos **reutilizables entre proyectos**. Cada asset tiene su descripción canónica, sus locks, su escala y sus imágenes de referencia por rol (cara, vestuario, hoja, plancha, contraplano, objeto). |
+| **Plano** | Una unidad de la timeline: tamaño, descripción, acción visible, cámara, lente, duración, qué assets salen, en qué estado está cada objeto, notas. Tiene un fotograma y un vídeo, cada uno con su historial de versiones. |
+| **Timeline** | Los planos en orden, con su duración. Se puede añadir, insertar, duplicar, reordenar y eliminar. Lo que se ve es lo que se exporta. |
+| **Workflow** | El recorrido guiado: guion → biblia → referencias → fotogramas → QC → vídeo → montaje. Enseña qué está hecho, qué falta y cuál es el siguiente paso. |
+| **Asistente** | Un copiloto que conoce la biblia de producción y las skills. Analiza el guion, propone planos, redacta descripciones, revisa continuidad y explica por qué. Funciona con cualquier modelo de lenguaje: Claude, OpenAI o cualquier endpoint compatible. Y al revés: un cliente MCP puede manejar RIUI desde fuera. |
+| **Generación** | Una llamada a un modelo: proveedor, modelo, prompt final, referencias en orden, semilla, coste y resultado. Se guarda todo para poder repetirla. |
+
+## Recorrido principal
+
+1. **Crear un proyecto** y pegar el guion.
+2. **Analizar:** el asistente extrae personajes, localización, atrezo, luz y planos. El usuario corrige.
+3. **Referencias:** para cada asset, la app propone las referencias que dicta la biblia de producción (cara → vestuario → hoja; plancha → contraplano; objetos sobre gris). Se generan o se suben. Los assets ya existentes en la biblioteca se reutilizan.
+4. **Fotogramas:** cada plano compone su prompt con las referencias en orden. El linter avisa antes de generar (nombres, direcciones relativas, gestos finos, escala sin medir…). Se genera, se compara con las versiones anteriores y se aprueba.
+5. **Vídeo:** cada plano aprobado se anima desde su fotograma con el modelo elegido y el prompt de la skill que corresponde a ese modelo.
+6. **Montaje y exportación:** timeline reproducible, storyboard en PDF y vídeo montado.
+
+## Qué no es
+
+- No es un editor de vídeo no lineal: la timeline ordena planos, no hace etalonaje fino ni mezcla de audio.
+- No es un generador de un clic: el usuario decide cada plano y la app le ayuda a decidir bien.
+- No es una web de escaparate: es una herramienta de trabajo, con interfaz sobria y sin WebGL.
+
+## Cómo sabremos que funciona
+
+Son los criterios de la prueba de Pryxon, que son también los del producto:
+
+- **Coherencia** entre planos: identidad, vestuario, lugar, luz, objetos y lógica espacial. Es lo que más pesa.
+- **El usuario final** entiende qué hacer en cada momento sin manual.
+- **Las decisiones técnicas** están explicadas (README y biblia).
+- **Código legible.**
+- **Extras:**
+  - vídeo de planos;
+  - regenerar un plano sin romper la coherencia;
+  - cambiar una referencia y propagar el cambio;
+  - detectar fallos de continuidad;
+  - exportar a PDF o vídeo;
+  - coste por plano;
+  - modelos intercambiables.
+
+## Alcance
+
+**Primera versión (entrega del 24/12):**
+- proyectos;
+- biblioteca de assets;
+- biblia;
+- planos y timeline;
+- motor de prompts con las skills;
+- linter de buenas prácticas;
+- generación de imagen y vídeo con Krea (más un proveedor simulado sin coste);
+- asistente con LLM intercambiable;
+- exportación del storyboard;
+- proyecto de ejemplo «EL ANDÉN».
+
+**Después:**
+- detector de continuidad con modelo de visión;
+- propagación automática de cambios de referencia;
+- servidor MCP completo;
+- ComfyUI local como proveedor;
+- voz con voicesheet;
+- colaboración.
