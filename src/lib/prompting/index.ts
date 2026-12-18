@@ -28,8 +28,19 @@ export interface Compiled {
 export function buildContext(project: Project, assets: Asset[] | Record<string, Asset>, shot: Shot): PromptContext {
   const map = Array.isArray(assets) ? Object.fromEntries(assets.map((a) => [a.id, a])) : assets;
   const base = shot.editOf ? project.shots.find((s) => s.id === shot.editOf) : undefined;
-  const resolved = resolveShotMentions(project, map, shot);
+  const resolved = resolveShotMentions(project, map, inheritPlaces(project, shot));
   return { project, assets: map, shot: resolved.shot, editBaseMediaId: base?.keyframe?.mediaId, setMediaId: shot.set?.status === "done" ? shot.set.mediaId : undefined, extraRefs: resolved.extraRefs, unresolvedMentions: resolved.unresolved };
+}
+
+/**
+ * A shot starts where the previous one left each person and prop (its endStates), unless it says
+ * otherwise. Only what this shot shows or keeps off screen is carried over.
+ */
+export function inheritPlaces(project: Project, shot: Shot): Shot {
+  const prev = project.shots[project.shots.findIndex((s) => s.id === shot.id) - 1];
+  const ends = prev?.endStates ?? {};
+  const carried = Object.entries(ends).filter(([id, v]) => v.trim() && !shot.propStates[id]?.trim() && (shot.assetIds.includes(id) || project.assetIds.includes(id)));
+  return carried.length ? { ...shot, propStates: { ...Object.fromEntries(carried), ...shot.propStates } } : shot;
 }
 
 /** A mention that points at nothing would reach the model as a stray word. */

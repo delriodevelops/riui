@@ -256,7 +256,17 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
     else delete next[id];
     set({ propStates: next });
   };
-  const placed = [...props, ...absent].filter((a) => shot.propStates[a.id]?.trim()).length;
+  const setEnd = (id: string, v: string) => {
+    const next = { ...(shot.endStates ?? {}) };
+    if (v.trim()) next[id] = v;
+    else delete next[id];
+    set({ endStates: next });
+  };
+  const cast = inShot.filter((a) => a.kind === "character");
+  const moving = [...cast, ...props];
+  /** Where the previous shot left each one: what this shot starts from when it says nothing. */
+  const prevEnds = project.shots[idx - 1]?.endStates ?? {};
+  const placed = [...moving, ...absent].filter((a) => (shot.propStates[a.id] ?? prevEnds[a.id])?.trim()).length;
 
   return (
     <>
@@ -391,13 +401,18 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
           </Field>
         </Disclosure>
 
-        {(props.length > 0 || absent.length > 0) && (
-          <Disclosure title="Dónde está cada cosa" peek={`${placed} de ${props.length + absent.length}`} open={open === "positions"} onToggle={() => toggle("positions")}>
-            <span className="hint">Anclado al lugar, nunca «a su derecha».</span>
-            {props.map((p) => (
-              <Field key={p.id} label={p.name}>
-                <Input value={shot.propStates[p.id] ?? ""} onCommit={(v) => setState(p.id, v)} placeholder="standing upright between her and the platform edge" />
-              </Field>
+        {(moving.length > 0 || absent.length > 0) && (
+          <Disclosure title="Dónde está cada cosa" peek={`${placed} de ${moving.length + absent.length}`} open={open === "positions"} onToggle={() => toggle("positions")}>
+            <span className="hint">Anclado al lugar y en metros, nunca «a su derecha». Dónde acaba cada uno es donde empieza en el plano siguiente.</span>
+            {moving.map((p) => (
+              <div key={p.id} className="place-pair">
+                <Field label={`${p.name}, al empezar`} hint={!shot.propStates[p.id]?.trim() && prevEnds[p.id] ? `Del plano anterior: ${prevEnds[p.id]}` : undefined}>
+                  <Input value={shot.propStates[p.id] ?? ""} onCommit={(v) => setState(p.id, v)} placeholder={prevEnds[p.id] || (p.kind === "character" ? "on the canal side, 40 m from the start" : "standing upright between her and the platform edge")} />
+                </Field>
+                <Field label={`${p.name}, al acabar`}>
+                  <Input value={shot.endStates?.[p.id] ?? ""} onCommit={(v) => setEnd(p.id, v)} placeholder={p.kind === "character" ? "on the canal side, 52 m from the start" : "where it is by the last frame"} />
+                </Field>
+              </div>
             ))}
             {absent.map((c) => (
               <Field key={c.id} label={`${c.name}, fuera de plano`}>

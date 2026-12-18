@@ -46,6 +46,7 @@ export const ShotPatch = z
     view: z.string(),
     lightState: z.string(),
     propStates: z.record(z.string(), z.string()),
+    endStates: z.record(z.string(), z.string()),
     dialogue: z.array(z.object({ assetId: z.string(), line: z.string(), delivery: z.string().optional(), audioMediaId: z.string().optional() })),
     editOf: z.string().nullable(),
     fromKeyframe: z.boolean(),

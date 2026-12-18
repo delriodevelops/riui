@@ -19,7 +19,7 @@ import {
   STYLE_PREFIX,
 } from "./blocks";
 import { SHOT_SIZES } from "@/lib/domain/types";
-import { absentCharacters, assetLine, byKind, joinParas, sentence, shotRefs, sizeEn, type PromptContext, type RefSlot } from "./context";
+import { absentCharacters, assetLine, byKind, joinParas, sentence, shotAssets, shotRefs, sizeEn, type PromptContext, type RefSlot } from "./context";
 
 /**
  * Video compilers, one per skill. Every shot is animated from its approved
@@ -119,14 +119,35 @@ const governs = (refs: RefSlot[], assetId: string) => {
 /** Screen-side lock when two or more people share the frame. */
 // HANAMI: in a multi-shot clip the camera changes side between cuts, so a frame-side lock would
 // fight the découpage; the sides are anchored to the place instead.
-const screenLock = (ctx: PromptContext) =>
-  byKind(ctx, "character").length < 2
-    ? ""
-    : ctx.shot.cuts?.length
-      ? "SCREEN POSITIONS: within each shot every person keeps their side of the frame; nobody swaps sides and the frame never mirrors or flips. Across cuts, where each person stands follows the geography of the place, never the previous frame."
-      : hasStart(ctx)
-        ? SCREEN_POSITIONS
-        : SCREEN_POSITIONS.replace("they hold in the start frame", "they take in the first frame");
+const screenLock = (ctx: PromptContext) => {
+  if (byKind(ctx, "character").length < 2) return "";
+  const base = ctx.shot.cuts?.length
+    ? "SCREEN POSITIONS: within each shot every person keeps their side of the frame; nobody swaps sides and the frame never mirrors or flips. Across cuts, where each person stands follows the geography of the place, never the previous frame."
+    : hasStart(ctx)
+      ? SCREEN_POSITIONS
+      : SCREEN_POSITIONS.replace("they hold in the start frame", "they take in the first frame");
+  const order = sideRules(ctx);
+  return order.length ? `${base} ${order.map(sentence).join(" ")}` : base;
+};
+
+/**
+ * Bible rules about who stands on which side (left / right). They are the only thing that keeps the
+ * order of the cast from one clip to the next.
+ */
+// HANAMI 07: shotcaller only took the bible rules that count things, so "raincoat by the canal, the
+// man in the middle, the yukata by the stalls" never reached Seedance and the yukata changed sides.
+export const isSideRule = (r: string) => /\b(left|right)\b/i.test(r) && !/^\s*(audio|sound|music)\b/i.test(r);
+const sideRules = (ctx: PromptContext) => ctx.project.bible.rules.filter(isSideRule);
+
+/** Where each person and prop ends up by the last frame: the next shot starts there. */
+function endLine(ctx: PromptContext): string {
+  const ends = ctx.shot.endStates ?? {};
+  const items = shotAssets(ctx)
+    .filter((a) => a.kind === "character" || a.kind === "prop")
+    .filter((a) => ends[a.id]?.trim())
+    .map((a) => `${cap(a.handle)}: ${ends[a.id].trim().replace(/\.$/, "")}.`);
+  return items.length ? `WHERE EACH ONE ENDS — CRITICAL: by the last frame, ${items.join(" ")} They get there by moving through the place as the action says; nobody jumps.` : "";
+}
 
 const isStatic = (camera: string) => !camera || /\b(locked|static|fixed|tripod|fija|fijo)\b/i.test(camera);
 
@@ -170,7 +191,7 @@ function objectRules(ctx: PromptContext): string[] {
     .map((a) => a.handle.trim().split(/\s+/).pop()!.toLowerCase());
   const absent = (t: string) => away.some((w) => new RegExp(`\\b${w}\\b`, "i").test(t));
   return ctx.project.bible.rules
-    .filter((r) => /\b(one|single|exactly|only)\b/i.test(r) && !/^\s*(audio|sound|music)\b/i.test(r))
+    .filter((r) => /\b(one|single|exactly|only)\b/i.test(r) && !/^\s*(audio|sound|music)\b/i.test(r) && !isSideRule(r))
     .map((r) => (r.match(/[^.!?]+[.!?]*/g) ?? [r]).filter((x) => !absent(x)).join("").trim())
     .filter(Boolean);
 }
@@ -254,6 +275,7 @@ export function compileShotcaller(ctx: PromptContext, model: VideoModel): string
     lightFor(project.bible, ctx.shot) && `LIGHT: ${sentence(lightFor(project.bible, ctx.shot))} ${lightIsFixed(project.bible, ctx.shot) ? "Light direction and temperature never change during the take." : "The light changes only as described, nothing else about it."}`,
     !drop.has("atmosphere") && ATMOSPHERE,
     timing,
+    endLine(ctx),
     !drop.has("physics") && `${PHYSICS} ${CAUSALITY}`,
     `ACTING: natural, uneven blinking, small real micro-expressions, no frozen mask-face, no dead eyes, nobody looks into the lens.${chars.length >= 2 && !drop.has("ensemble") ? ` ${ENSEMBLE}` : ""}`,
     !talk.silent && `DIALOGUE:\n${talk.lines.filter((l) => !(drop.has("eyelines") && l === EYELINES)).join("\n")}`,
@@ -299,6 +321,7 @@ export function compileHappydirector(ctx: PromptContext, model: VideoModel): str
     chars.length ? `PEOPLE — exactly ${chars.length} ${chars.length === 1 ? "person" : "people"} in frame. ${absentLines(ctx).join(" ")} Nobody else anywhere.` : "PEOPLE — nobody in frame.",
     project.bible.geography && `THE MAP — ${sentence(project.bible.geography)}`,
     ...stateLines(ctx).map((s) => `STATE — ${s}`),
+    endLine(ctx) && `END — ${endLine(ctx).replace(/^WHERE EACH ONE ENDS — CRITICAL: /, "")}`,
     ...project.bible.rules.map((r) => `RULE — ${sentence(r)}`),
     ...[...chars, ...props].flatMap((a) => a.locks.map((l) => `${a.kind === "character" ? "WARDROBE" : "OBJECT"} — ${sentence(l)}`)),
     lightFor(project.bible, ctx.shot) && `LIGHT — ${sentence(lightFor(project.bible, ctx.shot))}`,
@@ -410,6 +433,7 @@ export function compileMotion(ctx: PromptContext, model: VideoModel): string {
     ...project.bible.rules.map(sentence),
     ...byKind(ctx, "character").flatMap((c: Asset) => c.locks.map(sentence)),
     ...(byKind(ctx, "character").length >= 2 ? ["Every person keeps their side of the frame; nobody swaps sides.", ENSEMBLE] : []),
+    ...(endLine(ctx) ? [endLine(ctx).replace(/^WHERE EACH ONE ENDS — CRITICAL: /, "")] : []),
     CAUSALITY,
   ];
   const talk = speech(ctx, model, refs);

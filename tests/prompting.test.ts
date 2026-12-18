@@ -383,3 +383,27 @@ test("voice videos stay out of clips when the project turns voice sheets off", (
   assert.doesNotMatch(off.prompt, /@video/);
   assert.deepEqual(off.refAudios, ["m_line"], "the line still goes by its audio");
 });
+
+test("Seedance gets the bible's side rules and where each one ends; the next shot starts there", () => {
+  const two = { assetIds: ["a_elena", "a_tomas", "a_anden"], propStates: {} };
+  const s1 = shot({ id: "s1", ...two, propStates: { a_elena: "at the clock, 0 m", a_tomas: "2 m toward the train" }, endStates: { a_elena: "at the train door, 12 m", a_tomas: "beside her, nearer the edge" } });
+  const s2 = shot({ id: "s2", slug: "s2", ...two });
+  const p = project([s1, s2]);
+  p.bible = { ...p.bible, rules: [...p.bible.rules, "Seen toward the train, the woman stays on the left and the man on the right."] };
+  const v1 = compileShotVideo(buildContext(p, ASSETS, s1), "bytedance/seedance-2-6");
+  assert.match(v1.prompt, /SCREEN POSITIONS:[^\n]*woman stays on the left and the man on the right/);
+  assert.doesNotMatch(v1.prompt, /THE OBJECTS[^\n]*woman stays on the left/, "the side rule goes once");
+  assert.match(v1.prompt, /WHERE EACH ONE ENDS — CRITICAL: by the last frame, [^\n]*at the train door, 12 m/);
+  const c2 = buildContext(p, ASSETS, s2);
+  assert.equal(c2.shot.propStates.a_elena, "at the train door, 12 m", "s2 starts where s1 left her");
+  assert.match(compileShotVideo(c2, "bytedance/seedance-2-6").prompt, /In this shot: at the train door, 12 m\./);
+  assert.ok(!compileShotVideo(c2, "bytedance/seedance-2-6").issues.some((i) => i.rule === "cast-placed"));
+});
+
+test("a cast of two with no start place gets a warning", () => {
+  const s = shot({ assetIds: ["a_elena", "a_tomas", "a_anden"], propStates: { a_elena: "at the clock" } });
+  const issues = compileShotVideo(buildContext(project([s]), ASSETS, s), "bytedance/seedance-2-6").issues;
+  const w = issues.find((i) => i.rule === "cast-placed");
+  assert.ok(w && w.severity === "warning");
+  assert.match(w.message, /Tomás|tomas/i);
+});

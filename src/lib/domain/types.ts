@@ -224,6 +224,13 @@ export interface Shot {
   /** State of each prop in this shot (assetId -> state), e.g. envelope: "in her hands". */
   propStates: Record<string, string>;
   /**
+   * Where each person or prop ends up by the last frame (assetId -> place), anchored to the location.
+   * The next shot starts from here when it does not say otherwise.
+   */
+  // HANAMI: every clip placed the friends anew; they swapped sides and never got further down the
+  // promenade from one shot to the next.
+  endStates?: Record<string, string>;
+  /**
    * Shot calling (shotcaller-v2): one clip that holds several shots with hard cuts between them.
    * Empty = one continuous shot described by size, camera, lens and action. When set, the clip's
    * duration is the sum of the cuts, and the keyframe and set are framed like the first cut.

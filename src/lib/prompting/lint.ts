@@ -221,6 +221,15 @@ export function lintShot(shot: Shot, project: Project, assets: Record<string, As
           source: "biblia §4",
         });
   }
+  // HANAMI 04→07: with no place written for each person, every clip set the cast down anew.
+  const unplaced = cast.filter((c) => !shot.propStates[c.id]?.trim());
+  if (cast.length >= 2 && unplaced.length)
+    issues.push({
+      rule: "cast-placed",
+      severity: "warning",
+      message: `No dice dónde está ${unplaced.map((c) => `«${c.name}»`).join(", ")} al empezar (en metros del lugar y a qué lado): el modelo los colocará a su manera y cambiarán de sitio respecto al plano anterior. Escríbelo en «Dónde está cada cosa», o en el plano anterior dónde acaba cada uno.`,
+      source: "biblia §8 (HANAMI)",
+    });
   if (!shot.action.trim())
     issues.push({ rule: "shot-action", severity: "warning", message: "Falta la acción visible en inglés: es lo que el modelo convierte en imagen.", source: "skill shotcaller (escribe lo visible)" });
   if (kind === "video" && !startFrameOf(shot))

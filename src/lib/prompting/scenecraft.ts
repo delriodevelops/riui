@@ -30,7 +30,7 @@ function peopleParagraph(ctx: PromptContext): string {
   const absent = absentCharacters(ctx);
   const props = byKind(ctx, "prop");
   const out: string[] = [];
-  for (const c of chars) out.push(assetLine(c));
+  for (const c of chars) out.push(assetLine(c, ctx.shot.propStates[c.id]));
   for (const p of props) out.push(assetLine(p, ctx.shot.propStates[p.id]));
   if (chars.length === 0) out.push("No people anywhere in the frame.");
   else out.push(`Exactly ${chars.length === 1 ? "one person is" : `${chars.length} people are`} in the frame. Nobody else anywhere.`);
