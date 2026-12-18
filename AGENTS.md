@@ -70,13 +70,13 @@ data/                     Datos locales del usuario (no se versiona).
 
 ## 3. Interfaz
 
-- **Tres zonas fijas** (navegación · lienzo · inspector) **y una timeline abajo.** El usuario siempre sabe dónde está: la sección activa se ve en la navegación y el plano activo, en la timeline.
+- **Tres zonas fijas** (navegación · lienzo · inspector) **y una timeline abajo.** La navegación tiene cinco sitios: Inicio, Guion, Reparto y lugares, Planos y Montaje. El asistente es un cajón lateral en todas las pantallas. El usuario siempre sabe dónde está: la sección activa se ve en la navegación y el plano activo, en la timeline.
 - **Sin sobrecarga.**
   - Cada pantalla tiene una acción principal.
-  - Lo avanzado (prompt compilado, parámetros del modelo) va plegado.
+  - Lo avanzado (cámara, posiciones, diálogo, notas, prompt compilado) va plegado, con una línea de resumen visible.
   - Nada de modales anidados.
 - **Tokens en `src/app/globals.css`.**
-  - Grafito neutro (para juzgar bien el color de las imágenes) y un único acento: el rosa de RIUI.
+  - Claro y silencioso, con referencia en ElevenLabs: blanco, bordes finos y un escenario gris neutro bajo las imágenes para juzgar bien su color. La acción principal va en negro; el rosa de RIUI marca solo la marca y la selección.
   - Hanken Grotesk para el texto, IBM Plex Mono para timecodes y datos.
   - Como mucho tres tamaños de letra por pantalla.
 - **Animación sobria:** 150–350 ms, `cubic-bezier(.22,1,.36,1)`. Sin WebGL ni scroll coreografiado: es una herramienta.
