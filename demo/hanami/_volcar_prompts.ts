@@ -30,7 +30,11 @@ project.shots.forEach((s: any, i: number) => {
   md += `**Inicio:** ${c.startFrame ? name({ mediaId: c.startFrame, role: "keyframe", label: s.slug }) : "sin fotograma"}\n\n**Referencias:**\n`;
   c.refs.forEach((r, j) => (md += `- @image${j + 1}: \`${name(r)}\`\n`));
   c.refAudios.forEach((id, j) => (md += `- @audio${j + 1}: \`${name({ mediaId: id, role: `audio${j + 1}`, label: s.slug })}\`\n`));
-  c.refVideos.forEach((id, j) => (md += `- @video${j + 1}: \`${name({ mediaId: id, role: `voice${j + 1}`, label: s.slug })}\`\n`));
+  c.refVideos.forEach((id, j) => {
+    const owner = lib.assets.find((a: any) => a.voice?.sheetVideoMediaId === id || a.voice?.videoMediaId === id);
+    const role = owner?.voice?.sheetVideoMediaId === id ? "voicesheet" : "voice";
+    md += `- @video${j + 1}: \`${name({ mediaId: id, role, assetId: owner?.id, label: s.slug })}\`\n`;
+  });
   const warn = c.issues.filter((x) => x.severity !== "info" && x.rule !== "video-needs-keyframe").map((x) => `- ${x.message}`).join("\n");
   if (warn) md += `\n**Avisos del linter:**\n${warn}\n`;
   md += `\n**Prompt** (${c.chars} caracteres):\n\n\`\`\`text\n${c.prompt}\n\`\`\`\n\n`;

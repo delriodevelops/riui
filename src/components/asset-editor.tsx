@@ -162,7 +162,7 @@ export function AssetEditor({
         <LinesField label="Una por línea" hint="El abrigo abotonado, una sola correa…" value={asset.locks} onCommit={(locks) => onPatch({ locks })} />
       </Disclosure>
       {asset.kind === "character" && (
-        <Disclosure title="Voz" peek={asset.voice?.clipMediaId ? "Lista" : "Solo si habla"} open={open === "voice"} onToggle={() => t("voice")}>
+        <Disclosure title="Voz" peek={asset.voice?.sheetVideoMediaId ? "Lista · con hoja de voz" : asset.voice?.clipMediaId ? "Lista · sin hoja de voz" : "Solo si habla"} open={open === "voice"} onToggle={() => t("voice")}>
           <VoiceCard asset={asset} onPatch={onPatch} />
         </Disclosure>
       )}
@@ -518,6 +518,29 @@ function VoiceCard({ asset, onPatch }: { asset: Asset; onPatch: (patch: { voice?
   const v = asset.voice ?? { provider: "elevenlabs", design: "", sample: "" };
   const set = (patch: Partial<NonNullable<Asset["voice"]>>) => onPatch({ voice: { ...v, ...patch } });
   const fileRef = useRef<HTMLInputElement>(null);
+  const sheetRef = useRef<HTMLInputElement>(null);
+  const copySheetPrompt = async () => {
+    try {
+      const r = await api<{ prompt: string; seconds: number }>(`/api/library/${asset.id}/voice`);
+      await navigator.clipboard.writeText(r.prompt);
+      toast(`Prompt de la hoja copiado (${r.seconds} s, 16:9, 720p)`, "ok");
+    } catch (e) {
+      toast((e as Error).message, "err");
+    }
+  };
+  const attachSheet = async (file: File) => {
+    setBusy(true);
+    try {
+      const m = await uploadFile(file);
+      await api(`/api/library/${asset.id}/voice`, { body: { sheetMediaId: m.id } });
+      toast("Hoja de voz adjunta", "ok");
+      window.location.reload();
+    } catch (e) {
+      toast((e as Error).message, "err");
+    } finally {
+      setBusy(false);
+    }
+  };
   const generate = async (file?: File) => {
     setBusy(true);
     try {
@@ -547,7 +570,29 @@ function VoiceCard({ asset, onPatch }: { asset: Asset; onPatch: (patch: { voice?
           <div className="stack-s">
             <span className="label">Clip de referencia</span>
             <audio src={mediaUrl(v.clipMediaId)} controls style={{ width: "100%" }} />
-            {v.videoMediaId && <span className="hint">Vídeo de voz listo (fondo negro, segundos enteros): se adjunta como @video en los planos con diálogo.</span>}
+            {v.videoMediaId && !v.sheetVideoMediaId && <span className="hint">Vídeo de voz listo (fondo negro, segundos enteros): se adjunta como @video en los planos con diálogo.</span>}
+          </div>
+        )}
+        {v.videoMediaId && (
+          <div className="stack-s">
+            <span className="label">Hoja de voz</span>
+            {v.sheetVideoMediaId ? (
+              <>
+                <video src={mediaUrl(v.sheetVideoMediaId)} controls preload="metadata" style={{ width: "100%", borderRadius: "var(--r-s)", background: "var(--stage)" }} />
+                <span className="hint">Sustituye al vídeo negro: es el @video del personaje en los planos con diálogo. Manda en cara, voz e interpretación; nunca en el vestuario.</span>
+              </>
+            ) : (
+              <span className="hint">Aún no hay. Copia su prompt, genérala fuera (Seedance, con la hoja, la cara y el vídeo de voz) y súbela.</span>
+            )}
+            <div className="row">
+              <button className="btn btn--ghost" onClick={copySheetPrompt} disabled={busy}>
+                <Icon name="copy" size={14} /> Copiar prompt
+              </button>
+              <button className="btn btn--ghost" onClick={() => sheetRef.current?.click()} disabled={busy}>
+                <Icon name="upload" size={14} /> {v.sheetVideoMediaId ? "Cambiar hoja" : "Subir hoja"}
+              </button>
+              <input ref={sheetRef} type="file" accept="video/*" hidden onChange={(e) => e.target.files?.[0] && attachSheet(e.target.files[0])} />
+            </div>
           </div>
         )}
         <div className="row">
