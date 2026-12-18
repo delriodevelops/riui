@@ -11,6 +11,7 @@ export async function api<T = unknown>(url: string, init: { method?: string; bod
 }
 
 export const mediaUrl = (id?: string | null) => (id ? `/api/media/${id}` : undefined);
+export const posterUrl = (id?: string, frame = 0) => id ? `/api/media/${id}/poster${frame ? `?frame=${frame}` : ""}` : undefined;
 
 export async function uploadFile(file: File): Promise<{ id: string; mime: string }> {
   const form = new FormData();

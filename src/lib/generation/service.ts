@@ -328,10 +328,13 @@ export async function useVersion(projectId: string, shotId: string, slot: "keyfr
 }
 
 /** Attach an uploaded file as a shot's keyframe or video (manual generation elsewhere). */
-export async function attachUpload(projectId: string, shotId: string, slot: "keyframe" | "video", mediaId: string, note = "subida manual") {
+export async function attachUpload(projectId: string, shotId: string, slot: "set" | "keyframe" | "video", mediaId: string, note = "subida manual") {
+  const kind = slot === "video" ? "video" : "image";
+  const media = await getMedia(mediaId);
+  if (media?.type !== kind) throw new BadRequest(kind === "video" ? "El clip requiere un vídeo" : "El plano requiere una imagen");
   const g: Generation = {
     id: newId("gen"),
-    kind: slot === "keyframe" ? "image" : "video",
+    kind,
     provider: "upload",
     model: note,
     prompt: "",
@@ -346,7 +349,9 @@ export async function attachUpload(projectId: string, shotId: string, slot: "key
   return updateProject(projectId, (p) => {
     const s = p.shots.find((x) => x.id === shotId);
     if (!s) throw new BadRequest("Plano no encontrado");
-    if (slot === "keyframe") {
+    if (slot === "set") {
+      s.set = g;
+    } else if (slot === "keyframe") {
       s.keyframe = g;
       s.keyframeVersions.unshift(g);
       s.approved = false;

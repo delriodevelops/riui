@@ -336,12 +336,23 @@ export interface Project {
   /** Assets from the library used in this project. */
   assetIds: string[];
   shots: Shot[];
+  /** Editorial decisions use output frames at 24 fps and leave shot continuity intact. */
+  edit?: {
+    order?: string[];
+    trims?: Record<string, ClipTrim>;
+  };
   /** Loose material (see Resource). */
   resources: Resource[];
   lastIntake?: IntakeReport;
   settings: ProjectSettings;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ClipTrim {
+  mediaId: string;
+  in: number;
+  out: number;
 }
 
 export interface Library {

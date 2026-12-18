@@ -2,9 +2,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Asset, Cut, Generation, Shot } from "@/lib/domain/types";
 import { SHOT_SIZES, startFrameOf } from "@/lib/domain/types";
+import { EDIT_FPS, keyframeOf, setOf, timecode, videoOf } from "@/lib/domain/timeline";
 import { IMAGE_MODELS, VIDEO_MODELS, estimateImageCost, estimateVideoCost, imageModel, videoModel } from "@/lib/providers/catalog";
 import { blockingIssues, buildContext, compileShotImage, compileShotSetImage, compileShotVideo, type Compiled } from "@/lib/prompting";
-import { api, mediaUrl, money, uploadFile } from "./api";
+import { api, mediaUrl, money, posterUrl, uploadFile } from "./api";
 import { Icon } from "./icons";
 import { useProject } from "./project-context";
 import { useAssistant } from "./assistant";
@@ -13,9 +14,15 @@ import { Copy, Disclosure, Field, Input, Issues, TextArea, Thumb } from "./ui";
 import { MentionChips, MentionTextArea } from "./mentions";
 import { SlugInput } from "./asset-editor";
 import { findMentions } from "@/lib/domain/mentions";
+import { ShotThumbnail } from "./shot-thumbnail";
 
 /** set: the empty set from the shot's camera; keyframe: the cast added to it (or a fresh frame); video. */
 type View = "set" | "keyframe" | "video";
+const stages = [
+  { view: "set", name: "Decorado vacío", empty: "Lugar sin reparto" },
+  { view: "keyframe", name: "Fotograma inicial", empty: "Imagen fija del plano" },
+  { view: "video", name: "Clip", empty: "Vídeo del plano" },
+] as const;
 type ShotPatch = Omit<Partial<Shot>, "editOf"> & { editOf?: string | null };
 type Section = "camera" | "cuts" | "positions" | "dialogue" | "notes" | "prompt";
 const running = (g?: Generation) => !!g && (g.status === "queued" || g.status === "running");
@@ -36,12 +43,19 @@ const pad = (n: number) => String(n).padStart(2, "0");
 export function Studio() {
   const { project, selectedShotId, selectShot } = useProject();
   const shot = project.shots.find((s) => s.id === selectedShotId) ?? null;
-  const [view, setView] = useState<View>("keyframe");
+  const [choice, setChoice] = useState<{ shotId: string; view: View } | null>(null);
+  const view = shot && choice?.shotId === shot.id ? choice.view : shot && videoOf(shot) ? "video" : shot && !keyframeOf(shot) && setOf(shot) ? "set" : "keyframe";
+  const setView = (view: View) => shot && setChoice({ shotId: shot.id, view });
 
   // Deep link from the to-do list or the gallery: /storyboard?shot=<id>
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get("shot");
-    if (id) selectShot(id);
+    const query = new URLSearchParams(window.location.search);
+    const id = query.get("shot");
+    const slot = stages.find((item) => item.view === query.get("view"));
+    if (id) {
+      selectShot(id);
+      if (slot) setChoice({ shotId: id, view: slot.view });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -83,11 +97,14 @@ function Canvas({ shot, view, setView }: { shot: Shot | null; view: View; setVie
   const toast = useToast();
   const idx = shot ? project.shots.findIndex((s) => s.id === shot.id) : -1;
   const gen = shot ? (view === "set" ? shot.set : view === "keyframe" ? shot.keyframe : shot.video) : undefined;
+  const stage = stages.find((item) => item.view === view)!;
   const versions = shot ? (view === "set" ? [] : view === "keyframe" ? shot.keyframeVersions : shot.videoVersions) : [];
   const fileRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
 
   const upload = async (file: File) => {
     if (!shot) return;
+    setUploading(true);
     try {
       const m = await uploadFile(file);
       await api(`/api/projects/${project.id}/shots/${shot.id}/media`, { body: { slot: view, mediaId: m.id } });
@@ -95,13 +112,18 @@ function Canvas({ shot, view, setView }: { shot: Shot | null; view: View; setVie
       await reload();
     } catch (e) {
       toast((e as Error).message, "err");
+    } finally {
+      setUploading(false);
     }
   };
   const useVersion = async (v: Generation) => {
     if (!shot) return;
-    await api(`/api/projects/${project.id}/shots/${shot.id}/media`, { body: { slot: view, generationId: v.id } });
-    if (view === "keyframe") await patchShot(shot.id, { approved: false });
-    await reload();
+    try {
+      await api(`/api/projects/${project.id}/shots/${shot.id}/media`, { body: { slot: view, generationId: v.id } });
+      await reload();
+    } catch (e) {
+      toast((e as Error).message, "err");
+    }
   };
 
   if (!shot)
@@ -119,19 +141,14 @@ function Canvas({ shot, view, setView }: { shot: Shot | null; view: View; setVie
   const hasMedia = !!gen?.mediaId && gen.status === "done";
   return (
     <section className="canvas" aria-label="Lienzo">
-      <div className="canvas__stage">
-        <div className="canvas__tools">
-          <div className="seg" role="group" aria-label="Qué ver">
-            <button aria-pressed={view === "set"} onClick={() => setView("set")} title="El lugar vacío desde la cámara del plano. Aprobado, el fotograma mete al reparto en él.">
-              <Icon name="image" size={13} /> Decorado
-            </button>
-            <button aria-pressed={view === "keyframe"} onClick={() => setView("keyframe")}>
-              <Icon name="image" size={13} /> Fotograma
-            </button>
-            <button aria-pressed={view === "video"} onClick={() => setView("video")}>
-              <Icon name="video" size={13} /> Vídeo
-            </button>
+      <header className="shot-view__head">
+          <div className="shot-view__identity">
+            <div className="mono label">Plano {pad(idx + 1)} / {pad(project.shots.length)} · {stage.name}</div>
+            <h2>{shot.title}</h2>
           </div>
+          <button className="btn btn--sm btn--icon" disabled={uploading || running(gen)} onClick={() => fileRef.current?.click()} aria-label={`Subir archivo · ${stage.name}`} title={`Subir archivo · ${stage.name}`}>
+            {uploading ? <span className="spinner" /> : <Icon name="upload" size={14} />}
+          </button>
           <span className="spacer" />
           {view === "keyframe" && shot.keyframe?.status === "done" && (
             <button className={`btn btn--sm${shot.approved ? "" : " btn--primary"}`} onClick={() => patchShot(shot.id, { approved: !shot.approved })}>
@@ -146,11 +163,12 @@ function Canvas({ shot, view, setView }: { shot: Shot | null; view: View; setVie
               <Icon name="chevron" size={14} />
             </button>
           </div>
-        </div>
+      </header>
+      <div className="canvas__stage shot-view__stage">
         <div className="frame">
           {hasMedia ? (
             view === "video" ? (
-              <video key={gen!.mediaId} src={mediaUrl(gen!.mediaId)} controls loop playsInline poster={mediaUrl(shot.keyframe?.mediaId)} />
+              <video key={gen!.mediaId} src={mediaUrl(gen!.mediaId)} controls playsInline poster={posterUrl(gen!.mediaId)} preload="metadata" />
             ) : (
               <img src={mediaUrl(gen!.mediaId)} alt={shot.title} />
             )
@@ -166,11 +184,6 @@ function Canvas({ shot, view, setView }: { shot: Shot | null; view: View; setVie
                   <>
                     <Icon name={view === "video" ? "video" : "image"} size={26} />
                     <span className="muted">{view === "set" ? "Sin decorado: el fotograma se hará desde cero. Genéralo para fijar el lugar y el encuadre antes de meter al reparto." : view !== "video" ? "Sin fotograma todavía." : !startFrameOf(shot) ? "Sin fotograma: se animará solo con referencias y texto." : shot.approved ? "Listo para animar." : "Lo recomendado es aprobar antes el fotograma."}</span>
-                    {view !== "set" && (
-                      <button className="btn btn--ghost btn--sm" onClick={() => fileRef.current?.click()}>
-                        <Icon name="upload" size={14} /> o sube uno tuyo
-                      </button>
-                    )}
                   </>
                 )}
               </div>
@@ -184,7 +197,11 @@ function Canvas({ shot, view, setView }: { shot: Shot | null; view: View; setVie
             </div>
           )}
         </div>
-        <input ref={fileRef} type="file" hidden accept={view === "video" ? "video/*" : "image/*"} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+        <input ref={fileRef} type="file" hidden accept={view === "video" ? "video/*" : "image/*"} onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) void upload(file);
+        }} />
       </div>
       <div className="canvas__versions">
         {versions.length > 1 && (
@@ -196,6 +213,23 @@ function Canvas({ shot, view, setView }: { shot: Shot | null; view: View; setVie
             ))}
           </div>
         )}
+      </div>
+      <div className="shot-materials" role="group" aria-label="Material del plano">
+        {stages.map(({ view: slot, name, empty }) => {
+          const item = shot[slot];
+          const id = item?.status === "done" ? item.mediaId : undefined;
+          const status = running(item) ? "Generando…" : item?.status === "failed" ? "Error de generación"
+            : !id ? `Pendiente · ${empty}` : slot === "keyframe" ? (shot.approved ? "Aprobado" : "Por aprobar")
+            : slot === "video" ? "Listo para reproducir" : "Lugar sin reparto";
+          return (
+            <button key={slot} className="shot-material" aria-pressed={view === slot} onClick={() => setView(slot)}>
+              <span className="shot-material__thumb">
+                <ShotThumbnail video={slot === "video" ? id : undefined} image={slot !== "video" ? id : undefined} />
+              </span>
+              <span><b>{name}</b><small>{status}</small></span>
+            </button>
+          );
+        })}
       </div>
     </section>
   );
@@ -678,26 +712,44 @@ function Timeline() {
   const { project, selectedShotId, selectShot, addShot, reorder } = useProject();
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
+  const activeClip = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    activeClip.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [selectedShotId]);
+  let elapsed = 0;
 
   const drop = (targetId: string) => {
     if (!drag || drag === targetId) return;
-    const ids = project.shots.map((s) => s.id).filter((id) => id !== drag);
-    ids.splice(ids.indexOf(targetId), 0, drag);
+    const ids = project.shots.map((s) => s.id);
+    const destination = ids.indexOf(targetId);
+    ids.splice(ids.indexOf(drag), 1);
+    ids.splice(destination, 0, drag);
     reorder(ids);
   };
 
   return (
     <section className="timeline" aria-label="Secuencia de planos">
+      <header className="timeline__head">
+        <b>Secuencia de planos</b>
+        <span className="mono muted">{timecode(project.shots.reduce((sum, s) => sum + Math.round(s.duration * EDIT_FPS), 0))}</span>
+      </header>
       <div className="timeline__track">
-        {project.shots.map((s, i) => (
+        {project.shots.map((s, i) => {
+          const start = elapsed;
+          elapsed += Math.round(s.duration * EDIT_FPS);
+          const video = videoOf(s);
+          const image = keyframeOf(s);
+          return (
           <button
             key={s.id}
+            ref={s.id === selectedShotId ? activeClip : undefined}
             className={`clip${drag === s.id ? " is-dragging" : ""}${over === s.id && drag !== s.id ? " is-over" : ""}`}
             aria-current={s.id === selectedShotId}
             onClick={() => selectShot(s.id)}
             draggable
             onDragStart={(e) => {
               setDrag(s.id);
+              e.dataTransfer.setData("text/plain", s.id);
               e.dataTransfer.effectAllowed = "move";
             }}
             onDragOver={(e) => {
@@ -717,19 +769,21 @@ function Timeline() {
             }}
           >
             <div className="clip__thumb">
-              <Thumb id={s.keyframe?.status === "done" ? s.keyframe.mediaId : undefined} />
+              <ShotThumbnail video={video} image={image ?? setOf(s)} />
               <span className="clip__num">{pad(i + 1)}</span>
               <span className="clip__state">
-                {running(s.keyframe) || running(s.video) ? <span className="dot dot--run" /> : null}
+                {running(s.set) || running(s.keyframe) || running(s.video) ? <span className="dot dot--run" /> : null}
                 {s.video?.status === "done" ? <span className="badge" style={{ height: 18, padding: "0 5px" }}><Icon name="video" size={11} /></span> : s.approved ? <span className="badge badge--ok" style={{ height: 18, padding: "0 5px" }}><Icon name="check" size={11} /></span> : null}
               </span>
             </div>
             <div className="clip__meta">
               <span>{s.title}</span>
-              <em>{s.duration}s</em>
+              <em>{timecode(start)}</em>
             </div>
+            <span className="clip__material">{video ? "Clip" : image ? "Fotograma inicial" : setOf(s) ? "Decorado vacío" : "Sin material"} · {s.duration} s</span>
           </button>
-        ))}
+          );
+        })}
         <button className="clip clip--add" onClick={() => addShot({ afterId: selectedShotId ?? undefined })} aria-label="Añadir plano" title="Añadir plano">
           <div className="clip__thumb">
             <Icon name="plus" size={18} />

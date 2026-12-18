@@ -27,7 +27,7 @@ interface Item {
   title: string;
   sub: string;
   filter: Exclude<Filter, "all">;
-  open: { asset?: string; resource?: string; shot?: string };
+  open: { asset?: string; resource?: string; shot?: string; view?: "set" | "keyframe" | "video" };
 }
 
 /**
@@ -82,13 +82,14 @@ export default function ResourcesPage() {
     for (const r of project.resources)
       out.push({ key: r.id, mediaId: r.mediaId, type: r.type, slug: r.slug, title: r.name, sub: r.note ? "Material" : "Material · sin describir", filter: "loose", open: { resource: r.id } });
     for (const x of projectAssets) {
-      for (const ref of x.refs) out.push({ key: `${x.id}-${ref.role}`, mediaId: ref.mediaId, type: ref.role === "sweep" ? "video" : "image", slug: x.slug, title: x.name, sub: `${KIND_LABEL[x.kind]} · ${ROLE_LABEL[ref.role]}`, filter: "cast", open: { asset: x.id } });
+      for (const ref of x.refs) out.push({ key: `${x.id}-${ref.role}-${ref.mediaId}`, mediaId: ref.mediaId, type: ref.role === "sweep" ? "video" : "image", slug: x.slug, title: x.name, sub: `${KIND_LABEL[x.kind]} · ${ROLE_LABEL[ref.role]}`, filter: "cast", open: { asset: x.id } });
       if (x.voice?.clipMediaId) out.push({ key: `${x.id}-voice`, mediaId: x.voice.clipMediaId, type: "audio", slug: x.slug, title: x.name, sub: "Voz", filter: "cast", open: { asset: x.id } });
     }
     project.shots.forEach((s, i) => {
       const n = String(i + 1).padStart(2, "0");
-      if (s.keyframe?.status === "done" && s.keyframe.mediaId) out.push({ key: `${s.id}-kf`, mediaId: s.keyframe.mediaId, type: "image", slug: s.slug, title: `${n} · ${s.title}`, sub: s.approved ? "Fotograma aprobado" : "Fotograma", filter: "shots", open: { shot: s.id } });
-      if (s.video?.status === "done" && s.video.mediaId) out.push({ key: `${s.id}-v`, mediaId: s.video.mediaId, type: "video", slug: s.slug, title: `${n} · ${s.title}`, sub: "Vídeo", filter: "shots", open: { shot: s.id } });
+      if (s.set?.status === "done" && s.set.mediaId) out.push({ key: `${s.id}-set`, mediaId: s.set.mediaId, type: "image", slug: s.slug, title: `${n} · ${s.title}`, sub: "Decorado vacío", filter: "shots", open: { shot: s.id, view: "set" } });
+      if (s.keyframe?.status === "done" && s.keyframe.mediaId) out.push({ key: `${s.id}-kf`, mediaId: s.keyframe.mediaId, type: "image", slug: s.slug, title: `${n} · ${s.title}`, sub: s.approved ? "Fotograma aprobado" : "Fotograma", filter: "shots", open: { shot: s.id, view: "keyframe" } });
+      if (s.video?.status === "done" && s.video.mediaId) out.push({ key: `${s.id}-v`, mediaId: s.video.mediaId, type: "video", slug: s.slug, title: `${n} · ${s.title}`, sub: "Clip", filter: "shots", open: { shot: s.id, view: "video" } });
     });
     return out;
   }, [project, projectAssets]);
@@ -219,7 +220,7 @@ export default function ResourcesPage() {
                       </>
                     );
                     return it.open.shot ? (
-                      <Link key={it.key} href={`/p/${project.id}/storyboard?shot=${it.open.shot}`} className="gallery__item">
+                      <Link key={it.key} href={`/p/${project.id}/storyboard?shot=${it.open.shot}&view=${it.open.view}`} className="gallery__item">
                         {body}
                       </Link>
                     ) : (

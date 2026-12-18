@@ -34,7 +34,7 @@ Ordenados: si chocan, gana el de arriba.
 | **Biblia** | Lo que no cambia entre planos: logline, look, luz y hora, mapa del lugar con distancias y reglas de continuidad. |
 | **Biblioteca de assets** | Personajes, localizaciones, atrezo y estilos **reutilizables entre proyectos**. Cada asset tiene su descripción canónica, sus locks, su escala y sus imágenes de referencia por rol (cara, vestuario, hoja, plancha, contraplano, objeto). |
 | **Plano** | Una unidad de la timeline: tamaño, descripción, acción visible, cámara, lente, duración, qué assets salen, en qué estado está cada objeto, notas. Tiene un fotograma y un vídeo, cada uno con su historial de versiones. |
-| **Timeline** | Los planos en orden, con su duración. Se puede añadir, insertar, duplicar, reordenar y eliminar. Lo que se ve es lo que se exporta. |
+| **Timeline** | En Planos sitúa cada toma en el orden de producción y enseña el primer fotograma del clip cuando existe. En Montaje sitúa los clips en el tiempo del corte, con recorte, reordenación, cabezal y zoom. El MP4 sigue el orden y los recortes de Montaje. |
 | **Workflow** | El recorrido guiado: guion → biblia → referencias → fotogramas → QC → vídeo → montaje. Enseña qué está hecho, qué falta y cuál es el siguiente paso. |
 | **Asistente** | Un copiloto que conoce la biblia de producción y las skills. Analiza el guion, propone planos, redacta descripciones, revisa continuidad y explica por qué. Funciona con cualquier modelo de lenguaje y con la clave de cada uno: Claude, OpenAI, Gemini, OpenRouter, Ollama o cualquier endpoint compatible, eligiendo el modelo de la lista del propio proveedor. Y al revés: un cliente MCP (Claude, ChatGPT, Cursor…) puede manejar RIUI desde fuera con su propio modelo y las skills de RIUI. |
 | **Recurso** | Material suelto del proyecto (moodboard, vídeo de referencia, sonido, boceto) que aún no es referencia de un asset. Se puede convertir en asset. |
@@ -47,13 +47,12 @@ Ordenados: si chocan, gana el de arriba.
 1. **Crear un proyecto** y soltar lo que haya: una idea, el guion, fotos, voces, vídeos. La IA lo ordena y la app lista lo que falta.
 2. **Analizar:** el asistente extrae personajes, localización, atrezo, luz y planos. El usuario corrige.
 3. **Referencias:** para cada asset, la app propone las referencias que dicta la biblia de producción (cara → vestuario → hoja; plancha → contraplano; objetos sobre gris). Se generan o se suben. Los assets ya existentes en la biblioteca se reutilizan.
-4. **Fotogramas:** cada plano compone su prompt con las referencias en orden. El linter avisa antes de generar (nombres, direcciones relativas, gestos finos, escala sin medir…). Se genera, se compara con las versiones anteriores y se aprueba.
+4. **Fotogramas:** el visor identifica el plano y el material seleccionado. Debajo se elige entre el decorado vacío, el fotograma inicial y el clip. Cada plano compone su prompt con las referencias en orden. El linter avisa antes de generar (nombres, direcciones relativas, gestos finos, escala sin medir…). Se genera, se compara con las versiones anteriores y se aprueba.
 5. **Vídeo:** cada plano aprobado se anima desde su fotograma con el modelo elegido y el prompt de la skill que corresponde a ese modelo.
-6. **Montaje y exportación:** timeline reproducible, storyboard en PDF y vídeo montado.
+6. **Montaje y exportación:** recorta la entrada o salida de cada clip y ordena el corte. Estas decisiones se guardan en el proyecto con el recorte ligado a la toma de vídeo. La secuencia de producción conserva el orden de raccord y las duraciones de generación. Como animática, el montaje puede sostener fotogramas fijos o reservar en negro el tiempo de planos pendientes. Exporta el corte a MP4 y el storyboard a PDF.
 
 ## Qué no es
 
-- No es un editor de vídeo no lineal: la timeline ordena planos, no hace etalonaje fino ni mezcla de audio.
 - No es un generador de un clic: el usuario decide cada plano y la app le ayuda a decidir bien.
 - No es una web de escaparate: es una herramienta de trabajo, con interfaz sobria y sin WebGL.
 

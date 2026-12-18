@@ -33,7 +33,8 @@ export async function PUT(req: Request, { params }: Ctx<{ id: string }>) {
     const { id } = await params;
     const { order } = z.object({ order: z.array(z.string()) }).parse(await req.json());
     return updateProject(id, (p) => {
-      if (order.length !== p.shots.length || !order.every((sid) => p.shots.some((s) => s.id === sid))) throw new BadRequest("El orden no coincide con los planos");
+      const ids = new Set(order);
+      if (order.length !== p.shots.length || ids.size !== order.length || !p.shots.every((s) => ids.has(s.id))) throw new BadRequest("El orden no coincide con los planos");
       p.shots = order.map((sid) => p.shots.find((s) => s.id === sid)!);
     });
   });

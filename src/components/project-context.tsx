@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Asset, AssetKind, Generation, Project, RefRole, Resource, Shot } from "@/lib/domain/types";
 import { mentionables, type Mentionable } from "@/lib/domain/mentions";
+import type { TimelineChange } from "@/lib/domain/timeline";
 import { api } from "./api";
 import { useToast } from "./toast";
 
@@ -22,6 +23,7 @@ interface Ctx {
   addShot: (opts?: { afterId?: string; duplicateOf?: string; shot?: Partial<Shot> }) => Promise<string | undefined>;
   deleteShot: (shotId: string) => Promise<void>;
   reorder: (order: string[]) => Promise<void>;
+  saveTimeline: (change: TimelineChange) => Promise<void>;
   patchAsset: (assetId: string, patch: Omit<Partial<Asset>, "voice"> & { voice?: Asset["voice"] | null }) => Promise<void>;
   createAsset: (asset: Partial<Asset> & Pick<Asset, "kind" | "name">) => Promise<Asset | undefined>;
   generateShot: (shotId: string, slot: "set" | "keyframe" | "video", opts?: { model?: string; promptOverride?: string }) => Promise<void>;
@@ -155,6 +157,9 @@ export function ProjectProvider({ id, children }: { id: string; children: React.
         } catch (e) {
           fail(e);
         }
+      },
+      async saveTimeline(change) {
+        setProject(await api<Project>(`/api/projects/${project.id}/timeline`, { method: "PATCH", body: change }));
       },
       async patchAsset(assetId, patch) {
         setData({ project, assets: assets.map((a) => (a.id === assetId ? ({ ...a, ...patch, voice: patch.voice === null ? undefined : (patch.voice ?? a.voice) } as Asset) : a)) });
