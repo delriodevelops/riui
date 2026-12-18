@@ -1,8 +1,8 @@
 import { test } from "node:test";
-import type { Generation } from "@/lib/domain/types";
+import type { Asset, Generation } from "@/lib/domain/types";
 import assert from "node:assert/strict";
-import { blockingIssues, buildContext, compileShotImage, compileShotVideo, lintPrompt } from "@/lib/prompting";
-import { ASSETS, project, shot } from "./fixtures.ts";
+import { blockingIssues, buildContext, compileShotImage, compileShotVideo, compileVoiceSheet, lintPrompt, voiceSheetTiming } from "@/lib/prompting";
+import { ASSETS, elena, project, shot } from "./fixtures.ts";
 
 const ctx = (s = shot()) => buildContext(project([s]), ASSETS, s);
 
@@ -295,4 +295,36 @@ test("a plate can have a light-state variant: it is an edit of the base, and sho
   assert.ok(refsOf(dark).includes("m_off") && !refsOf(dark).includes("m_plate"));
   assert.ok(refsOf(on).includes("m_plate") && !refsOf(on).includes("m_off"));
   assert.equal(compileAssetRef(lit, "reverse", bible).refs[0], "m_plate", "the reverse is built from the base plate, not the variant");
+});
+
+test("voicesheet stage 7: two panels timed from the voice video, the pangram lip-synced, no names", () => {
+  const voiced: Asset = {
+    ...elena,
+    refs: [{ role: "sheet", mediaId: "m_sheet" }, { role: "face", mediaId: "m_face" }],
+    voice: { provider: "upload", design: "Female, young adult, native Castilian Spanish accent, quick and decisive.", sample: "[cheerful] ¡Qué bien! [whispers] Mira, ven.", clipMediaId: "m_clip", videoMediaId: "m_vv" },
+  };
+  assert.deepEqual(voiceSheetTiming(11), { t: 11, n: 5, first: 3 });
+  assert.deepEqual(voiceSheetTiming(14), { t: 14, n: 7, first: 2 });
+  const p = compileVoiceSheet(voiced, 11);
+  assert.match(p, /^Two side-by-side panels, total 11 seconds\. The LEFT panel is a montage of 5 shots/);
+  assert.match(p, /attached voice recording in @video1, in Castilian Spanish/);
+  assert.match(p, /"¡Qué bien! Mira, ven\."/, "the mouth forms the untagged pangram");
+  assert.match(p, /"bien", "mira"/, "closed-lip consonants are named");
+  assert.match(p, /@image2 = face and bone structure only/);
+  assert.match(p, /sole and complete audio source/);
+  assert.ok(p.includes("NO ON-SCREEN TEXT — CRITICAL"));
+  assert.doesNotMatch(p, /Elena/);
+  assert.equal(blockingIssues(lintPrompt({ prompt: p, kind: "video", skill: "shotcaller", names: ["Elena"], refCount: 2, duration: 11 })).length, 0);
+});
+
+test("a generated voice sheet replaces the black voice video and never governs the outfit", () => {
+  const line = { assetId: "a_elena", line: "Ya no hace falta.", audioMediaId: "m_line" };
+  const withSheet = { ...ASSETS, a_elena: { ...elena, voice: { provider: "upload", design: "", sample: "", videoMediaId: "m_vv", sheetVideoMediaId: "m_vs" } } };
+  const c = compileShotVideo(buildContext(project([shot({ dialogue: [line] })]), withSheet, shot({ dialogue: [line] })), "bytedance/seedance-2-6");
+  assert.deepEqual(c.refVideos, ["m_vs"]);
+  assert.match(c.prompt, /@video1 is a video character reference of @image1: it governs the face, hair, voice, expression and way of performing dialogue — never the outfit/);
+  const plain = { ...ASSETS, a_elena: { ...elena, voice: { provider: "upload", design: "", sample: "", videoMediaId: "m_vv" } } };
+  const b = compileShotVideo(buildContext(project([shot({ dialogue: [line] })]), plain, shot({ dialogue: [line] })), "bytedance/seedance-2-6");
+  assert.deepEqual(b.refVideos, ["m_vv"]);
+  assert.doesNotMatch(b.prompt, /video character reference/);
 });

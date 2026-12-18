@@ -120,6 +120,7 @@ export function compileShotVideo(full: PromptContext, modelId = full.project.set
 
 export { compileFaceLock, compileOutfit, compileSheet } from "./castkit";
 export { compileLocationPlate, compilePropPlate } from "./scenecraft";
+export { compileVoiceSheet, voiceSheetTiming } from "./voicesheet";
 export { lintPrompt, lintShot };
 export { resolveShotMentions } from "./mentions";
 export { blockingIssues, HARD_RULES } from "./lint";

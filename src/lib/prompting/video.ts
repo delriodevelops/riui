@@ -1,3 +1,4 @@
+import { voiceSheetScope } from "./voicesheet";
 import { startFrameOf } from "@/lib/domain/types";
 import type { Asset } from "@/lib/domain/types";
 import { lightFor, lightIsFixed } from "./light";
@@ -48,7 +49,7 @@ const placeBlock = (ctx: PromptContext, refs: RefSlot[]) => {
 /** Audio and video references for speech, in @audio / @video order. */
 export interface SpeechRefs {
   audios: { mediaId: string; assetId: string }[];
-  videos: { mediaId: string; assetId: string }[];
+  videos: { mediaId: string; assetId: string; sheet: boolean }[];
 }
 
 export function speechRefs(ctx: PromptContext, model: VideoModel): SpeechRefs {
@@ -58,8 +59,10 @@ export function speechRefs(ctx: PromptContext, model: VideoModel): SpeechRefs {
     if (d.audioMediaId && audios.length < model.maxRefAudios) audios.push({ mediaId: d.audioMediaId, assetId: d.assetId });
   }
   for (const id of new Set(ctx.shot.dialogue.map((d) => d.assetId))) {
-    const v = ctx.assets[id]?.voice?.videoMediaId;
-    if (v && videos.length < model.maxRefVideos) videos.push({ mediaId: v, assetId: id });
+    // The generated speaking sheet, when there is one, replaces the black voice video.
+    const voice = ctx.assets[id]?.voice;
+    const v = voice?.sheetVideoMediaId ?? voice?.videoMediaId;
+    if (v && videos.length < model.maxRefVideos) videos.push({ mediaId: v, assetId: id, sheet: !!voice?.sheetVideoMediaId });
   }
   return { audios, videos };
 }
@@ -86,6 +89,10 @@ function speech(ctx: PromptContext, model: VideoModel, refs: RefSlot[]): { lines
   const speakers = new Set(ctx.shot.dialogue.map((d) => d.assetId));
   const quiet = byKind(ctx, "character").filter((c) => !speakers.has(c.id));
   if (quiet.length) lines.push(`${quiet.map((c) => tag(refs, c.id) ?? cap(c.handle)).join(" and ")} ${quiet.length === 1 ? "keeps the mouth closed and says" : "keep their mouths closed and say"} nothing.`);
+  sp.videos.forEach((v, i) => {
+    const who = tag(refs, v.assetId);
+    if (v.sheet && who) lines.push(`@video${i + 1} is ${voiceSheetScope(who)}.`);
+  });
   lines.push(SCRIPT_RULE, EYELINES, "No other voice, no voice off-frame.");
   if (sp.audios.length) lines.push("Every closed consonant lands as a complete, visible lip seal; the speaking mouth stays visible and readable, hands below the collarbone.");
   return { lines, silent: false };

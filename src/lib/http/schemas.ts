@@ -68,7 +68,7 @@ export const AssetPatch = z
     tags: z.array(z.string()),
     refs: z.array(z.object({ role: z.enum(["face", "outfit", "sheet", "plate", "reverse", "object", "style"]), mediaId: z.string(), view: z.string().optional() })),
     voice: z
-      .object({ provider: z.string(), voiceId: z.string().optional(), design: z.string(), sample: z.string(), clipMediaId: z.string().optional(), videoMediaId: z.string().optional() })
+      .object({ provider: z.string(), voiceId: z.string().optional(), design: z.string(), sample: z.string(), clipMediaId: z.string().optional(), videoMediaId: z.string().optional(), sheetVideoMediaId: z.string().optional() })
       .nullable(),
   })
   .partial();

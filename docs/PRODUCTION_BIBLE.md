@@ -133,6 +133,8 @@ Reforzar el texto arregló unas cosas y estropeó otras. Con un fotograma por pl
 - **Voz diseñada una vez por personaje,** en texto: sexo, rango de edad visible, acento, timbre y actitud. Nunca la edad en números dentro del prompt de imagen. **[skill]**
 - **Clip de referencia** con un pangrama fonético etiquetado con emociones, leído con ElevenLabs v4, que es el que entiende las etiquetas. Duración de 5 a 15 s. **[skill] [vídeo]**
 - **Vídeo de voz:** el clip sobre un fondo negro, a 720p y en segundos enteros (si redondear corta una sílaba, se redondea hacia arriba). Es como Seedance acepta una voz como referencia. **[skill]**
+- **Hoja de voz animada** (etapa 7): un clip de Seedance de dos paneles sobre gris. A la izquierda, un montaje del vestuario de n = min(7, ⌊T/2⌋) planos; a la derecha, un primer plano continuo que dice el pangrama con el vídeo de voz como única fuente de audio, girando la cabeza 15–20°. El estilo del giro sale del diseño de la voz. Compilador: `src/lib/prompting/voicesheet.ts`. Cuando existe, sustituye al vídeo negro como @video del personaje en los clips. **[skill]**
+- **La hoja de voz manda en cara, pelo, voz, expresión y forma de interpretar; nunca en el vestuario,** que sale solo de la hoja del personaje. El prompt del clip lo dice con esas palabras. **[Joey RE #27→#28]**
 - **Cada frase de un plano se genera con la misma voz** y se adjunta como audio de referencia. Así la voz no cambia de un plano a otro. **[vídeo]**
 - **La frase va en su idioma,** entre comillas, una vez y en orden. Quien no habla tiene la boca cerrada. **[skill]**
 

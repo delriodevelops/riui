@@ -102,6 +102,12 @@ export interface Voice {
   sample: string;
   clipMediaId?: string;
   videoMediaId?: string;
+  /**
+   * voicesheet stage 7: the generated two-panel speaking reference (Seedance). When it
+   * exists it replaces the black voice video as the character's @video reference and
+   * governs face, hair, voice and performance, never the outfit (Joey RE #27→#28).
+   */
+  sheetVideoMediaId?: string;
 }
 
 export interface DialogueLine {

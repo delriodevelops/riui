@@ -14,7 +14,7 @@ Las skills son guías de prompting de Joey, más una de dirección para Nano Ban
 | [banana-pro-director-30](banana-pro-director-30/SKILL.md) | Dirección para Nano Banana Pro | Matices del prompt de imagen cuando el modelo es de la familia Nano Banana |
 | [shotcaller-v2](shotcaller-v2/SKILL.md) | Prompts para Seedance 2.0 / 2.5: espina de 16 apartados, CRITICAL, handles de Elements | `prompting/shotcaller.ts`: vídeo con Seedance |
 | [happydirector-v1](happydirector-v1/SKILL.md) | Prompts para HappyWan: ocho pasadas, LOCKS, bloque «IF ANY…», límite de 20.000 caracteres | `prompting/happydirector.ts`: vídeo con HappyWan |
-| [voicesheet-v1](voicesheet-v1/SKILL.md) | Referencia de vídeo con voz (pangrama + ElevenLabs + vídeo negro) | `src/lib/generation/voice.ts` (clip, vídeo de voz y frases) + compiladores de vídeo (diálogo) |
+| [voicesheet-v1](voicesheet-v1/SKILL.md) | Referencia de vídeo con voz (pangrama + ElevenLabs + vídeo negro) | `src/lib/generation/voice.ts` (clip, vídeo de voz y frases) + `src/lib/prompting/voicesheet.ts` (hoja de voz animada, etapa 7) + compiladores de vídeo (diálogo) |
 | [magicut-v1](magicut-v1/SKILL.md) | Prompts para MAGI-2 | `src/lib/prompting/video.ts` → `compileMagicut` (MAGI-2) |
 | [motiondojo-v1](motiondojo-v1/SKILL.md) | Coreografía de movimiento (Genjutsu) | Conocimiento del asistente |
 | [story-bible-builder](story-bible-builder/SKILL.md) | Biblia de historia y entrevista de personajes | Conocimiento del asistente al analizar el guion |

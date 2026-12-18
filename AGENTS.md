@@ -76,6 +76,7 @@ data/                     Datos locales del usuario (no se versiona).
 **Voz y diálogo:**
 - Un personaje puede tener `voice`: el diseño de la voz en texto, la frase de muestra, el id de ElevenLabs, el clip y el «vídeo de voz».
 - El vídeo de voz es el clip sobre fondo negro, a 720p y en segundos enteros redondeados hacia arriba (etapa 4 de voicesheet). Lo hace ffmpeg.
+- La hoja de voz animada (etapa 7) la compila `src/lib/prompting/voicesheet.ts` (`GET /api/library/:id/voice`, sin gasto). Se genera fuera y se adjunta con `POST {sheetMediaId}`. Desde entonces es el `@videoN` del personaje en los clips: manda en cara, voz e interpretación, nunca en el vestuario.
 - Cada plano tiene `dialogue[]`. Sin diálogo, todos los compiladores escriben que nadie habla.
 - Con diálogo, la frase va en su idioma original. Si la frase tiene audio generado, se adjunta como `@audioN` en los modelos que lo admiten (Seedance, HappyWan, MAGI-2, H3) y el prompt pide sincronía de labios.
 
