@@ -192,3 +192,15 @@ test("a keyframe of a timed action shows only its first instant", () => {
   const plain = compileShotImage(ctx(shot())).prompt;
   assert.doesNotMatch(plain, /opening frame of the shot/);
 });
+
+test("the reverse plate spells out the mirror: sides swap and the far end goes behind camera", async () => {
+  const { compileLocationPlate } = await import("@/lib/prompting/scenecraft");
+  const { anden } = await import("./fixtures.ts");
+  const bible = { ...project().bible, geography: "Wall on the LEFT, train on the RIGHT; in the reverse view they mirror." };
+  const rev = compileLocationPlate(anden, bible, "reverse");
+  assert.match(rev, /REVERSE VIEW — CRITICAL/);
+  assert.match(rev, /behind the camera, out of frame/);
+  assert.match(rev, /in the reverse view they mirror/);
+  const master = compileLocationPlate(anden, bible, "master");
+  assert.doesNotMatch(master, /REVERSE VIEW/);
+});

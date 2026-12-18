@@ -95,9 +95,13 @@ export function compileLocationPlate(asset: Asset, bible: Bible, view: "master" 
   return joinParas(
     view === "master"
       ? `A cinematic still photograph of ${asset.handle || "the location"}, empty, establishing the master view: ${sentence(asset.description)}`
-      : `A cinematic still photograph of the same location as the attached plate, the reverse angle: the camera now looks back toward where the attached view was shot from, so left and right swap. ${sentence(asset.description)}`,
+      : `A cinematic still photograph of the same location as the attached plate, the reverse angle: the camera now looks back toward where the attached view was shot from, so left and right swap. The place, as seen from the master view: ${sentence(asset.description)}`,
+    // HANAMI: the description and locks are written from the master view; unless the mirror is spelled out, the model repaints the master.
+    view === "reverse" &&
+      "REVERSE VIEW — CRITICAL: mirror the description above. Everything it puts on the left is now on the right of the frame, and everything on the right is now on the left. Whatever it places at the far end is now behind the camera, out of frame and never visible; the far end of this view is the end the master view was shot from.",
+    view === "reverse" && bible.geography && `The map, with its reverse view: ${sentence(bible.geography)}`,
     NO_TEXT_IMAGE,
-    asset.locks.length > 0 && asset.locks.map(sentence).join(" "),
+    asset.locks.length > 0 && `${view === "reverse" ? "Facts written for the master view (mirror them): " : ""}${asset.locks.map(sentence).join(" ")}`,
     "No people anywhere, no luggage, nothing left behind.",
     lightFor(bible) && sentence(lightFor(bible)),
     bible.look ? sentence(bible.look) : DEFAULT_FINISH,
