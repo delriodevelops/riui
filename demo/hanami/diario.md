@@ -1,0 +1,57 @@
+# Diario de HANAMI
+
+Lo que se hace, en orden, con el porqué y lo que cuesta. Es la materia prima del vídeo demo (`GUION_DEMO.md`). Cada entrada dice qué captura la acompaña (`capturas/`).
+
+---
+
+## 18/12/2026 · Día 1: de cero a 12 planos, sin gastar
+
+**14:00 · La idea.** Encargo: «un corto de 1 minuto, cinemático, de terror. Los malos son máquinas robóticas con formas de animales. En Japón, en mitad del festival de la sakura. Un grupo de 3 amigos.» No hay ninguna clave conectada: ni modelo de lenguaje en la app ni Krea.
+
+**14:02 · Lo monta Claude por MCP.** En vez de la ingesta de la app (que necesita la clave de un modelo de lenguaje), el proyecto lo crea un cliente MCP con su propio modelo, usando las herramientas de RIUI. Así se enseña que RIUI funciona con el modelo de cada uno.
+- Primero lee la biblia de producción (`read_bible`). Las reglas condicionan todo lo que viene después.
+- `create_project` → `update_script` → `update_bible` → 7 × `create_asset` → 12 × `add_shot` → 2 × `set_voice`.
+
+**Decisiones de oficio, y de dónde salen:**
+| Decisión | Por qué (biblia) |
+|---|---|
+| Un solo lugar, recto, de 120 m, con el canal a la izquierda y los puestos a la derecha | §4: un mapa con distancias fijas, igual en todos los planos |
+| Dos estados de luz: farolillos encendidos (planos 1–4) y solo luna (5–12), con el cambio dentro de un único plano (el 5) | Luz verbatim en todos los prompts; un solo plano carga con el cambio |
+| Recuentos: un ciervo hasta el plano 9, siete desde ahí, un solo zorro y una sola cámara | §4 y §8: «dos maletas» en EL ANDÉN |
+| Los amigos nunca cruzan sus lados del encuadre | §10: bloqueo de eje |
+| Las máquinas se mueven a pasos, con un chasquido de servo, sin sonidos de animal | Solo lo visible y lo audible (shotcaller) |
+| Medidas en todos los objetos: ciervo de 1,5 m, la cruz a la altura de la cintura; zorro tan largo como la viga del torii (7 m) | §3: «el tren de juguete» |
+| El diálogo, en español y con destinatario: «dicho a sus amigos, nunca a cámara» | §10: habla o mira a cámara |
+| Sin sangre, sin texto en los farolillos, sin niebla, sin música | Prohibiciones de la biblia y §10 |
+| Planos de entre 3 y 7 s; 12 planos = 60 s | §8: menos de ~2,5 s por plano no funciona |
+
+**14:08 · El linter pilla las edades.** Las fichas decían «late twenties» y «around thirty». La biblia prohíbe las edades en el prompt, así que se quitaron de la descripción.
+
+**14:10 · La cotización destapa un fallo del motor, antes de gastar.** Al cotizar la cara de Lucía (Nano Banana 3, ~0,034 $), el prompt de la cara incluía el impermeable amarillo, los vaqueros y la cámara. Eso contradice su propia línea «a plain neutral top» y la regla de castkit: la cara primero y la ropa después.
+- Arreglo en `src/lib/prompting/castkit.ts`: la cara se queda solo con las frases de rasgos y cuerpo; la ropa va al vestuario y a la hoja. Test añadido.
+- **Para el vídeo:** es justo el valor de «cotizar antes de generar». El prompt se lee antes de pagar.
+
+Prompt de la cara de Marta tras el arreglo:
+> A chest-up character reference photograph of one person, head dead-on to camera… A Spanish woman, 170 cm, pale skin, light hazel eyes, long wavy auburn hair gathered in a loose low bun with a few strands free at the temples. / A plain neutral top with no logos…
+
+**14:14 · Primera captura.** Recorrido por la app con el proyecto recién montado: Inicio (lo que falta, en orden), Guion, Recursos (la ficha de Lucía) y Planos (plano 6 «La reverencia» con `@ciervo` y `@paseo-del-canal` y el prompt compilado).
+→ `capturas/01_proyecto-desde-cero_app.mp4` (87 s, 2400×1350)
+
+**Estado al final del bloque:**
+- Guion, biblia, 7 assets, 12 planos (60 s) y la voz diseñada de Dani y Lucía.
+- Gastado: 0 €.
+- Siguiente: conectar Krea → referencias → plancha y barrido 360° → fotogramas → voces → los 5 planos clave.
+
+**Pendiente en el motor** (sale de esta prueba):
+- El prompt del fotograma (imagen fija) incluye la acción cronometrada del vídeo («from 3 s to 5.5 s…») y la luz de los dos estados de la biblia a la vez. Funciona, porque la nota del plano dice cuál toca, pero sería más limpio que el motor escribiera solo el estado del plano y el instante inicial.
+- ~~La app no tiene todavía el «barrido 360°» de una localización.~~ Hecho: ficha del lugar → «Barrido 360°» (Seedance desde la plancha) → «Sacar 8 ángulos» (gratis, ffmpeg). Cada ángulo queda con su @ (`@paseo-del-canal-180`) y cualquiera puede pasar a contraplano con un clic. También por MCP: `quote_generation` con target `sweep` → `generate` → `take_sweep_angles`.
+
+## Día 1, bloque 2: barrido 360°, generar fuera y presupuesto
+
+- **Barrido 360°** terminado y probado con el proveedor de prueba en EL ANDÉN (0 €).
+- **Generar fuera sin API:** se puede subir el clip de voz, el audio de cada frase y el vídeo del barrido. Las referencias de cada prompt se descargan con un clic y llevan su etiqueta (`@image1`, `@audio1`…).
+- **ElevenLabs:** clave puesta. Plan Creator con 217.518 créditos. La voz funciona por API. La imagen y el vídeo por API piden plan Pro (respuesta de la API: *paid_plan_required*).
+- **Krea:** clave puesta. No da el saldo por API, así que se apunta en Ajustes y RIUI resta lo que genera.
+- **Presupuesto de HANAMI** con el catálogo: $7,20 conocidos (barrido $1,03 y 60 s de vídeo $6,17) + 25 imágenes con Nano Banana Pro, que no tiene precio publicado (con Nano Banana 3 serían ~$0,84) + 470 créditos de voz.
+- Gastado: 0 €.
+- Capturas: `02_ajustes-saldos.png`, `03_presupuesto-y-saldos.mp4`, `04_presupuesto-inicio.png`.
