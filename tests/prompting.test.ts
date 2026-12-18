@@ -185,3 +185,10 @@ test("with two or more people nobody freezes: the prompt says so and the linter 
   const solo = compileShotVideo(ctx(shot())).prompt;
   assert.doesNotMatch(solo, /Nobody waits frozen/);
 });
+
+test("a keyframe of a timed action shows only its first instant", () => {
+  const timed = compileShotImage(ctx(shot({ action: "She waits under the clock; at 2 s she turns toward the train." }))).prompt;
+  assert.match(timed, /opening frame of the shot, at 0 s/);
+  const plain = compileShotImage(ctx(shot())).prompt;
+  assert.doesNotMatch(plain, /opening frame of the shot/);
+});

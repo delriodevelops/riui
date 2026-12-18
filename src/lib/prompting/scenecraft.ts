@@ -75,8 +75,12 @@ export function compileKeyframe(ctx: PromptContext): { prompt: string; refs: Ref
     .filter(Boolean)
     .join(" ");
 
+  // The action is written for the video, with timed beats; a still can show only one instant: the first.
+  const timed = /\b\d+(?:\.\d+)?\s*s\b/.test(shot.action);
   const prompt = joinParas(
     framing,
+    timed &&
+      "THE MOMENT: this still is the opening frame of the shot, at 0 s. Everyone is in their starting position and starting pose, already alive, caught mid-breath; none of the timed beats above has happened yet. Exactly one instant is shown.",
     NO_TEXT_IMAGE,
     joinParas(referenceParagraph(refs), peopleParagraph(ctx)).replace(/\n\n/g, " "),
     lightParagraph(project.bible, shot),
