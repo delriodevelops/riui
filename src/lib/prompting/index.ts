@@ -1,7 +1,7 @@
-import { startFrameOf, type Asset, type Project, type Shot } from "@/lib/domain/types";
+import { firstCutShot, startFrameOf, syncCutsDuration, type Asset, type Project, type Shot } from "@/lib/domain/types";
 import { imageModel, videoModel } from "@/lib/providers/catalog";
 import { compileKeyframe, compileShotSet } from "./scenecraft";
-import { compileHappydirector, compileMagicut, compileMotion, compileShotcaller, speechRefs, videoRefs } from "./video";
+import { compileHappydirector, compileMagicut, compileMotion, compileShotcaller, cutTimes, speechRefs, videoRefs } from "./video";
 import { lintPrompt, lintShot, type Issue } from "./lint";
 import type { PromptContext, RefSlot } from "./context";
 import { resolveShotMentions } from "./mentions";
@@ -45,8 +45,20 @@ function mentionIssues(ctx: PromptContext): Issue[] {
 
 const namesOf = (ctx: PromptContext) => Object.values(ctx.assets).filter((a) => a.kind === "character").map((a) => a.name);
 
+/** A still sees one instant: a multi-shot clip is framed like its first cut. */
+const stillCtx = (ctx: PromptContext): PromptContext => (ctx.shot.cuts?.length ? { ...ctx, shot: firstCutShot(ctx.shot) } : ctx);
+
+/** All the action of a clip in one text, cuts marked, for compilers and rules that read a single action. */
+function flatCuts(shot: Shot): Shot {
+  if (!shot.cuts?.length) return shot;
+  const t = cutTimes(shot.cuts);
+  const action = shot.cuts.map((c, i) => `${t[i][0]}–${t[i][1]} s, shot ${i + 1}: ${c.action.trim().replace(/\.?$/, ".")}`).join(" Hard cut. ");
+  return { ...shot, action };
+}
+
 /** Compile the keyframe (image) prompt of a shot for the project's image model. */
-export function compileShotImage(ctx: PromptContext, modelId = ctx.project.settings.imageModel): Compiled {
+export function compileShotImage(full: PromptContext, modelId = full.project.settings.imageModel): Compiled {
+  const ctx = stillCtx(full);
   const model = imageModel(modelId);
   const { prompt, refs } = compileKeyframe(ctx);
   const issues = [
@@ -58,7 +70,8 @@ export function compileShotImage(ctx: PromptContext, modelId = ctx.project.setti
 }
 
 /** Compile the empty set of a shot: its location plate rephotographed from the shot's camera. */
-export function compileShotSetImage(ctx: PromptContext, modelId = ctx.project.settings.imageModel): Compiled {
+export function compileShotSetImage(full: PromptContext, modelId = full.project.settings.imageModel): Compiled {
+  const ctx = stillCtx(full);
   const model = imageModel(modelId);
   const { prompt, refs } = compileShotSet(ctx);
   const issues: Issue[] = [
@@ -69,9 +82,13 @@ export function compileShotSetImage(ctx: PromptContext, modelId = ctx.project.se
 }
 
 /** Compile the video prompt of a shot with the skill its video model calls for. */
-export function compileShotVideo(ctx: PromptContext, modelId = ctx.project.settings.videoModel): Compiled {
+export function compileShotVideo(full: PromptContext, modelId = full.project.settings.videoModel): Compiled {
   const model = videoModel(modelId);
   if (!model) throw new Error(`Modelo de vídeo desconocido: ${modelId}`);
+  // Only shotcaller calls shots; the other compilers read the cuts as one timed action.
+  const synced = { ...full.shot };
+  syncCutsDuration(synced);
+  const ctx = { ...full, shot: model.skill === "shotcaller" ? synced : flatCuts(synced) };
   const prompt =
     model.skill === "shotcaller"
       ? compileShotcaller(ctx, model)
@@ -84,7 +101,7 @@ export function compileShotVideo(ctx: PromptContext, modelId = ctx.project.setti
   const sp = speechRefs(ctx, model);
   const issues = [
     ...mentionIssues(ctx),
-    ...lintShot(ctx.shot, ctx.project, ctx.assets, "video"),
+    ...lintShot(flatCuts(ctx.shot), ctx.project, ctx.assets, "video"),
     ...lintPrompt({ prompt, kind: "video", skill: model.skill, names: namesOf(ctx), refCount: refs.length, videoModel: model, duration: ctx.shot.duration }),
   ];
   return {

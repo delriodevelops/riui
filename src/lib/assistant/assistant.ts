@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { SHOT_SIZES, type AssetKind, type Project } from "@/lib/domain/types";
+import { SHOT_SIZES, syncCutsDuration, type AssetKind, type Project, type Shot } from "@/lib/domain/types";
 import { IMAGE_MODELS, VIDEO_MODELS } from "@/lib/providers/catalog";
 import { buildContext, compileShotImage, compileShotVideo } from "@/lib/prompting";
 import { getLLM } from "@/lib/llm/providers";
@@ -30,6 +30,11 @@ const shotFields = {
   assetIds: { ...strArr, description: "Ids o @slugs de los assets que salen en el plano" },
   view: { type: "string", enum: ["master", "reverse"] },
   lightState: { type: "string", description: "Nombre del estado de luz de la biblia para este plano (lightStates). Vacío = el primero." },
+  cuts: {
+    type: "array",
+    description: "Shot calling: varios planos dentro de un mismo clip, con corte seco entre ellos (shotcaller-v2, Seedance). Cada uno con tamaño, cámara, lente opcional, segundos y acción en inglés con tiempos y @menciones. La duración del clip pasa a ser la suma. Vacío = un solo plano continuo.",
+    items: { type: "object", required: ["size", "camera", "duration", "action"], properties: { size: { type: "string", enum: ["GPG", "PG", "PA", "PM", "PMC", "PP", "PPP", "PD", "INSERTO"] }, camera: str, lens: str, duration: { type: "number" }, action: str } },
+  },
   fromKeyframe: { type: "boolean", description: "false = el vídeo se anima solo con referencias y texto, sin usar el fotograma (ley 6 lo permite con aviso). Por defecto, true." },
   propStates: { type: "object", additionalProperties: { type: "string" }, description: "assetId → estado en este plano (en inglés). Para un personaje ausente: dónde está." },
   dialogue: {
@@ -139,6 +144,7 @@ const ShotInput = z
     view: z.string(),
     lightState: z.string(),
     fromKeyframe: z.boolean(),
+    cuts: z.array(z.object({ size: z.enum(["GPG", "PG", "PA", "PM", "PMC", "PP", "PPP", "PD", "INSERTO"]), camera: z.string(), lens: z.string().optional(), duration: z.number().min(0.5).max(30), action: z.string() })).max(14),
     propStates: z.record(z.string(), z.string()),
     dialogue: z.array(z.object({ assetId: z.string(), line: z.string(), delivery: z.string().optional() })),
     notes: z.string(),
@@ -280,6 +286,7 @@ export async function runTool(projectId: string, name: string, rawArgs: Record<s
         const s = p.shots.find((x) => x.id === id);
         if (!s) throw new Error("plano no encontrado");
         Object.assign(s, input);
+        syncCutsDuration(s as Shot);
       });
       return { result: "ok", changed: "plano" };
     }

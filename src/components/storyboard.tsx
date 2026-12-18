@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Asset, Generation, Shot } from "@/lib/domain/types";
+import type { Asset, Cut, Generation, Shot } from "@/lib/domain/types";
 import { SHOT_SIZES, startFrameOf } from "@/lib/domain/types";
 import { IMAGE_MODELS, VIDEO_MODELS, estimateImageCost, estimateVideoCost, imageModel, videoModel } from "@/lib/providers/catalog";
 import { blockingIssues, buildContext, compileShotImage, compileShotSetImage, compileShotVideo, type Compiled } from "@/lib/prompting";
@@ -17,7 +17,7 @@ import { findMentions } from "@/lib/domain/mentions";
 /** set: the empty set from the shot's camera; keyframe: the cast added to it (or a fresh frame); video. */
 type View = "set" | "keyframe" | "video";
 type ShotPatch = Omit<Partial<Shot>, "editOf"> & { editOf?: string | null };
-type Section = "camera" | "positions" | "dialogue" | "notes" | "prompt";
+type Section = "camera" | "cuts" | "positions" | "dialogue" | "notes" | "prompt";
 const running = (g?: Generation) => !!g && (g.status === "queued" || g.status === "running");
 const aspectCss = (a: string) => (a === "2.35:1" ? "2.35 / 1" : a.replace(":", " / "));
 const aspectNum = (a: string) => {
@@ -338,6 +338,49 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
             )}
           </div>
         </div>
+
+        <Disclosure
+          title="Planos del clip"
+          peek={shot.cuts?.length ? `${shot.cuts.length} planos · ${shot.duration} s` : "Un solo plano"}
+          open={open === "cuts"}
+          onToggle={() => toggle("cuts")}
+        >
+          <span className="hint">Shot calling: varios planos en un mismo clip, con corte seco entre ellos (Seedance). La duración del clip es la suma. Sin planos aquí, el clip es un solo plano con la acción y la cámara de arriba.</span>
+          {(shot.cuts ?? []).map((c, i) => {
+            const setCut = (patch: Partial<Cut>) => set({ cuts: shot.cuts!.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+            return (
+              <div key={i} className="stack-s" style={{ borderTop: "1px solid var(--line)", paddingTop: 10 }}>
+                <div className="row">
+                  <span className="mono">Plano {i + 1}</span>
+                  <select className="select select--sm" value={c.size} onChange={(e) => setCut({ size: e.target.value as Cut["size"] })} aria-label={`Tamaño del plano ${i + 1}`}>
+                    {SHOT_SIZES.map((z) => (
+                      <option key={z.id} value={z.id}>
+                        {z.label}
+                      </option>
+                    ))}
+                  </select>
+                  <Input type="number" value={c.duration} min={0.5} max={30} step={0.5} onCommit={(v) => Number(v) > 0 && setCut({ duration: Number(v) })} />
+                  <span className="spacer" />
+                  <button className="btn btn--ghost btn--icon btn--sm" aria-label={`Quitar el plano ${i + 1}`} title="Quitar" onClick={() => set({ cuts: shot.cuts!.filter((_, j) => j !== i) })}>
+                    <Icon name="trash" size={14} />
+                  </button>
+                </div>
+                <Field label="Cámara">
+                  <MentionTextArea value={c.camera} onCommit={(v) => setCut({ camera: v })} items={mentionables} ariaLabel={`Cámara del plano ${i + 1}`} placeholder="Handheld, chest height, 2 m in front of them, walking backwards" />
+                </Field>
+                <Field label="Qué pasa">
+                  <MentionTextArea value={c.action} onCommit={(v) => setCut({ action: v })} items={mentionables} rows={3} ariaLabel={`Acción del plano ${i + 1}`} placeholder="@lucia laughs and at 1.5 s turns to @dani…" />
+                </Field>
+              </div>
+            );
+          })}
+          <button
+            className="btn btn--sm"
+            onClick={() => set({ cuts: [...(shot.cuts ?? []), { size: shot.size, camera: shot.cuts?.length ? "" : shot.camera, lens: shot.lens || undefined, duration: shot.cuts?.length ? 3 : shot.duration, action: shot.cuts?.length ? "" : shot.action }] })}
+          >
+            <Icon name="plus" size={13} /> Añadir plano al clip
+          </button>
+        </Disclosure>
 
         <Disclosure title="Cámara" peek={[shot.camera, shot.lens].filter(Boolean).join(" · ") || "Sin definir"} open={open === "camera"} onToggle={() => toggle("camera")}>
           <Field label="Posición y movimiento" hint="Altura, distancia en metros y si se mueve.">

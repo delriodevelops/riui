@@ -17,6 +17,7 @@ import {
   SKIN_TAIL,
   STYLE_PREFIX,
 } from "./blocks";
+import { SHOT_SIZES } from "@/lib/domain/types";
 import { absentCharacters, assetLine, byKind, joinParas, sentence, shotRefs, sizeEn, type PromptContext, type RefSlot } from "./context";
 
 /**
@@ -109,12 +110,24 @@ const screenLock = (ctx: PromptContext) =>
 
 const isStatic = (camera: string) => !camera || /\b(locked|static|fixed|tripod|fija|fijo)\b/i.test(camera);
 
-function cameraLine(ctx: PromptContext): string {
-  const c = ctx.shot.camera.trim();
+// HANAMI: "on a tripod" put tripods in the frame. The camera is described by what the frame does.
+function cameraText(camera: string): string {
+  const c = camera.trim();
   return isStatic(c)
-    ? `Locked-off camera on a tripod${c ? ` — ${c.replace(/\.$/, "")}` : ""}: the frame stays completely still, no pan, no tilt, no push, no zoom, no shake. Only the people and the elements of the scene move.`
+    ? `Locked-off camera${c ? ` — ${c.replace(/\.$/, "")}` : ""}: the frame stays completely still, no pan, no tilt, no push, no zoom, no shake. Only the people and the elements of the scene move.`
     : sentence(c);
 }
+
+const cameraLine = (ctx: PromptContext) => cameraText(ctx.shot.camera);
+
+/** Timecodes of a multi-shot clip: [start, end] of every cut. */
+export function cutTimes(cuts: { duration: number }[]): [number, number][] {
+  let t = 0;
+  return cuts.map((c) => [t, (t = Math.round((t + c.duration) * 10) / 10)] as [number, number]);
+}
+
+const fmt = (n: number) => n.toFixed(1);
+const SIZE_EN = (id: string) => SHOT_SIZES.find((x) => x.id === id)?.en ?? "shot";
 
 function stateLines(ctx: PromptContext): string[] {
   return byKind(ctx, "prop")
@@ -155,8 +168,22 @@ export function compileShotcaller(ctx: PromptContext, model: VideoModel): string
 
   const forbidden = project.bible.forbidden.map((f) => `never: ${f.replace(/\.$/, "")}`).join("; ");
 
+  const cuts = shot.cuts?.length ? shot.cuts : null;
+  const times = cuts ? cutTimes(cuts) : [];
+  const total = cuts ? times[times.length - 1][1] : d;
+  const header = cuts
+    ? `${cuts.length} shots. Total ${total} seconds — ${times.map(([a, b], i) => `shot ${i + 1} runs ${fmt(a)}–${fmt(b)}s`).join(", ")}. Hard cuts between them, no transitions, no dissolves. All shots real-time, no slow motion, no speed ramping anywhere.${talk.silent ? "" : " Cuts fall between lines and never inside a word."}`
+    : `1 continuous shot. Total ${d} seconds, no cuts. Real-time throughout, no slow motion, no speed ramping.`;
+  const lens = cuts
+    ? cuts.map((c, i) => `LENS LOCK SHOT ${i + 1} = ${(c.lens || shot.lens || "natural").replace(/\.$/, "")}, ${SIZE_EN(c.size)}.`).join(" ") + " No focal drift mid-shot."
+    : shot.lens && `LENS LOCK = ${sentence(shot.lens)} No focal drift.`;
+  const camera = cuts ? cuts.map((c, i) => `CAMERA SHOT ${i + 1}: ${cameraText(c.camera)}`).join("\n") : `CAMERA: ${cameraLine(ctx)}`;
+  const timing = cuts
+    ? `ACTION TIMING:\n${cuts.map((c, i) => `${fmt(times[i][0])}–${fmt(times[i][1])}s (SHOT ${i + 1}, ${SIZE_EN(c.size)}): ${sentence(c.action)}${i < cuts.length - 1 ? `\n${fmt(times[i][1])}s HARD CUT` : ""}`).join("\n")}${shot.notes ? `\n${sentence(shot.notes)}` : ""}`
+    : `ACTION TIMING (${sizeEn(shot)}, 0.0–${d.toFixed(1)}s): ${sentence(shot.action || shot.description)}${shot.notes ? ` ${sentence(shot.notes)}` : ""}`;
+
   return joinParas(
-    `1 continuous shot. Total ${d} seconds, no cuts. Real-time throughout, no slow motion, no speed ramping.`,
+    header,
     STYLE_PREFIX,
     NO_TEXT_VIDEO,
     critical.slice(0, 4).join("\n\n"),
@@ -165,16 +192,16 @@ export function compileShotcaller(ctx: PromptContext, model: VideoModel): string
     project.bible.geography && !critical.slice(0, 4).some((c) => c.startsWith("THE GEOGRAPHY")) && `GEOGRAPHY MAP: ${sentence(project.bible.geography)}`,
     screenLock(ctx),
     hasStart(ctx) ? "FIRST FRAME: open on the attached start frame exactly, already in motion. No empty establishing hold." : "FIRST FRAME: already in motion. No empty establishing hold.",
-    shot.lens && `LENS LOCK = ${sentence(shot.lens)} No focal drift.`,
-    `CAMERA: ${cameraLine(ctx)}`,
+    lens,
+    camera,
     lightFor(project.bible, ctx.shot) && `LIGHT: ${sentence(lightFor(project.bible, ctx.shot))} ${lightIsFixed(project.bible, ctx.shot) ? "Light direction and temperature never change during the take." : "The light changes only as described, nothing else about it."}`,
     ATMOSPHERE,
-    `ACTION TIMING (${sizeEn(shot)}, 0.0–${d.toFixed(1)}s): ${sentence(shot.action || shot.description)}${shot.notes ? ` ${sentence(shot.notes)}` : ""}`,
+    timing,
     `${PHYSICS} ${CAUSALITY}`,
     `ACTING: natural, uneven blinking, small real micro-expressions, no frozen mask-face, no dead eyes, nobody looks into the lens.${chars.length >= 2 ? ` ${ENSEMBLE}` : ""}`,
     !talk.silent && `DIALOGUE:\n${talk.lines.join("\n")}`,
     `AUDIO: fully diegetic — only the sounds of this place and of the action${talk.silent ? ". No words are spoken by anyone." : ", and the dialogue above."} ${MUSIC_TAIL}`,
-    `LOCKS: the action runs in order as timed. Same identities, wardrobe, positions and light ${hasStart(ctx) ? "as the start frame " : ""}for the whole take. ${chars.flatMap((c) => c.locks).map(sentence).join(" ")}${forbidden ? ` Inline: ${forbidden}.` : ""} ${SKIN_TAIL}`,
+    `LOCKS: the action runs in order as timed. Same identities, wardrobe, positions and light ${hasStart(ctx) ? "as the start frame " : ""}${cuts ? "across all cuts" : "for the whole take"}. ${chars.flatMap((c) => c.locks).map(sentence).join(" ")}${forbidden ? ` Inline: ${forbidden}.` : ""} ${SKIN_TAIL}`,
   );
 }
 

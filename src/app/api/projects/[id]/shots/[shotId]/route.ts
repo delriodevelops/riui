@@ -1,6 +1,7 @@
 import { handle, type Ctx } from "@/lib/http/handle";
 import { ShotPatch } from "@/lib/http/schemas";
 import { assertSlugFree, NotFound, updateProject } from "@/lib/store/store";
+import { syncCutsDuration } from "@/lib/domain/types";
 
 type P = { id: string; shotId: string };
 
@@ -14,6 +15,7 @@ export async function PATCH(req: Request, { params }: Ctx<P>) {
       if (!s) throw new NotFound("Plano no encontrado");
       const { editOf, ...rest } = patch;
       Object.assign(s, rest);
+      syncCutsDuration(s);
       if (editOf !== undefined) s.editOf = editOf ?? undefined;
     });
   });

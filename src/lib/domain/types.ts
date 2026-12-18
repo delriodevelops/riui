@@ -201,6 +201,12 @@ export interface Shot {
   lightState?: string;
   /** State of each prop in this shot (assetId -> state), e.g. envelope: "in her hands". */
   propStates: Record<string, string>;
+  /**
+   * Shot calling (shotcaller-v2): one clip that holds several shots with hard cuts between them.
+   * Empty = one continuous shot described by size, camera, lens and action. When set, the clip's
+   * duration is the sum of the cuts, and the keyframe and set are framed like the first cut.
+   */
+  cuts?: Cut[];
   /** Build the keyframe as an edit of another shot's keyframe (Target / Change / Protected). */
   editOf?: string;
   /** Spoken lines. Empty means nobody speaks (and the prompt says so). */
@@ -230,6 +236,29 @@ export interface Shot {
  * reference — moodboards, a video reference, a sound, a sketch. It can be
  * mentioned with @slug and promoted to an asset later.
  */
+/** One shot inside a multi-shot clip. */
+export interface Cut {
+  size: ShotSize;
+  /** Position, height, distance and movement, in English. */
+  camera: string;
+  lens?: string;
+  /** Seconds; the cuts of a clip add up to its duration. */
+  duration: number;
+  /** What happens, in English, with timed beats; @mentions allowed. */
+  action: string;
+}
+
+/** A clip with cuts lasts as long as its cuts together. */
+export function syncCutsDuration(shot: Shot) {
+  if (shot.cuts?.length) shot.duration = Math.round(shot.cuts.reduce((t, c) => t + c.duration, 0) * 10) / 10;
+}
+
+/** The shot as its first frame sees it: a multi-shot clip opens on its first cut. */
+export function firstCutShot(shot: Shot): Shot {
+  const c = shot.cuts?.[0];
+  return c ? { ...shot, size: c.size, camera: c.camera, lens: c.lens ?? shot.lens, action: c.action, duration: c.duration } : shot;
+}
+
 /** The media id the shot's video starts from, or undefined when it is animated from references only. */
 export const startFrameOf = (shot: Pick<Shot, "keyframe" | "fromKeyframe">): string | undefined =>
   shot.fromKeyframe === false ? undefined : shot.keyframe?.mediaId;

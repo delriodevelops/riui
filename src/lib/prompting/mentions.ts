@@ -21,7 +21,8 @@ export interface ResolvedShot {
 }
 
 export function resolveShotMentions(project: Project, assets: Record<string, Asset>, shot: Shot): ResolvedShot {
-  const slugs = [...new Set(FIELDS.flatMap((f) => findMentions(shot[f])))];
+  const cutTexts = (shot.cuts ?? []).flatMap((c) => [c.action, c.camera]);
+  const slugs = [...new Set([...FIELDS.flatMap((f) => findMentions(shot[f])), ...cutTexts.flatMap((t) => findMentions(t))])];
   if (!slugs.length) return { shot, extraRefs: [], unresolved: [] };
 
   const assetIds = [...shot.assetIds];
@@ -61,5 +62,6 @@ export function resolveShotMentions(project: Project, assets: Record<string, Ass
 
   const out: Shot = { ...shot, assetIds };
   for (const f of FIELDS) out[f] = replaceMentions(shot[f], (s) => text.get(s) ?? null);
+  if (shot.cuts) out.cuts = shot.cuts.map((c) => ({ ...c, action: replaceMentions(c.action, (s) => text.get(s) ?? null), camera: replaceMentions(c.camera, (s) => text.get(s) ?? null) }));
   return { shot: out, extraRefs, unresolved };
 }

@@ -147,6 +147,26 @@ export const IMAGE_MODELS: ImageModel[] = [
 
 export const VIDEO_MODELS: VideoModel[] = [
   {
+    // Krea schema (18/12): 4–30 s, 720p/1080p/4k (no 480p, no draft), 30 images, 10 audios, 10 videos.
+    id: "bytedance/seedance-2-6",
+    provider: "krea",
+    label: "Seedance 2.6",
+    bestFor: "Lo más nuevo de Seedance: acción más nítida, sigue mejor el prompt y es más rápido que 2.5. Desde 720p.",
+    skill: "shotcaller",
+    minDuration: 4,
+    maxDuration: 30,
+    resolutions: ["720p", "1080p", "4k"],
+    aspects: ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"],
+    supportsEnd: true,
+    maxRefImages: 30,
+    maxRefAudios: 10,
+    maxRefVideos: 10,
+    audioSwitch: true,
+    supportsDraft: false,
+    supportsSeed: true,
+    pricePerSecond: null,
+  },
+  {
     id: "bytedance/seedance-2-5",
     provider: "krea",
     label: "Seedance 2.5",

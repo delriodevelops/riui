@@ -48,6 +48,7 @@ export const ShotPatch = z
     dialogue: z.array(z.object({ assetId: z.string(), line: z.string(), delivery: z.string().optional(), audioMediaId: z.string().optional() })),
     editOf: z.string().nullable(),
     fromKeyframe: z.boolean(),
+    cuts: z.array(z.object({ size: z.enum(["GPG", "PG", "PA", "PM", "PMC", "PP", "PPP", "PD", "INSERTO"]), camera: z.string(), lens: z.string().optional(), duration: z.number().min(0.5).max(30), action: z.string() })).max(14),
     notes: z.string(),
     approved: z.boolean(),
   })

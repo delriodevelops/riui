@@ -250,3 +250,24 @@ test("a shot can be animated without its keyframe: no start frame, and the promp
   assert.doesNotMatch(refsOnly.prompt, /attached start frame/);
   assert.ok(refsOnly.issues.some((i) => i.rule === "video-needs-keyframe"));
 });
+
+test("shot calling: a clip with cuts gets a timed header, a lens and camera per shot and hard cuts; stills open on the first cut", () => {
+  const s = shot({
+    assetIds: ["a_elena", "a_tomas", "a_anden"],
+    action: "",
+    cuts: [
+      { size: "PG", camera: "Handheld, chest height, walking backwards in front of them.", lens: "54° (40mm)", duration: 4, action: "@elena and @tomas walk and laugh." },
+      { size: "PP", camera: "Static, close on her.", duration: 3.5, action: "@elena turns her head back over her shoulder; @tomas keeps walking beside her." },
+    ],
+  });
+  const v = compileShotVideo(ctx(s)).prompt;
+  assert.match(v, /^2 shots\. Total 7\.5 seconds — shot 1 runs 0\.0–4\.0s, shot 2 runs 4\.0–7\.5s\. Hard cuts/);
+  assert.match(v, /LENS LOCK SHOT 1 = 54° \(40mm\), wide shot/);
+  assert.match(v, /CAMERA SHOT 2: Locked-off camera/);
+  assert.match(v, /4\.0s HARD CUT/);
+  assert.doesNotMatch(v, /tripod/);
+  assert.ok(!compileShotVideo(ctx(s)).issues.some((i) => i.rule.startsWith("multishot")), JSON.stringify(compileShotVideo(ctx(s)).issues));
+  const still = compileShotImage(ctx(s)).prompt;
+  assert.match(still, /walk and laugh/);
+  assert.doesNotMatch(still, /over her shoulder/);
+});

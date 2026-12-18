@@ -111,7 +111,7 @@ export function lintPrompt(input: LintInput): Issue[] {
       add({ rule: "safe-camera", severity: "warning", message: "Alejar o panear descubre zonas nuevas y el modelo inventa decorado. Usa acercamientos o un último fotograma.", source: "pruebas (MiniMax H3)", match: risky[0] });
 
     if (/\b([2-9]|\d{2,}) SHOTS?\b|HARD CUT/.test(p))
-      add({ rule: "one-shot-per-clip", severity: "info", message: "Varios planos en un solo prompt: caras y ropa aguantan, pero el espacio (posiciones, escala) se reinventa en cada corte. Mejor un clip por plano desde su fotograma.", source: "pruebas (HappyWan y Seedance, 18/12)" });
+      add({ rule: "one-shot-per-clip", severity: "info", message: "Varios planos en un solo clip. Con las referencias del reparto y del lugar suele funcionar mejor que un plano por clip desde su fotograma (HANAMI); revisa que el lugar y las posiciones aguanten en cada corte.", source: "pruebas EL ANDÉN y HANAMI (18/12)" });
     lintMultishot(p, input.duration, add);
 
     if (!/\b(no music|no bgm|no score)\b/i.test(p))
