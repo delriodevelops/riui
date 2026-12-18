@@ -14,13 +14,14 @@ Cada clip se genera solo con referencias y texto. Las referencias se adjuntan en
 - @image3: `marta_sheet.png`
 - @image4: `paseo-del-canal_plate.jpg`
 - @image5: `camara_object.jpg`
+- @audio1: `el-paseo_audio1.mp3`
+- @audio2: `el-paseo_audio2.mp3`
+- @audio3: `el-paseo_audio3.mp3`
+- @video1: `dani_voicesheet.mp4`
+- @video2: `marta_voice.mp4`
+- @video3: `lucia_voicesheet.mp4`
 
-**Avisos del linter:**
-- La frase de «Dani» no tiene audio ni voz de referencia: el modelo inventará la voz y cambiará de un plano a otro. Genera la frase con ElevenLabs.
-- La frase de «Marta» no tiene audio ni voz de referencia: el modelo inventará la voz y cambiará de un plano a otro. Genera la frase con ElevenLabs.
-- La frase de «Lucía» no tiene audio ni voz de referencia: el modelo inventará la voz y cambiará de un plano a otro. Genera la frase con ElevenLabs.
-
-**Prompt** (13443 caracteres):
+**Prompt** (13563 caracteres):
 
 ```text
 3 shots. Total 12 seconds — shot 1 runs 0.0–5.0s, shot 2 runs 5.0–9.0s, shot 3 runs 9.0–12.0s. Hard cuts between them, no transitions, no dissolves. All shots real-time, no slow motion, no speed ramping anywhere. Cuts fall between lines and never inside a word.
@@ -75,12 +76,15 @@ PHYSICS: real gravity and bodyweight — weight settled through the feet, fabric
 ACTING: natural, uneven blinking, small real micro-expressions, no frozen mask-face, no dead eyes, nobody looks into the lens. Nobody waits frozen while another acts: every person in frame stays alive on their own clock — breathing, small weight shifts, glances, a hand that adjusts a strap or a sleeve — and reacts to what happens with a timed micro-expression, never a held pose.
 
 DIALOGUE:
-@image2 says, at the start, mock-serious, telling a story to his friends: "Os lo juro, el pulpo se ha movido en el plato." Voice: Male, young adult, native Castilian Spanish accent from Madrid. Warm medium-low baritone with a slight gravel, relaxed and jokey by default, the humour turning thin and nervous under pressure. Natural pace, close-mic intimacy, no radio polish.
-@image3 says, laughing through it, at about 5 s: "¡Qué asco, tío!" Voice: Female, young adult, native Castilian Spanish accent. Soft, bright mid-high voice with an easy laugh that breaks through her words; warm and teasing, going breathy and small when scared, never shrill. Close-mic, natural breath audible.
-@image1 says, bright, quick, in the last shot, to her two friends: "¡Esperad, esperad, que os hago una foto!" Voice: Female, young adult, native Castilian Spanish accent. Clear mid-range voice with a slightly husky edge, quick and decisive; when afraid she gets quieter and harder, never shrill. Close-mic, natural breath audible.
+@image2 says, at the start, mock-serious, telling a story to his friends: "Os lo juro, el pulpo se ha movido en el plato." Lip-sync exactly to @audio1, which is this line in this person's voice.
+@image3 says, laughing through it, at about 5 s: "¡Qué asco, tío!" Lip-sync exactly to @audio2, which is this line in this person's voice.
+@image1 says, bright, quick, in the last shot, to her two friends: "¡Esperad, esperad, que os hago una foto!" Lip-sync exactly to @audio3, which is this line in this person's voice.
+@video1 is a video character reference of @image2: it governs the face, hair, voice, expression and way of performing dialogue — never the outfit, which comes only from @image2. Its grey field, panel layout and framing are never reproduced.
+@video3 is a video character reference of @image1: it governs the face, hair, voice, expression and way of performing dialogue — never the outfit, which comes only from @image1. Its grey field, panel layout and framing are never reproduced.
 These are the only words spoken in this take, spoken exactly as written, in this order, each by its assigned speaker. Nothing improvised, added, paraphrased, reordered or skipped. Cuts and pauses fall between lines, never inside a word.
 Every line is spoken to someone inside the scene, never to the camera; nobody looks into the lens.
 No other voice, no voice off-frame.
+Every closed consonant lands as a complete, visible lip seal; the speaking mouth stays visible and readable, hands below the collarbone.
 
 AUDIO: fully diegetic — only the sounds of this place and of the action, and the dialogue above. No music, no score, no singing, no humming, no laugh track, no ambient pad, no swell, no drone, no rising tone, no added foley beyond what is physically in frame, no voices off-frame.
 
@@ -99,13 +103,14 @@ LOCKS: the action runs in order as timed. Same identities, wardrobe, positions a
 - @image3: `marta_sheet.png`
 - @image4: `paseo-del-canal_reverse.jpg`
 - @image5: `camara_object.jpg`
+- @audio1: `el-flash_audio1.mp3`
+- @audio2: `el-flash_audio2.mp3`
+- @audio3: `el-flash_audio3.mp3`
+- @video1: `lucia_voicesheet.mp4`
+- @video2: `dani_voicesheet.mp4`
+- @video3: `marta_voice.mp4`
 
-**Avisos del linter:**
-- La frase de «Lucía» no tiene audio ni voz de referencia: el modelo inventará la voz y cambiará de un plano a otro. Genera la frase con ElevenLabs.
-- La frase de «Dani» no tiene audio ni voz de referencia: el modelo inventará la voz y cambiará de un plano a otro. Genera la frase con ElevenLabs.
-- La frase de «Marta» no tiene audio ni voz de referencia: el modelo inventará la voz y cambiará de un plano a otro. Genera la frase con ElevenLabs.
-
-**Prompt** (13303 caracteres):
+**Prompt** (13423 caracteres):
 
 ```text
 3 shots. Total 10 seconds — shot 1 runs 0.0–4.0s, shot 2 runs 4.0–7.0s, shot 3 runs 7.0–10.0s. Hard cuts between them, no transitions, no dissolves. All shots real-time, no slow motion, no speed ramping anywhere. Cuts fall between lines and never inside a word.
@@ -160,12 +165,15 @@ PHYSICS: real gravity and bodyweight — weight settled through the feet, fabric
 ACTING: natural, uneven blinking, small real micro-expressions, no frozen mask-face, no dead eyes, nobody looks into the lens. Nobody waits frozen while another acts: every person in frame stays alive on their own clock — breathing, small weight shifts, glances, a hand that adjusts a strap or a sleeve — and reacts to what happens with a timed micro-expression, never a held pose.
 
 DIALOGUE:
-@image1 says, playful, during the first shot, behind the camera: "Juntitos… tres, dos…" Voice: Female, young adult, native Castilian Spanish accent. Clear mid-range voice with a slightly husky edge, quick and decisive; when afraid she gets quieter and harder, never shrill. Close-mic, natural breath audible.
-@image2 says, laughing, blinking, right after the flash: "¡Ay, joder, que me he quedado ciego!" Voice: Male, young adult, native Castilian Spanish accent from Madrid. Warm medium-low baritone with a slight gravel, relaxed and jokey by default, the humour turning thin and nervous under pressure. Natural pace, close-mic intimacy, no radio polish.
-@image3 says, laughing, eyes still covered, just after him: "¡Avisa, tía!" Voice: Female, young adult, native Castilian Spanish accent. Soft, bright mid-high voice with an easy laugh that breaks through her words; warm and teasing, going breathy and small when scared, never shrill. Close-mic, natural breath audible.
+@image1 says, playful, during the first shot, behind the camera: "Juntitos… tres, dos…" Lip-sync exactly to @audio1, which is this line in this person's voice.
+@image2 says, laughing, blinking, right after the flash: "¡Ay, joder, que me he quedado ciego!" Lip-sync exactly to @audio2, which is this line in this person's voice.
+@image3 says, laughing, eyes still covered, just after him: "¡Avisa, tía!" Lip-sync exactly to @audio3, which is this line in this person's voice.
+@video1 is a video character reference of @image1: it governs the face, hair, voice, expression and way of performing dialogue — never the outfit, which comes only from @image1. Its grey field, panel layout and framing are never reproduced.
+@video2 is a video character reference of @image2: it governs the face, hair, voice, expression and way of performing dialogue — never the outfit, which comes only from @image2. Its grey field, panel layout and framing are never reproduced.
 These are the only words spoken in this take, spoken exactly as written, in this order, each by its assigned speaker. Nothing improvised, added, paraphrased, reordered or skipped. Cuts and pauses fall between lines, never inside a word.
 Every line is spoken to someone inside the scene, never to the camera; nobody looks into the lens.
 No other voice, no voice off-frame.
+Every closed consonant lands as a complete, visible lip seal; the speaking mouth stays visible and readable, hands below the collarbone.
 
 AUDIO: fully diegetic — only the sounds of this place and of the action, and the dialogue above. No music, no score, no singing, no humming, no laugh track, no ambient pad, no swell, no drone, no rising tone, no added foley beyond what is physically in frame, no voices off-frame.
 
@@ -185,13 +193,14 @@ LOCKS: the action runs in order as timed. Same identities, wardrobe, positions a
 - @image4: `paseo-del-canal_reverse.jpg`
 - @image5: `camara_object.jpg`
 - @image6: `ciervo_object.jpg`
+- @audio1: `la-foto_audio1.mp3`
+- @audio2: `la-foto_audio2.mp3`
+- @audio3: `la-foto_audio3.mp3`
+- @video1: `lucia_voicesheet.mp4`
+- @video2: `dani_voicesheet.mp4`
+- @video3: `marta_voice.mp4`
 
-**Avisos del linter:**
-- La frase de «Lucía» no tiene audio ni voz de referencia: el modelo inventará la voz y cambiará de un plano a otro. Genera la frase con ElevenLabs.
-- La frase de «Dani» no tiene audio ni voz de referencia: el modelo inventará la voz y cambiará de un plano a otro. Genera la frase con ElevenLabs.
-- La frase de «Marta» no tiene audio ni voz de referencia: el modelo inventará la voz y cambiará de un plano a otro. Genera la frase con ElevenLabs.
-
-**Prompt** (15951 caracteres):
+**Prompt** (16071 caracteres):
 
 ```text
 4 shots. Total 13 seconds — shot 1 runs 0.0–4.0s, shot 2 runs 4.0–7.0s, shot 3 runs 7.0–10.0s, shot 4 runs 10.0–13.0s. Hard cuts between them, no transitions, no dissolves. All shots real-time, no slow motion, no speed ramping anywhere. Cuts fall between lines and never inside a word.
@@ -252,12 +261,15 @@ PHYSICS: real gravity and bodyweight — weight settled through the feet, fabric
 ACTING: natural, uneven blinking, small real micro-expressions, no frozen mask-face, no dead eyes, nobody looks into the lens. Nobody waits frozen while another acts: every person in frame stays alive on their own clock — breathing, small weight shifts, glances, a hand that adjusts a strap or a sleeve — and reacts to what happens with a timed micro-expression, never a held pose.
 
 DIALOGUE:
-@image1 says, half-laughing, while flapping the photo: "Espera, que sale… sale…" Voice: Female, young adult, native Castilian Spanish accent. Clear mid-range voice with a slightly husky edge, quick and decisive; when afraid she gets quieter and harder, never shrill. Close-mic, natural breath audible.
-@image2 says, quiet, puzzled, a real question, in the third shot: "¿Qué es eso?" Voice: Male, young adult, native Castilian Spanish accent from Madrid. Warm medium-low baritone with a slight gravel, relaxed and jokey by default, the humour turning thin and nervous under pressure. Natural pace, close-mic intimacy, no radio polish.
-@image3 says, barely above a whisper, after looking back, unsure: "Ahí no hay nada." Voice: Female, young adult, native Castilian Spanish accent. Soft, bright mid-high voice with an easy laugh that breaks through her words; warm and teasing, going breathy and small when scared, never shrill. Close-mic, natural breath audible.
+@image1 says, half-laughing, while flapping the photo: "Espera, que sale… sale…" Lip-sync exactly to @audio1, which is this line in this person's voice.
+@image2 says, quiet, puzzled, a real question, in the third shot: "¿Qué es eso?" Lip-sync exactly to @audio2, which is this line in this person's voice.
+@image3 says, barely above a whisper, after looking back, unsure: "Ahí no hay nada." Lip-sync exactly to @audio3, which is this line in this person's voice.
+@video1 is a video character reference of @image1: it governs the face, hair, voice, expression and way of performing dialogue — never the outfit, which comes only from @image1. Its grey field, panel layout and framing are never reproduced.
+@video2 is a video character reference of @image2: it governs the face, hair, voice, expression and way of performing dialogue — never the outfit, which comes only from @image2. Its grey field, panel layout and framing are never reproduced.
 These are the only words spoken in this take, spoken exactly as written, in this order, each by its assigned speaker. Nothing improvised, added, paraphrased, reordered or skipped. Cuts and pauses fall between lines, never inside a word.
 Every line is spoken to someone inside the scene, never to the camera; nobody looks into the lens.
 No other voice, no voice off-frame.
+Every closed consonant lands as a complete, visible lip seal; the speaking mouth stays visible and readable, hands below the collarbone.
 
 AUDIO: fully diegetic — only the sounds of this place and of the action, and the dialogue above. No music, no score, no singing, no humming, no laugh track, no ambient pad, no swell, no drone, no rising tone, no added foley beyond what is physically in frame, no voices off-frame.
 
@@ -276,13 +288,14 @@ LOCKS: the action runs in order as timed. Same identities, wardrobe, positions a
 - @image3: `marta_sheet.png`
 - @image4: `paseo-del-canal_plate.jpg`
 - @image5: `ciervo_object.jpg`
+- @audio1: `como-en-nara_audio1.mp3`
+- @audio2: `como-en-nara_audio2.mp3`
+- @audio3: `como-en-nara_audio3.mp3`
+- @video1: `marta_voice.mp4`
+- @video2: `dani_voicesheet.mp4`
+- @video3: `lucia_voicesheet.mp4`
 
-**Avisos del linter:**
-- La frase de «Marta» no tiene audio ni voz de referencia: el modelo inventará la voz y cambiará de un plano a otro. Genera la frase con ElevenLabs.
-- La frase de «Dani» no tiene audio ni voz de referencia: el modelo inventará la voz y cambiará de un plano a otro. Genera la frase con ElevenLabs.
-- La frase de «Lucía» no tiene audio ni voz de referencia: el modelo inventará la voz y cambiará de un plano a otro. Genera la frase con ElevenLabs.
-
-**Prompt** (14134 caracteres):
+**Prompt** (14254 caracteres):
 
 ```text
 4 shots. Total 14 seconds — shot 1 runs 0.0–4.0s, shot 2 runs 4.0–7.0s, shot 3 runs 7.0–11.0s, shot 4 runs 11.0–14.0s. Hard cuts between them, no transitions, no dissolves. All shots real-time, no slow motion, no speed ramping anywhere. Cuts fall between lines and never inside a word.
@@ -340,12 +353,15 @@ PHYSICS: real gravity and bodyweight — weight settled through the feet, fabric
 ACTING: natural, uneven blinking, small real micro-expressions, no frozen mask-face, no dead eyes, nobody looks into the lens. Nobody waits frozen while another acts: every person in frame stays alive on their own clock — breathing, small weight shifts, glances, a hand that adjusts a strap or a sleeve — and reacts to what happens with a timed micro-expression, never a held pose.
 
 DIALOGUE:
-@image3 says, delighted, soft, in the second shot: "¡Ay, qué mono!" Voice: Female, young adult, native Castilian Spanish accent. Soft, bright mid-high voice with an easy laugh that breaks through her words; warm and teasing, going breathy and small when scared, never shrill. Close-mic, natural breath audible.
-@image2 says, half-laughing, low, a statement, to his friends, just before he bows: "Es como en Nara. Hay que devolver el saludo." Voice: Male, young adult, native Castilian Spanish accent from Madrid. Warm medium-low baritone with a slight gravel, relaxed and jokey by default, the humour turning thin and nervous under pressure. Natural pace, close-mic intimacy, no radio polish.
-@image1 says, gentle, half-smiling, as he reaches out: "Eh… no lo toques." Voice: Female, young adult, native Castilian Spanish accent. Clear mid-range voice with a slightly husky edge, quick and decisive; when afraid she gets quieter and harder, never shrill. Close-mic, natural breath audible.
+@image3 says, delighted, soft, in the second shot: "¡Ay, qué mono!" Lip-sync exactly to @audio1, which is this line in this person's voice.
+@image2 says, half-laughing, low, a statement, to his friends, just before he bows: "Es como en Nara. Hay que devolver el saludo." Lip-sync exactly to @audio2, which is this line in this person's voice.
+@image1 says, gentle, half-smiling, as he reaches out: "Eh… no lo toques." Lip-sync exactly to @audio3, which is this line in this person's voice.
+@video2 is a video character reference of @image2: it governs the face, hair, voice, expression and way of performing dialogue — never the outfit, which comes only from @image2. Its grey field, panel layout and framing are never reproduced.
+@video3 is a video character reference of @image1: it governs the face, hair, voice, expression and way of performing dialogue — never the outfit, which comes only from @image1. Its grey field, panel layout and framing are never reproduced.
 These are the only words spoken in this take, spoken exactly as written, in this order, each by its assigned speaker. Nothing improvised, added, paraphrased, reordered or skipped. Cuts and pauses fall between lines, never inside a word.
 Every line is spoken to someone inside the scene, never to the camera; nobody looks into the lens.
 No other voice, no voice off-frame.
+Every closed consonant lands as a complete, visible lip seal; the speaking mouth stays visible and readable, hands below the collarbone.
 
 AUDIO: fully diegetic — only the sounds of this place and of the action, and the dialogue above. No music, no score, no singing, no humming, no laugh track, no ambient pad, no swell, no drone, no rising tone, no added foley beyond what is physically in frame, no voices off-frame.
 
@@ -364,11 +380,10 @@ LOCKS: the action runs in order as timed. Same identities, wardrobe, positions a
 - @image3: `marta_sheet.png`
 - @image4: `paseo-del-canal_plate.jpg`
 - @image5: `ciervo_object.jpg`
+- @audio1: `las-cuchillas_audio1.mp3`
+- @video1: `lucia_voicesheet.mp4`
 
-**Avisos del linter:**
-- La frase de «Lucía» no tiene audio ni voz de referencia: el modelo inventará la voz y cambiará de un plano a otro. Genera la frase con ElevenLabs.
-
-**Prompt** (13166 caracteres):
+**Prompt** (13395 caracteres):
 
 ```text
 3 shots. Total 9 seconds — shot 1 runs 0.0–3.0s, shot 2 runs 3.0–6.0s, shot 3 runs 6.0–9.0s. Hard cuts between them, no transitions, no dissolves. All shots real-time, no slow motion, no speed ramping anywhere. Cuts fall between lines and never inside a word.
@@ -423,11 +438,13 @@ PHYSICS: real gravity and bodyweight — weight settled through the feet, fabric
 ACTING: natural, uneven blinking, small real micro-expressions, no frozen mask-face, no dead eyes, nobody looks into the lens. Nobody waits frozen while another acts: every person in frame stays alive on their own clock — breathing, small weight shifts, glances, a hand that adjusts a strap or a sleeve — and reacts to what happens with a timed micro-expression, never a held pose.
 
 DIALOGUE:
-@image2 says, a sharp, breathless shout, in the last shot: "¡Corred!" Voice: Female, young adult, native Castilian Spanish accent. Clear mid-range voice with a slightly husky edge, quick and decisive; when afraid she gets quieter and harder, never shrill. Close-mic, natural breath audible.
+@image2 says, a sharp, breathless shout, in the last shot: "¡Corred!" Lip-sync exactly to @audio1, which is this line in this person's voice.
 @image1 and @image3 keep their mouths closed and say nothing.
+@video1 is a video character reference of @image2: it governs the face, hair, voice, expression and way of performing dialogue — never the outfit, which comes only from @image2. Its grey field, panel layout and framing are never reproduced.
 These are the only words spoken in this take, spoken exactly as written, in this order, each by its assigned speaker. Nothing improvised, added, paraphrased, reordered or skipped. Cuts and pauses fall between lines, never inside a word.
 Every line is spoken to someone inside the scene, never to the camera; nobody looks into the lens.
 No other voice, no voice off-frame.
+Every closed consonant lands as a complete, visible lip seal; the speaking mouth stays visible and readable, hands below the collarbone.
 
 AUDIO: fully diegetic — only the sounds of this place and of the action, and the dialogue above. No music, no score, no singing, no humming, no laugh track, no ambient pad, no swell, no drone, no rising tone, no added foley beyond what is physically in frame, no voices off-frame.
 
@@ -518,7 +535,7 @@ LOCKS: the action runs in order as timed. Same identities, wardrobe, positions a
 - @image1: `lucia_sheet.jpg`
 - @image2: `dani_sheet.jpg`
 - @image3: `marta_sheet.png`
-- @image4: `paseo-del-canal_plate.jpg`
+- @image4: `paseo-del-canal_plate_lanterns-off.png`
 - @image5: `kitsune_object.jpg`
 
 **Prompt** (12170 caracteres):
@@ -589,14 +606,13 @@ LOCKS: the action runs in order as timed. Same identities, wardrobe, positions a
 **Referencias:**
 - @image1: `lucia_sheet.jpg`
 - @image2: `marta_sheet.png`
-- @image3: `paseo-del-canal_plate.jpg`
+- @image3: `paseo-del-canal_plate_lanterns-off.png`
 - @image4: `camara_object.jpg`
 - @image5: `kitsune_object.jpg`
+- @audio1: `dispara_audio1.mp3`
+- @video1: `lucia_voicesheet.mp4`
 
-**Avisos del linter:**
-- La frase de «Lucía» no tiene audio ni voz de referencia: el modelo inventará la voz y cambiará de un plano a otro. Genera la frase con ElevenLabs.
-
-**Prompt** (12019 caracteres):
+**Prompt** (12248 caracteres):
 
 ```text
 2 shots. Total 7 seconds — shot 1 runs 0.0–3.0s, shot 2 runs 3.0–7.0s. Hard cuts between them, no transitions, no dissolves. All shots real-time, no slow motion, no speed ramping anywhere. Cuts fall between lines and never inside a word.
@@ -648,11 +664,13 @@ PHYSICS: real gravity and bodyweight — weight settled through the feet, fabric
 ACTING: natural, uneven blinking, small real micro-expressions, no frozen mask-face, no dead eyes, nobody looks into the lens. Nobody waits frozen while another acts: every person in frame stays alive on their own clock — breathing, small weight shifts, glances, a hand that adjusts a strap or a sleeve — and reacts to what happens with a timed micro-expression, never a held pose.
 
 DIALOGUE:
-@image1 says, a hard whisper, steady, a statement, to her friend beside her, never to the camera: "No mires. Dispara." Voice: Female, young adult, native Castilian Spanish accent. Clear mid-range voice with a slightly husky edge, quick and decisive; when afraid she gets quieter and harder, never shrill. Close-mic, natural breath audible.
+@image1 says, a hard whisper, steady, a statement, to her friend beside her, never to the camera: "No mires. Dispara." Lip-sync exactly to @audio1, which is this line in this person's voice.
 @image2 keeps the mouth closed and says nothing.
+@video1 is a video character reference of @image1: it governs the face, hair, voice, expression and way of performing dialogue — never the outfit, which comes only from @image1. Its grey field, panel layout and framing are never reproduced.
 These are the only words spoken in this take, spoken exactly as written, in this order, each by its assigned speaker. Nothing improvised, added, paraphrased, reordered or skipped. Cuts and pauses fall between lines, never inside a word.
 Every line is spoken to someone inside the scene, never to the camera; nobody looks into the lens.
 No other voice, no voice off-frame.
+Every closed consonant lands as a complete, visible lip seal; the speaking mouth stays visible and readable, hands below the collarbone.
 
 AUDIO: fully diegetic — only the sounds of this place and of the action, and the dialogue above. No music, no score, no singing, no humming, no laugh track, no ambient pad, no swell, no drone, no rising tone, no added foley beyond what is physically in frame, no voices off-frame.
 

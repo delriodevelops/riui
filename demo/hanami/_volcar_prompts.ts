@@ -16,7 +16,8 @@ const name = (r: { mediaId: string; role: string; assetId?: string; label?: stri
   const a = r.assetId ? assets[r.assetId] : null;
   const src = files[r.mediaId];
   if (!src) return `(falta ${r.mediaId})`;
-  const fname = `${a ? a.slug : r.label ?? "extra"}_${r.role}${path.extname(src)}`;
+  const light = a?.refs?.find((x: any) => x.mediaId === r.mediaId)?.light;
+  const fname = `${a ? a.slug : r.label ?? "extra"}_${r.role}${light ? "_" + String(light).replace(/\s+/g, "-") : ""}${path.extname(src)}`;
   fs.copyFileSync(`data/media/${src}`, `${out}/referencias/${fname}`);
   copied.set(r.mediaId, fname);
   return fname;
