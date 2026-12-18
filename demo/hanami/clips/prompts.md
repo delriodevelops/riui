@@ -18,10 +18,10 @@ Cada clip se genera solo con referencias y texto. Las referencias se adjuntan en
 - @audio2: `el-paseo_audio2.mp3`
 - @audio3: `el-paseo_audio3.mp3`
 - @video1: `dani_voicesheet.mp4`
-- @video2: `marta_voice.mp4`
+- @video2: `marta_voicesheet.mp4`
 - @video3: `lucia_voicesheet.mp4`
 
-**Prompt** (13563 caracteres):
+**Prompt** (13804 caracteres):
 
 ```text
 3 shots. Total 12 seconds — shot 1 runs 0.0–5.0s, shot 2 runs 5.0–9.0s, shot 3 runs 9.0–12.0s. Hard cuts between them, no transitions, no dissolves. All shots real-time, no slow motion, no speed ramping anywhere. Cuts fall between lines and never inside a word.
@@ -80,6 +80,7 @@ DIALOGUE:
 @image3 says, laughing through it, at about 5 s: "¡Qué asco, tío!" Lip-sync exactly to @audio2, which is this line in this person's voice.
 @image1 says, bright, quick, in the last shot, to her two friends: "¡Esperad, esperad, que os hago una foto!" Lip-sync exactly to @audio3, which is this line in this person's voice.
 @video1 is a video character reference of @image2: it governs the face, hair, voice, expression and way of performing dialogue — never the outfit, which comes only from @image2. Its grey field, panel layout and framing are never reproduced.
+@video2 is a video character reference of @image3: it governs the face, hair, voice, expression and way of performing dialogue — never the outfit, which comes only from @image3. Its grey field, panel layout and framing are never reproduced.
 @video3 is a video character reference of @image1: it governs the face, hair, voice, expression and way of performing dialogue — never the outfit, which comes only from @image1. Its grey field, panel layout and framing are never reproduced.
 These are the only words spoken in this take, spoken exactly as written, in this order, each by its assigned speaker. Nothing improvised, added, paraphrased, reordered or skipped. Cuts and pauses fall between lines, never inside a word.
 Every line is spoken to someone inside the scene, never to the camera; nobody looks into the lens.
@@ -108,9 +109,9 @@ LOCKS: the action runs in order as timed. Same identities, wardrobe, positions a
 - @audio3: `el-flash_audio3.mp3`
 - @video1: `lucia_voicesheet.mp4`
 - @video2: `dani_voicesheet.mp4`
-- @video3: `marta_voice.mp4`
+- @video3: `marta_voicesheet.mp4`
 
-**Prompt** (13423 caracteres):
+**Prompt** (13664 caracteres):
 
 ```text
 3 shots. Total 10 seconds — shot 1 runs 0.0–4.0s, shot 2 runs 4.0–7.0s, shot 3 runs 7.0–10.0s. Hard cuts between them, no transitions, no dissolves. All shots real-time, no slow motion, no speed ramping anywhere. Cuts fall between lines and never inside a word.
@@ -170,6 +171,7 @@ DIALOGUE:
 @image3 says, laughing, eyes still covered, just after him: "¡Avisa, tía!" Lip-sync exactly to @audio3, which is this line in this person's voice.
 @video1 is a video character reference of @image1: it governs the face, hair, voice, expression and way of performing dialogue — never the outfit, which comes only from @image1. Its grey field, panel layout and framing are never reproduced.
 @video2 is a video character reference of @image2: it governs the face, hair, voice, expression and way of performing dialogue — never the outfit, which comes only from @image2. Its grey field, panel layout and framing are never reproduced.
+@video3 is a video character reference of @image3: it governs the face, hair, voice, expression and way of performing dialogue — never the outfit, which comes only from @image3. Its grey field, panel layout and framing are never reproduced.
 These are the only words spoken in this take, spoken exactly as written, in this order, each by its assigned speaker. Nothing improvised, added, paraphrased, reordered or skipped. Cuts and pauses fall between lines, never inside a word.
 Every line is spoken to someone inside the scene, never to the camera; nobody looks into the lens.
 No other voice, no voice off-frame.
@@ -198,9 +200,9 @@ LOCKS: the action runs in order as timed. Same identities, wardrobe, positions a
 - @audio3: `la-foto_audio3.mp3`
 - @video1: `lucia_voicesheet.mp4`
 - @video2: `dani_voicesheet.mp4`
-- @video3: `marta_voice.mp4`
+- @video3: `marta_voicesheet.mp4`
 
-**Prompt** (16071 caracteres):
+**Prompt** (16312 caracteres):
 
 ```text
 4 shots. Total 13 seconds — shot 1 runs 0.0–4.0s, shot 2 runs 4.0–7.0s, shot 3 runs 7.0–10.0s, shot 4 runs 10.0–13.0s. Hard cuts between them, no transitions, no dissolves. All shots real-time, no slow motion, no speed ramping anywhere. Cuts fall between lines and never inside a word.
@@ -266,6 +268,7 @@ DIALOGUE:
 @image3 says, barely above a whisper, after looking back, unsure: "Ahí no hay nada." Lip-sync exactly to @audio3, which is this line in this person's voice.
 @video1 is a video character reference of @image1: it governs the face, hair, voice, expression and way of performing dialogue — never the outfit, which comes only from @image1. Its grey field, panel layout and framing are never reproduced.
 @video2 is a video character reference of @image2: it governs the face, hair, voice, expression and way of performing dialogue — never the outfit, which comes only from @image2. Its grey field, panel layout and framing are never reproduced.
+@video3 is a video character reference of @image3: it governs the face, hair, voice, expression and way of performing dialogue — never the outfit, which comes only from @image3. Its grey field, panel layout and framing are never reproduced.
 These are the only words spoken in this take, spoken exactly as written, in this order, each by its assigned speaker. Nothing improvised, added, paraphrased, reordered or skipped. Cuts and pauses fall between lines, never inside a word.
 Every line is spoken to someone inside the scene, never to the camera; nobody looks into the lens.
 No other voice, no voice off-frame.
@@ -291,11 +294,11 @@ LOCKS: the action runs in order as timed. Same identities, wardrobe, positions a
 - @audio1: `como-en-nara_audio1.mp3`
 - @audio2: `como-en-nara_audio2.mp3`
 - @audio3: `como-en-nara_audio3.mp3`
-- @video1: `marta_voice.mp4`
+- @video1: `marta_voicesheet.mp4`
 - @video2: `dani_voicesheet.mp4`
 - @video3: `lucia_voicesheet.mp4`
 
-**Prompt** (14254 caracteres):
+**Prompt** (14495 caracteres):
 
 ```text
 4 shots. Total 14 seconds — shot 1 runs 0.0–4.0s, shot 2 runs 4.0–7.0s, shot 3 runs 7.0–11.0s, shot 4 runs 11.0–14.0s. Hard cuts between them, no transitions, no dissolves. All shots real-time, no slow motion, no speed ramping anywhere. Cuts fall between lines and never inside a word.
@@ -356,6 +359,7 @@ DIALOGUE:
 @image3 says, delighted, soft, in the second shot: "¡Ay, qué mono!" Lip-sync exactly to @audio1, which is this line in this person's voice.
 @image2 says, half-laughing, low, a statement, to his friends, just before he bows: "Es como en Nara. Hay que devolver el saludo." Lip-sync exactly to @audio2, which is this line in this person's voice.
 @image1 says, gentle, half-smiling, as he reaches out: "Eh… no lo toques." Lip-sync exactly to @audio3, which is this line in this person's voice.
+@video1 is a video character reference of @image3: it governs the face, hair, voice, expression and way of performing dialogue — never the outfit, which comes only from @image3. Its grey field, panel layout and framing are never reproduced.
 @video2 is a video character reference of @image2: it governs the face, hair, voice, expression and way of performing dialogue — never the outfit, which comes only from @image2. Its grey field, panel layout and framing are never reproduced.
 @video3 is a video character reference of @image1: it governs the face, hair, voice, expression and way of performing dialogue — never the outfit, which comes only from @image1. Its grey field, panel layout and framing are never reproduced.
 These are the only words spoken in this take, spoken exactly as written, in this order, each by its assigned speaker. Nothing improvised, added, paraphrased, reordered or skipped. Cuts and pauses fall between lines, never inside a word.
