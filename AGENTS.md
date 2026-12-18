@@ -10,7 +10,9 @@ Este archivo lo lee cualquier agente o persona antes de tocar el repositorio. Si
 
 ---
 
-## 1. Leyes del producto (no negociables)
+## 1. Leyes del producto
+
+RIUI es un harness: una forma curada de trabajar con los modelos. Recomienda con fuerza y explica por qué, pero no prohíbe lo que el usuario decide. Las leyes 1–5 son de arquitectura y de dinero y no se negocian en el código. Las 6 y 7 son el camino recomendado: la app avisa cuando alguien se sale de él y le deja hacerlo.
 
 1. **La coherencia manda.** Ninguna función nueva puede empeorar la continuidad entre planos.
 2. **El oficio está en el código.** Cada prompt sale de `src/lib/prompting/` y aplica la biblia de producción y las skills. Prohibido escribir prompts a mano dentro de componentes o rutas.
@@ -19,8 +21,8 @@ Este archivo lo lee cualquier agente o persona antes de tocar el repositorio. Si
    - Ningún componente ni ruta conoce un modelo concreto. Todo pasa por el catálogo (`src/lib/providers/catalog.ts`) y por las interfaces de `src/lib/providers/types.ts` y `src/lib/llm/types.ts`.
    - Un modelo nuevo = una entrada en el catálogo (y un adaptador si es de un proveedor nuevo).
 5. **Nunca se gasta sin confirmación.** Toda generación de pago muestra antes su coste estimado y la lanza el usuario. El asistente prepara y propone; no genera.
-6. **Un fotograma fijo por plano.** El vídeo de un plano se anima desde su fotograma aprobado. El modo «secuencia en un solo prompt» existe solo como experimento, con su aviso.
-7. **Reglas de prompt** (las vigila el linter, `src/lib/prompting/lint.ts`):
+6. **Un fotograma fijo por plano, por defecto.** Lo recomendado es animar cada plano desde su fotograma aprobado: así el espacio no cambia entre planos. Quien quiera saltárselo puede: animar sin fotograma (solo con referencias y texto) o escribir una secuencia multiplano en un solo prompt, como hace Joey. La app avisa y explica el riesgo; no lo impide.
+7. **Reglas de prompt** (las vigila el linter, `src/lib/prompting/lint.ts`). El linter aconseja; solo impide generar lo que el proveedor rechazaría igualmente (duración fuera de rango, prompt por encima del límite de caracteres):
    - sin nombres de personaje ni edades dentro del prompt;
    - direcciones ancladas al lugar;
    - escala con medidas;

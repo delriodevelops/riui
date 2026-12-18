@@ -78,3 +78,4 @@ export function compileShotVideo(ctx: PromptContext, modelId = ctx.project.setti
 export { compileFaceLock, compileOutfit, compileSheet } from "./castkit";
 export { compileLocationPlate, compilePropPlate } from "./scenecraft";
 export { lintPrompt, lintShot };
+export { blockingIssues, HARD_RULES } from "./lint";

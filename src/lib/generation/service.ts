@@ -5,7 +5,7 @@ import type { AssetRef, Generation, RefRole } from "@/lib/domain/types";
 import { estimateImageCost, estimateVideoCost, imageModel, videoModel } from "@/lib/providers/catalog";
 import { getProvider } from "@/lib/providers/registry";
 import type { InputImage } from "@/lib/providers/types";
-import { buildContext, compileShotImage, compileShotVideo } from "@/lib/prompting";
+import { blockingIssues, buildContext, compileShotImage, compileShotVideo } from "@/lib/prompting";
 import {
   BadRequest,
   DATA_DIR,
@@ -84,7 +84,8 @@ export async function startShotGeneration(input: {
 
   const isImage = input.slot === "keyframe";
   const compiled = isImage ? compileShotImage(ctx, input.model) : compileShotVideo(ctx, input.model);
-  const blocking = compiled.issues.filter((i) => i.severity === "error" && i.rule !== "too-many-refs" && i.rule !== "no-names");
+  // The linter advises; only what the provider would reject anyway stops here (AGENTS.md §1, law 7).
+  const blocking = blockingIssues(compiled.issues);
   if (!input.promptOverride && blocking.length) throw new BadRequest(blocking.map((i) => i.message).join(" "));
   const prompt = input.promptOverride?.trim() || compiled.prompt;
 
@@ -111,10 +112,10 @@ export async function startShotGeneration(input: {
     submitted = await provider.submitImage({ model: compiled.model, prompt, refs, aspect: project.settings.aspect });
     generation.cost = estimateImageCost(imageModel(compiled.model)!);
   } else {
-    if (!shot.keyframe?.mediaId) throw new BadRequest("El plano no tiene fotograma");
     const vm = videoModel(compiled.model)!;
-    const startFrame = await inputImage(shot.keyframe.mediaId, provider.id);
-    generation.startFrame = shot.keyframe.mediaId;
+    // Law 6 is the recommended path: without a keyframe the clip is built from references and text.
+    const startFrame = shot.keyframe?.mediaId ? await inputImage(shot.keyframe.mediaId, provider.id) : undefined;
+    generation.startFrame = shot.keyframe?.mediaId;
     generation.refs = [...generation.refs, ...compiled.refAudios, ...compiled.refVideos];
     generation.params = { duration: shot.duration, resolution: project.settings.videoResolution, draft: project.settings.draft };
     submitted = await provider.submitVideo({

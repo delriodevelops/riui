@@ -22,7 +22,7 @@ Ordenados: si chocan, gana el de arriba.
 2. **El oficio va dentro del producto.** Las buenas prácticas de [la biblia de producción](PRODUCTION_BIBLE.md) y las [skills](../skills/README.md) no son documentación aparte: son el motor que compone cada prompt y la lista que revisa cada resultado.
 3. **Los datos son la verdad; el prompt, un derivado.** Lo que el usuario edita son personajes, lugares, planos y estados. El prompt se compila a partir de eso para el modelo elegido y se puede ver y retocar, pero no es la fuente de verdad.
 4. **Los modelos son intercambiables.** Cambiar de Seedance a Kling, o de Krea a otro proveedor, no cambia el proyecto. Cada modelo declara qué sabe hacer y la app se adapta.
-5. **Un fotograma fijo por plano.** El espacio se fija en imágenes, no en texto (lección de las pruebas, §2 de la biblia).
+5. **Un fotograma fijo por plano, como camino recomendado.** El espacio se fija en imágenes, no en texto (lección de las pruebas, §2 de la biblia). Es una recomendación fuerte, no una prohibición: RIUI es una forma curada de trabajar y el usuario puede salirse de ella con su aviso.
 6. **Nunca se gasta sin que el usuario lo sepa.** Cada generación enseña su coste estimado antes de lanzarse. El asistente prepara, pero no genera por su cuenta.
 7. **Siempre se sabe dónde se está.** Tres zonas fijas (navegación, lienzo, inspector) y una timeline. Sin modales anidados ni paneles que se mueven.
 

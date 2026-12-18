@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Asset, Generation, Shot } from "@/lib/domain/types";
 import { SHOT_SIZES } from "@/lib/domain/types";
 import { IMAGE_MODELS, VIDEO_MODELS, estimateImageCost, estimateVideoCost, imageModel, videoModel } from "@/lib/providers/catalog";
-import { buildContext, compileShotImage, compileShotVideo, type Compiled } from "@/lib/prompting";
+import { blockingIssues, buildContext, compileShotImage, compileShotVideo, type Compiled } from "@/lib/prompting";
 import { api, mediaUrl, money, uploadFile } from "./api";
 import { Icon } from "./icons";
 import { useProject } from "./project-context";
@@ -114,7 +114,7 @@ function Canvas({ shot, view, setView }: { shot: Shot | null; view: View; setVie
             <button aria-pressed={view === "keyframe"} onClick={() => setView("keyframe")}>
               <Icon name="image" size={13} /> Fotograma
             </button>
-            <button aria-pressed={view === "video"} onClick={() => setView("video")} disabled={!shot.keyframe?.mediaId && !shot.video}>
+            <button aria-pressed={view === "video"} onClick={() => setView("video")}>
               <Icon name="video" size={13} /> Vídeo
             </button>
           </div>
@@ -143,12 +143,7 @@ function Canvas({ shot, view, setView }: { shot: Shot | null; view: View; setVie
           ) : (
             <div className="frame__empty">
               <div>
-                {view === "video" && !shot.approved ? (
-                  <>
-                    <b>Primero, aprueba el fotograma</b>
-                    <span className="muted">El vídeo se anima desde él: así el lugar y los objetos no cambian.</span>
-                  </>
-                ) : gen?.status === "failed" ? (
+                {gen?.status === "failed" ? (
                   <>
                     <b>No salió</b>
                     <span className="muted">{gen.error ?? "Error desconocido"}</span>
@@ -156,7 +151,7 @@ function Canvas({ shot, view, setView }: { shot: Shot | null; view: View; setVie
                 ) : (
                   <>
                     <Icon name={view === "video" ? "video" : "image"} size={26} />
-                    <span className="muted">{view === "video" ? "Listo para animar." : "Sin fotograma todavía."}</span>
+                    <span className="muted">{view !== "video" ? "Sin fotograma todavía." : shot.approved ? "Listo para animar." : shot.keyframe?.mediaId ? "Lo recomendado es aprobar antes el fotograma." : "Sin fotograma: se animará solo con referencias y texto."}</span>
                     <button className="btn btn--ghost btn--sm" onClick={() => fileRef.current?.click()}>
                       <Icon name="upload" size={14} /> o sube uno tuyo
                     </button>
@@ -219,11 +214,11 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
   }, [project, assetMap, shot, view, model]);
 
   const issues = "error" in compiled ? [] : compiled.issues;
-  const blocking = issues.filter((i) => i.severity === "error" && i.rule !== "too-many-refs");
+  const blocking = blockingIssues(issues);
+  const warnings = issues.filter((i) => i.severity !== "info" && !blocking.includes(i));
   const cost = view === "keyframe" ? (imageModel(model) ? estimateImageCost(imageModel(model)!) : null) : videoModel(model) ? estimateVideoCost(videoModel(model)!, shot.duration) : null;
   const gen = view === "keyframe" ? shot.keyframe : shot.video;
-  const needsFrame = view === "video" && !shot.approved;
-  const canGo = !busy && !running(gen) && !needsFrame && !("error" in compiled) && (blocking.length === 0 || override !== null);
+  const canGo = !busy && !running(gen) && !("error" in compiled) && (blocking.length === 0 || override !== null);
 
   const go = async () => {
     setBusy(true);
@@ -367,13 +362,12 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
       </div>
 
       <div className="inspector__foot">
-        {needsFrame ? (
-          <span className="hint">Aprueba el fotograma para poder animarlo.</span>
-        ) : blocking.length > 0 && override === null ? (
+        {(blocking.length > 0 && override === null) || warnings.length > 0 ? (
           <button className="issue" style={{ border: 0, background: "none", padding: 0, cursor: "pointer", textAlign: "left" }} onClick={() => setOpen("prompt")}>
-            <span className="dot dot--err" />
+            <span className={`dot ${blocking.length && override === null ? "dot--err" : "dot--warn"}`} />
             <span>
-              {blocking[0].message} {blocking.length > 1 && <span className="faint">y {blocking.length - 1} más</span>}
+              {(blocking.length && override === null ? blocking : warnings)[0].message}{" "}
+              {(blocking.length && override === null ? blocking : warnings).length > 1 && <span className="faint">y {(blocking.length && override === null ? blocking : warnings).length - 1} más</span>}
             </span>
           </button>
         ) : null}

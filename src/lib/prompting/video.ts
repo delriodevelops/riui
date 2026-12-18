@@ -26,10 +26,20 @@ import { absentCharacters, assetLine, byKind, joinParas, sentence, shotRefs, siz
 
 export function videoRefs(ctx: PromptContext, model: VideoModel): RefSlot[] {
   if (model.maxRefImages === 0) return [];
+  const start = hasStart(ctx);
   return shotRefs(ctx)
-    .filter((r) => r.role !== "edit-base" && r.role !== "plate" && r.role !== "reverse")
+    .filter((r) => r.role !== "edit-base" && (!start || (r.role !== "plate" && r.role !== "reverse")))
     .slice(0, model.maxRefImages);
 }
+
+/** Law 6 is the recommended path, not a wall: a shot can be animated without its keyframe, from references and text. */
+export const hasStart = (ctx: PromptContext) => !!ctx.shot.keyframe?.mediaId;
+
+/** The place, when there is no start frame to hold it: the plate gives geography, never framing. */
+const placeBlock = (ctx: PromptContext, refs: RefSlot[]) => {
+  const plate = refs.findIndex((r) => r.role === "plate" || r.role === "reverse");
+  return `THE PLACE — CRITICAL: there is no start frame, so the place is built from ${plate >= 0 ? `@image${plate + 1}, which governs geography, materials and light direction only; its camera position and framing are never reproduced` : "the geography below"}. The same layout, scale and light for the whole take; nothing is added, moved or rebuilt.`;
+};
 
 /** Audio and video references for speech, in @audio / @video order. */
 export interface SpeechRefs {
@@ -91,7 +101,8 @@ const governs = (refs: RefSlot[], assetId: string) => {
 };
 
 /** Screen-side lock when two or more people share the frame. */
-const screenLock = (ctx: PromptContext) => (byKind(ctx, "character").length >= 2 ? SCREEN_POSITIONS : "");
+const screenLock = (ctx: PromptContext) =>
+  byKind(ctx, "character").length < 2 ? "" : hasStart(ctx) ? SCREEN_POSITIONS : SCREEN_POSITIONS.replace("they hold in the start frame", "they take in the first frame");
 
 const isStatic = (camera: string) => !camera || /\b(locked|static|fixed|tripod|fija|fijo)\b/i.test(camera);
 
@@ -122,7 +133,9 @@ export function compileShotcaller(ctx: PromptContext, model: VideoModel): string
   const d = shot.duration;
 
   const critical: string[] = [
-    `THE START FRAME — CRITICAL: the take opens exactly on the attached start frame and stays in its world — the same people, the same positions, the same geography and scale, the same light. Nothing in the place is rebuilt, moved, added or removed; only the action below happens.`,
+    hasStart(ctx)
+      ? `THE START FRAME — CRITICAL: the take opens exactly on the attached start frame and stays in its world — the same people, the same positions, the same geography and scale, the same light. Nothing in the place is rebuilt, moved, added or removed; only the action below happens.`
+      : placeBlock(ctx, refs),
   ];
   const talk = speech(ctx, model, refs);
   const nobody = chars.length
@@ -147,7 +160,7 @@ export function compileShotcaller(ctx: PromptContext, model: VideoModel): string
     assets && `ASSETS:\n${assets}`,
     project.bible.geography && `GEOGRAPHY MAP: ${sentence(project.bible.geography)}`,
     screenLock(ctx),
-    "FIRST FRAME: open on the attached start frame exactly, already in motion. No empty establishing hold.",
+    hasStart(ctx) ? "FIRST FRAME: open on the attached start frame exactly, already in motion. No empty establishing hold." : "FIRST FRAME: already in motion. No empty establishing hold.",
     shot.lens && `LENS LOCK = ${sentence(shot.lens)} No focal drift.`,
     `CAMERA: ${cameraLine(ctx)}`,
     project.bible.light && `LIGHT: ${sentence(project.bible.light)} Light direction and temperature never change during the take.`,
@@ -157,7 +170,7 @@ export function compileShotcaller(ctx: PromptContext, model: VideoModel): string
     "ACTING: natural, uneven blinking, small real micro-expressions, no frozen mask-face, no dead eyes, nobody looks into the lens.",
     !talk.silent && `DIALOGUE:\n${talk.lines.join("\n")}`,
     `AUDIO: fully diegetic — only the sounds of this place and of the action${talk.silent ? ". No words are spoken by anyone." : ", and the dialogue above."} ${MUSIC_TAIL}`,
-    `LOCKS: the action runs in order as timed. Same identities, wardrobe, positions and light as the start frame for the whole take. ${chars.flatMap((c) => c.locks).map(sentence).join(" ")}${forbidden ? ` Inline: ${forbidden}.` : ""} ${SKIN_TAIL}`,
+    `LOCKS: the action runs in order as timed. Same identities, wardrobe, positions and light ${hasStart(ctx) ? "as the start frame " : ""}for the whole take. ${chars.flatMap((c) => c.locks).map(sentence).join(" ")}${forbidden ? ` Inline: ${forbidden}.` : ""} ${SKIN_TAIL}`,
   );
 }
 
@@ -186,7 +199,7 @@ export function compileHappydirector(ctx: PromptContext, model: VideoModel): str
     ...[...chars, ...props].flatMap((a) => a.locks.map((l) => `${a.kind === "character" ? "WARDROBE" : "OBJECT"} — ${sentence(l)}`)),
     project.bible.light && `LIGHT — ${sentence(project.bible.light)}`,
     talk.silent ? "MOUTHS — nobody speaks, whispers or mouths a word." : "MOUTHS — only the dialogue below is spoken; nobody else mouths a word.",
-    chars.length >= 2 && "SCREEN SIDES — every person keeps the side of the frame they hold in the start frame; nobody swaps sides.",
+    chars.length >= 2 && "SCREEN SIDES — every person keeps the side of the frame they take in the first frame; nobody swaps sides.",
     `OBJECTS — ${CAUSALITY}`,
   ].filter(Boolean);
 
@@ -209,7 +222,7 @@ export function compileHappydirector(ctx: PromptContext, model: VideoModel): str
     project.bible.look && `LOOK: ${sentence(project.bible.look)}`,
     `SOUND: only the sounds of this place and of the action${talk.silent ? "" : " and the dialogue"}, no music at any moment.`,
     !talk.silent && `DIALOGUE:\n${talk.lines.join("\n")}`,
-    `SHOT 1 (0–${d} s) — ${sizeEn(shot).toUpperCase()}.\nFIRST FRAME: the attached start frame exactly, already in motion.\n${sentence(shot.action || shot.description)}${shot.notes ? `\n${sentence(shot.notes)}` : ""}`,
+    `SHOT 1 (0–${d} s) — ${sizeEn(shot).toUpperCase()}.\nFIRST FRAME: ${hasStart(ctx) ? "the attached start frame exactly, " : ""}already in motion.\n${sentence(shot.action || shot.description)}${shot.notes ? `\n${sentence(shot.notes)}` : ""}`,
     `${IF_ANY}\n${wrong.join("\n")}`,
   );
 }
@@ -241,7 +254,9 @@ export function compileMagicut(ctx: PromptContext, model: VideoModel): string {
       `THE REFERENCE SHEETS — CRITICAL: ${sheets.map((r) => `@image${refs.indexOf(r) + 1}`).join(", ")} ${sheets.length === 1 ? "is a three-panel character sheet" : "are three-panel character sheets"} — a headless front view, a rear view and a face close-up — the single source of truth for that person's face, hair, skin and outfit from every angle. Only the people carry over: panel layouts, grey backdrops, the headless neck and studio lighting never appear in the scene. Every person is whole, with their head, in the scene.`,
     );
   critical.push(
-    `THE START FRAME — CRITICAL: the take opens exactly on the attached start frame and stays in its world — the same people, positions, geography, scale and light. Nothing in the place is rebuilt, moved, added or removed.`,
+    hasStart(ctx)
+      ? `THE START FRAME — CRITICAL: the take opens exactly on the attached start frame and stays in its world — the same people, positions, geography, scale and light. Nothing in the place is rebuilt, moved, added or removed.`
+      : placeBlock(ctx, refs),
   );
   if (chars.length)
     critical.push(`THE CAST — CRITICAL: exactly ${chars.length} ${chars.length === 1 ? "person is" : "people are"} in frame: ${chars.map((c) => tag(refs, c.id) ?? c.handle).join(", ")}. ${absentLines(ctx).join(" ")} Nobody else appears at any point.`);
@@ -268,7 +283,7 @@ export function compileMagicut(ctx: PromptContext, model: VideoModel): string {
     assets && `ASSETS:\n${assets}`,
     project.bible.geography && `GEOMETRY MAP: ${sentence(project.bible.geography)}`,
     screenLock(ctx),
-    "FIRST FRAME: the attached start frame exactly, already in motion. No empty establishing hold.",
+    hasStart(ctx) ? "FIRST FRAME: the attached start frame exactly, already in motion. No empty establishing hold." : "FIRST FRAME: already in motion. No empty establishing hold.",
     `ACTION TIMING:\nSHOT 1 (0–${d}s, ${lensFor(ctx)}, ${cameraLine(ctx).replace(/\.$/, "")}): ${sentence(shot.action || shot.description)}${shot.notes ? ` ${sentence(shot.notes)}` : ""}\nNo stabilized glide, no floaty drone; every move physical and continuous within its shot.`,
     project.bible.light && `LIGHT & COLOUR: ${sentence(project.bible.light)} Every face stays readable, no black silhouettes. Light direction and temperature never change.`,
     "ATMOSPHERE: real density at every depth — a continuous scattering gradient from the lens to the far background, filling the whole frame including the foreground, blacks lifted at every plane. Low macro contrast, high micro contrast: razor detail on skin, fabric and every surface. Visible vapour only from a source in frame.",
@@ -301,7 +316,7 @@ export function compileMotion(ctx: PromptContext, model: VideoModel): string {
   ];
   return joinParas(
     `Camera: ${cameraLine(ctx)}`,
-    `Action over ${shot.duration} seconds, starting exactly from the attached first frame: ${sentence(shot.action || shot.description)}${shot.notes ? ` ${sentence(shot.notes)}` : ""}`,
+    `Action over ${shot.duration} seconds${hasStart(ctx) ? ", starting exactly from the attached first frame" : ""}: ${sentence(shot.action || shot.description)}${shot.notes ? ` ${sentence(shot.notes)}` : ""}`,
     refs.length > 0 && `Identity references:\n${refs.map((r, i) => `@image${i + 1} is ${r.scope.split(" — ")[0]}; it governs only: ${r.scope.split(" — ").slice(1).join(" — ").replace(/\.$/, "")}.`).join("\n")}`,
     holds.length > 0 && `What holds still and stays the same: ${holds.join(" ")}`,
     `What never happens: ${never.join("; ")}.`,

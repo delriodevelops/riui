@@ -357,3 +357,4 @@ dialog.modal[open] { animation: rise 220ms var(--ease); }
 .inspector__head .row { flex-wrap: wrap; }
 .inspector__foot .btn--primary { flex: none; }
 .drawer__body:has(> .chat) { display: flex; flex-direction: column; overflow: hidden; }
+.inspector__foot .issue > span:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

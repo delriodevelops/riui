@@ -47,13 +47,12 @@ export const mockProvider: GenerationProvider = {
 
   async submitVideo(req: VideoRequest): Promise<SubmitResult> {
     const jobId = `mock-${randomUUID()}`;
-    if (!req.startFrame) {
-      jobs.set(jobId, { status: "failed", error: "El vídeo simulado necesita el fotograma del plano" });
-      return { jobId, uploaded: {} };
-    }
+    // Without a start frame (law 6 is a recommendation) the mock holds the first reference, or a plain field.
+    const still = req.startFrame ?? req.refs[0];
     try {
+      const input = still ? ["-loop", "1", "-i", still.path] : ["-f", "lavfi", "-i", "color=c=0x3a3a3a:s=1280x720"];
       const bytes = await ffmpeg(
-        ["-loop", "1", "-i", req.startFrame.path, "-t", String(req.duration), "-r", "24", "-vf", "scale=1280:-2,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast"],
+        [...input, "-t", String(req.duration), "-r", "24", "-vf", "scale=1280:-2,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast"],
         "mp4",
       );
       jobs.set(jobId, { status: "done", bytes, mime: "video/mp4" });

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildContext, compileShotImage, compileShotVideo, lintPrompt } from "@/lib/prompting";
+import { blockingIssues, buildContext, compileShotImage, compileShotVideo, lintPrompt } from "@/lib/prompting";
 import { ASSETS, project, shot } from "./fixtures.ts";
 
 const ctx = (s = shot()) => buildContext(project([s]), ASSETS, s);
@@ -69,9 +69,27 @@ test("silent shots say nobody speaks; dialogue shots carry the line and its audi
   assert.deepEqual(k.refAudios, [], "models without audio refs get none");
 });
 
-test("video without keyframe is blocked", () => {
-  const c = compileShotVideo(ctx(shot({ keyframe: undefined })));
-  assert.ok(c.issues.some((i) => i.rule === "video-needs-keyframe" && i.severity === "error"));
+test("video without keyframe is allowed with a warning and builds the place from the plate", () => {
+  const c = compileShotVideo(ctx(shot({ keyframe: undefined })), "bytedance/seedance-2-5");
+  assert.ok(c.issues.some((i) => i.rule === "video-needs-keyframe" && i.severity === "warning"));
+  assert.equal(blockingIssues(c.issues).length, 0);
+  assert.ok(c.refs.some((r) => r.role === "plate"), "the plate travels when there is no start frame");
+  assert.doesNotMatch(c.prompt, /attached start frame/);
+  assert.match(c.prompt, /THE PLACE — CRITICAL/);
+  const withFrame = compileShotVideo(ctx(), "bytedance/seedance-2-5");
+  assert.ok(!withFrame.refs.some((r) => r.role === "plate"), "with a start frame the plate stays out");
+});
+
+test("only what the provider would reject blocks a generation", () => {
+  const issues = lintPrompt({ prompt: "Elena waits. x".padEnd(15100, "x"), kind: "video", skill: "magicut", names: ["Elena"], refCount: 1, videoModel: { promptLimit: 15000, tagCost: 0, label: "MAGI-2", minDuration: 4, maxDuration: 30 } as never, duration: 5 });
+  assert.deepEqual(blockingIssues(issues).map((i) => i.rule), ["prompt-limit"]);
+});
+
+test("Spanish in a prompt is flagged; quoted dialogue is not", () => {
+  const rules = (prompt: string) => lintPrompt({ prompt, kind: "video", skill: "shotcaller", names: [], refCount: 0 }).map((i) => i.rule);
+  assert.ok(rules("La mujer espera bajo el reloj con una maleta para el tren. No music.").includes("english-prompt"));
+  assert.ok(!rules('She says: "Ya no hace falta, para qué con los años." No music.').includes("english-prompt"));
+  assert.ok(!rules("The woman waits under the clock. No music.").includes("english-prompt"));
 });
 
 test("linter catches the failures seen in the EL ANDÉN tests", () => {

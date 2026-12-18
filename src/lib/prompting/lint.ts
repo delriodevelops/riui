@@ -81,6 +81,12 @@ export function lintPrompt(input: LintInput): Issue[] {
       add({ rule: "no-names", severity: "error", message: `El nombre «${name}» aparece en el prompt. Usa su apodo visual: el nombre no aporta nada y a veces hace que el modelo invente.`, source: "skills (castkit, shotcaller) + pruebas", match: hits[0] });
   }
 
+  // Prompts go in English: models follow it better. Dialogue in quotes keeps its own language.
+  const outside = p.replace(/"[^"\n]*"|“[^”\n]*”|«[^»\n]*»/g, " ");
+  const esWords = outside.match(/\b(que|del|los|las|una|unos|unas|está|están|para|pero|muy|sobre|entre|hacia|desde|mientras|también|cuando|donde|sus|hay|sin|con|por|como)\b/gi) ?? [];
+  if (esWords.length >= 3 || (esWords.length >= 1 && /[ñ¿¡]|[áéíóú]\w/i.test(outside)))
+    add({ rule: "english-prompt", severity: "warning", message: "Hay texto en español en el prompt. Los modelos siguen mejor el inglés: tradúcelo (o pide al asistente que lo traduzca). Solo las frases de diálogo, entre comillas, van en su idioma.", source: "constitución §3 + pruebas", match: esWords.slice(0, 3).join(" ") });
+
   const ages = findAll(p, /\b\d{1,2}[- ]?(years?[- ]old|yo)\b|\bin (his|her|their) (twenties|thirties|forties|fifties)\b/i, false);
   if (ages.length) add({ rule: "age-blind", severity: "warning", message: "Las edades no se escriben: describe lo visible (piel, pelo, complexión).", source: "skills (shotcaller house rules)", match: ages[0] });
 
@@ -177,6 +183,10 @@ export function lintPrompt(input: LintInput): Issue[] {
   return issues;
 }
 
+/** Rules the provider itself would reject: only these stop a generation. Everything else advises. */
+export const HARD_RULES = new Set(["duration-range", "prompt-limit"]);
+export const blockingIssues = (issues: Issue[]) => issues.filter((i) => i.severity === "error" && HARD_RULES.has(i.rule));
+
 /** Data checks on a shot, independent of the prompt text. */
 export function lintShot(shot: Shot, project: Project, assets: Record<string, Asset>, kind: "image" | "video"): Issue[] {
   const issues: Issue[] = [];
@@ -200,7 +210,7 @@ export function lintShot(shot: Shot, project: Project, assets: Record<string, As
   if (!shot.action.trim())
     issues.push({ rule: "shot-action", severity: "warning", message: "Falta la acción visible en inglés: es lo que el modelo convierte en imagen.", source: "skill shotcaller (escribe lo visible)" });
   if (kind === "video" && !shot.keyframe?.mediaId)
-    issues.push({ rule: "video-needs-keyframe", severity: "error", message: "El vídeo se anima desde el fotograma del plano: genera o sube primero el fotograma.", source: "constitución, ley 6" });
+    issues.push({ rule: "video-needs-keyframe", severity: "warning", message: "Sin fotograma, el vídeo se construye solo con referencias y texto, y el lugar, la escala y las posiciones pueden cambiar respecto a los otros planos. Se puede; lo recomendado es aprobar antes un fotograma.", source: "constitución, ley 6 (recomendación)" });
   if (kind === "video" && shot.keyframe?.mediaId && !shot.approved)
     issues.push({ rule: "video-approved-keyframe", severity: "info", message: "El fotograma no está aprobado. Animar un fotograma con fallos cuesta más que repetirlo.", source: "biblia §7" });
   return issues;
