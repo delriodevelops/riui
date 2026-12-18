@@ -226,6 +226,7 @@ Sirven de casos de prueba del linter y del detector de continuidad.
 | «Cada persona mantiene su lado del encuadre» en un clip con contraplano | La regla de posiciones era de un solo plano | Con cortes, el lado se mantiene dentro de cada plano; entre cortes manda la geografía del lugar |
 | Los farolillos volvían a encenderse en los planos de después del apagón | Solo había una plancha, con los farolillos encendidos | Una variante de la plancha por estado de luz (`AssetRef.light`), hecha como edición de la plancha base; los planos de «lanterns off» la usan |
 | La plancha con los farolillos apagados añadió un zorro en el paseo, y la inversa un torii al fondo | La luz del estado hablaba de caras, de los amigos y de «los ojos del zorro cuando sale en cuadro», y nombraba el torii, que en la inversa queda detrás de cámara | La edición de luz quita las frases de personas o «en cuadro» (`placeOnly`); PROTECTED prohíbe animales, figuras o edificios nuevos, y una fuente de luz que la imagen no enseña queda fuera de cuadro |
+| La inversa con los farolillos apagados volvió a poner una puerta al fondo | La luz de la biblia sitúa la luna y las farolas «detrás del torii» y «más allá del torii»: eso describe la vista master | En la inversa, la edición de luz quita las frases ancladas a un hito (`reverseOnly`) y dice que lo que está delante en la master queda detrás de cámara |
 
 ---
 

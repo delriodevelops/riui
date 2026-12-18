@@ -334,3 +334,8 @@ test("a light plate edit carries no people or in-frame things, so nothing is add
   const out = placeOnly("Every paper lantern is dark. Faces sit in cool shadow. No warm light near the friends except the two lantern eyes of the steel fox when it is in frame. The stone is damp");
   assert.equal(out, "Every paper lantern is dark. The stone is damp.");
 });
+
+test("a reverse light plate drops light anchored to master-view landmarks", async () => {
+  const { reverseOnly } = await import("@/lib/prompting/assets");
+  assert.equal(reverseOnly("Night, clear sky. Moonlight from high behind the torii. Far beyond the torii, lamps glow. The stone is damp."), "Night, clear sky. The stone is damp.");
+});

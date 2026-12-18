@@ -28,6 +28,15 @@ const refOf = (a: Asset, role: RefRole) => baseRef(a, role)?.mediaId;
  * when it is in frame" put a fox on the lanterns-off plate).
  */
 const PEOPLE = /\b(face|faces|hair|skin|eyes?|friends?|people|person|man|woman|men|women|figures?|characters?|actors?|in frame)\b/i;
+/**
+ * The bible's light, for a reverse plate: sentences anchored to a landmark ("behind the torii",
+ * "beyond the gate") describe the master view and made the model put that landmark in the reverse.
+ */
+const ANCHORED = /\b(behind|beyond|past|through|under|in front of) the\b/i;
+export function reverseOnly(text: string): string {
+  return (text.match(/[^.!?]+[.!?]*/g) ?? []).map((x) => x.trim()).filter((x) => x && !ANCHORED.test(x)).join(" ");
+}
+
 export function placeOnly(text: string): string {
   return (text.match(/[^.!?]+[.!?]*/g) ?? [])
     .map((x) => x.trim())
@@ -45,7 +54,8 @@ export function compileLightPlate(asset: Asset, role: "plate" | "reverse", bible
   const base = refOf(asset, role);
   const prompt = joinParas(
     `Edit the attached image of ${asset.handle || "the location"}. CHANGE: only the light — ${placeOnly(state ? state.light : light)}`,
-    placeOnly(bible.light || "") || false,
+    (role === "reverse" ? reverseOnly(placeOnly(bible.light || "")) : placeOnly(bible.light || "")) || false,
+    role === "reverse" && "This is the reverse view: whatever lies ahead in the master view is now behind the camera — out of frame, only its light reaches the place.",
     "PROTECTED: the place itself stays exactly as in the attached image — the architecture, every object, the trees, the lanterns and their positions, the camera position, the lens, the framing, the grade and the grain. Nothing is added, moved or removed: no people, no animal, no figure, no gate or building that is not already in it. A light source named above that the attached image does not show stays out of frame; only its light reaches the place.",
     NO_TEXT_IMAGE,
   );
