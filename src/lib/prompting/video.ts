@@ -142,7 +142,7 @@ export function compileShotcaller(ctx: PromptContext, model: VideoModel): string
   ];
   const talk = speech(ctx, model, refs);
   const nobody = chars.length
-    ? `NOBODY ELSE IS IN THE FRAME — CRITICAL: only ${chars.length === 1 ? "this one person is" : `these ${chars.length} people are`} in the frame for the whole take. ${absentLines(ctx).join(" ")} ${talk.silent ? "Nobody speaks: every mouth stays closed, never forming a word." : ""}`
+    ? `NOBODY ELSE IS IN THE FRAME — CRITICAL: ${chars.some((c) => shot.propStates[c.id]?.trim()) ? `no one appears beyond the ${chars.length === 1 ? "one person" : `${chars.length} people`} of this shot, each only where the ASSETS lines place them (in person, or only inside an image in the frame), for the whole take.` : `only ${chars.length === 1 ? "this one person is" : `these ${chars.length} people are`} in the frame for the whole take.`} ${absentLines(ctx).join(" ")} ${talk.silent ? "Nobody speaks: every mouth stays closed, never forming a word." : ""}`
     : "NOBODY IS IN THE FRAME — CRITICAL: no people appear at any point.";
   critical.push(nobody.replace(/\s+/g, " "));
   const states = stateLines(ctx);
