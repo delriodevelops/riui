@@ -101,7 +101,7 @@ LOCKS: the action runs in order as timed. Same identities, wardrobe, positions a
 - @image1: `lucia_sheet.jpg`
 - @image2: `dani_sheet.jpg`
 - @image3: `marta_sheet.png`
-- @image4: `paseo-del-canal_reverse.jpg`
+- @image4: `paseo-del-canal_reverse.png`
 - @image5: `camara_object.jpg`
 - @audio1: `el-flash_audio1.mp3`
 - @audio2: `el-flash_audio2.mp3`
@@ -190,7 +190,7 @@ LOCKS: the action runs in order as timed. Same identities, wardrobe, positions a
 - @image1: `lucia_sheet.jpg`
 - @image2: `dani_sheet.jpg`
 - @image3: `marta_sheet.png`
-- @image4: `paseo-del-canal_reverse.jpg`
+- @image4: `paseo-del-canal_reverse.png`
 - @image5: `camara_object.jpg`
 - @image6: `ciervo_object.jpg`
 - @audio1: `la-foto_audio1.mp3`
@@ -461,7 +461,7 @@ LOCKS: the action runs in order as timed. Same identities, wardrobe, positions a
 - @image1: `lucia_sheet.jpg`
 - @image2: `dani_sheet.jpg`
 - @image3: `marta_sheet.png`
-- @image4: `paseo-del-canal_reverse.jpg`
+- @image4: `paseo-del-canal_reverse_lanterns-off.png`
 - @image5: `ciervo_object.jpg`
 
 **Prompt** (13627 caracteres):
