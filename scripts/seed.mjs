@@ -1,6 +1,4 @@
-// Loads the example project EL ANDÉN (seed/el-anden) into data/.
-// Plain Node, no app imports: it writes the same JSON layout the store reads.
-// Usage: npm run seed  (RIUI_DATA_DIR overrides the data folder)
+﻿// Loads the sample projects with their own ids. RIUI_DATA_DIR can point at an empty demo workspace.
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -9,95 +7,137 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DATA = path.resolve(process.env.RIUI_DATA_DIR ?? path.join(ROOT, "data"));
 const SEED = path.join(ROOT, "seed", "el-anden");
-const id = (p) => `${p}_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
-const now = new Date().toISOString();
-const MIME = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp" };
+const id = (prefix) => `${prefix}_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
+const now = () => new Date().toISOString();
+const MIME = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".mp4": "video/mp4" };
+const demo = process.argv.includes("--demo");
+const force = process.argv.includes("--force");
 
 async function readJson(file, fallback) {
   try {
     return JSON.parse(await fs.readFile(file, "utf8"));
-  } catch {
+  } catch (error) {
+    if (error.code !== "ENOENT" || fallback === undefined) throw error;
     return fallback;
   }
 }
 
-const seed = JSON.parse(await fs.readFile(path.join(SEED, "project.json"), "utf8"));
 await fs.mkdir(path.join(DATA, "media"), { recursive: true });
 await fs.mkdir(path.join(DATA, "projects"), { recursive: true });
 
-const existing = await fs.readdir(path.join(DATA, "projects")).catch(() => []);
-for (const f of existing) {
-  const p = await readJson(path.join(DATA, "projects", f), null);
-  if (p?.name === seed.name && !process.argv.includes("--force")) {
-    console.log(`«${seed.name}» ya existe (${p.id}). Usa --force para cargar otra copia.`);
-    process.exit(0);
-  }
+const projects = [];
+for (const file of await fs.readdir(path.join(DATA, "projects"))) {
+  if (file.endsWith(".json")) projects.push(await readJson(path.join(DATA, "projects", file), null));
 }
-
+const library = await readJson(path.join(DATA, "library.json"), { assets: [] });
 const mediaIndex = await readJson(path.join(DATA, "media", "index.json"), {});
-async function addMedia(file) {
-  const ext = path.extname(file).toLowerCase();
+
+async function addMedia(source, metadata) {
+  const ext = path.extname(source).toLowerCase().replace(/^\.jpeg$/, ".jpg");
   const mid = id("med");
-  await fs.copyFile(path.join(SEED, "refs", file), path.join(DATA, "media", `${mid}${ext === ".jpeg" ? ".jpg" : ext}`));
-  mediaIndex[mid] = { id: mid, type: "image", file: `${mid}${ext === ".jpeg" ? ".jpg" : ext}`, mime: MIME[ext], createdAt: now };
+  const file = `${mid}${ext}`;
+  await fs.copyFile(source, path.join(DATA, "media", file));
+  mediaIndex[mid] = { ...metadata, id: mid, file, createdAt: now() };
   return mid;
 }
 
-const library = await readJson(path.join(DATA, "library.json"), { assets: [] });
-const keyToId = {};
-for (const a of seed.assets) {
-  const assetId = id("ast");
-  keyToId[a.key] = assetId;
-  const refs = [];
-  for (const r of a.refs) refs.push({ role: r.role, mediaId: await addMedia(r.file), ...(r.view ? { view: r.view } : {}) });
-  library.assets.push({
-    id: assetId,
-    kind: a.kind,
-    name: a.name,
-    handle: a.handle,
-    description: a.description,
-    locks: a.locks,
-    scale: a.scale,
-    refs,
-    tags: ["el-anden"],
-    createdAt: now,
-    updatedAt: now,
+const slugOf = (name) => name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32).replace(/-$/, "");
+const taken = new Set(library.assets.map((asset) => asset.slug || slugOf(asset.name)));
+function uniqueSlug(base) {
+  let slug = base;
+  for (let n = 2; taken.has(slug); n++) slug = `${base.slice(0, 28)}-${n}`;
+  taken.add(slug);
+  return slug;
+}
+
+function alreadyLoaded(name) {
+  const project = projects.find((p) => p?.name === name);
+  if (!project || force) return false;
+  console.log(`«${name}» ya existe: http://localhost:3210/p/${project.id}`);
+  return true;
+}
+
+async function save(project) {
+  await fs.writeFile(path.join(DATA, "media", "index.json"), JSON.stringify(mediaIndex, null, 2));
+  await fs.writeFile(path.join(DATA, "library.json"), JSON.stringify(library, null, 2));
+  await fs.writeFile(path.join(DATA, "projects", `${project.id}.json`), JSON.stringify(project, null, 2));
+  console.log(`Cargado «${project.name}» · ${project.shots.length} planos · http://localhost:3210/p/${project.id}`);
+}
+
+async function loadAnden() {
+  const seed = await readJson(path.join(SEED, "project.json"));
+  const name = demo ? `${seed.name} · Demo` : seed.name;
+  if (alreadyLoaded(name)) return;
+  const keyToId = {};
+  for (const { key, refs: entries, ...asset } of seed.assets) {
+    const assetId = keyToId[key] = id("ast");
+    const refs = [];
+    for (const { file, ...ref } of entries) {
+      refs.push({ ...ref, mediaId: await addMedia(path.join(SEED, "refs", file), { type: "image", mime: MIME[path.extname(file)] }) });
+    }
+    library.assets.push({ ...asset, id: assetId, slug: uniqueSlug(slugOf(asset.name)), refs, tags: ["el-anden"], createdAt: now(), updatedAt: now() });
+  }
+  const states = (entries) => Object.fromEntries(Object.entries(entries ?? {}).map(([key, value]) => [keyToId[key], value]));
+  const shots = seed.shots.map(({ assets, states: starts, endStates, dialogue, ...shot }) => ({
+    ...shot,
+    id: id("shot"),
+    assetIds: assets.map((key) => keyToId[key]),
+    propStates: states(starts),
+    endStates: states(endStates),
+    dialogue: (dialogue ?? []).map(({ asset, ...line }) => ({ ...line, assetId: keyToId[asset] })),
+    notes: shot.notes ?? "",
+    keyframeVersions: [],
+    videoVersions: [],
+    approved: false,
+  }));
+  const resources = [];
+  if (demo) {
+    const file = "montaje-v3.mp4";
+    resources.push({
+      id: id("res"), slug: "montaje-anterior", name: "EL ANDÉN · Montaje anterior", file,
+      note: "The earlier cut, made before the revised screenplay. Production sample.",
+      mediaId: await addMedia(path.join(ROOT, "demo", "el-anden", file), { type: "video", mime: MIME[".mp4"] }),
+      type: "video", createdAt: now(),
+    });
+  }
+  await save({
+    id: id("prj"), name, script: seed.script, bible: seed.bible, assetIds: Object.values(keyToId),
+    shots, resources, settings: seed.settings, createdAt: now(), updatedAt: now(),
   });
 }
 
-const shots = seed.shots.map((s) => ({
-  id: id("shot"),
-  title: s.title,
-  size: s.size,
-  description: s.description,
-  action: s.action,
-  camera: s.camera,
-  lens: s.lens,
-  duration: s.duration,
-  assetIds: s.assets.map((k) => keyToId[k]),
-  view: s.view,
-  propStates: Object.fromEntries(Object.entries(s.states ?? {}).map(([k, v]) => [keyToId[k], v])),
-  dialogue: [],
-  notes: s.notes ?? "",
-  keyframeVersions: [],
-  videoVersions: [],
-  approved: false,
-}));
+async function loadHanami() {
+  const dir = path.join(ROOT, "demo", "hanami");
+  const { project, assets, media } = await readJson(path.join(dir, "project.demo.json"));
+  if (alreadyLoaded(project.name)) return;
+  const ids = new Map([[project.id, id("prj")]]);
+  const slugs = new Map();
+  for (const asset of assets) {
+    ids.set(asset.id, id("ast"));
+    const slug = uniqueSlug(asset.slug);
+    slugs.set(asset.slug, slug);
+    asset.slug = slug;
+  }
+  for (const shot of project.shots) {
+    ids.set(shot.id, id("shot"));
+    for (const generation of [shot.set, shot.keyframe, shot.video, ...shot.keyframeVersions, ...shot.videoVersions]) {
+      if (generation && !ids.has(generation.id)) ids.set(generation.id, id("gen"));
+    }
+  }
+  for (const resource of project.resources) ids.set(resource.id, id("res"));
+  for (const [mediaId, { file, ...metadata }] of Object.entries(media)) {
+    ids.set(mediaId, await addMedia(path.join(dir, file), metadata));
+  }
+  const remap = (value) => {
+    if (typeof value === "string") return ids.get(value) ?? value.replace(/@([a-z0-9-]+)/gi, (match, slug) => slugs.has(slug) ? `@${slugs.get(slug)}` : match);
+    if (Array.isArray(value)) return value.map(remap);
+    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [ids.get(key) ?? key, remap(item)]));
+    return value;
+  };
+  library.assets.push(...remap(assets));
+  await save(remap(project));
+}
 
-const project = {
-  id: id("prj"),
-  name: seed.name,
-  script: seed.script,
-  bible: seed.bible,
-  assetIds: seed.assets.map((a) => keyToId[a.key]),
-  shots,
-  settings: seed.settings,
-  createdAt: now,
-  updatedAt: now,
-};
-
-await fs.writeFile(path.join(DATA, "projects", `${project.id}.json`), JSON.stringify(project, null, 2));
-await fs.writeFile(path.join(DATA, "library.json"), JSON.stringify(library, null, 2));
-await fs.writeFile(path.join(DATA, "media", "index.json"), JSON.stringify(mediaIndex, null, 2));
-console.log(`Cargado «${project.name}»: ${seed.assets.length} assets, ${shots.length} planos → ${DATA}`);
-console.log(`Ábrelo en http://localhost:3210/p/${project.id}`);
+await loadAnden();
+if (demo) await loadHanami();

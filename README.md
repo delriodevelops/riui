@@ -24,7 +24,7 @@ Las buenas prácticas de las skills y de las pruebas reales van dentro del motor
    - Cada plano tiene acción visible, cámara, lente, assets, estado y posición de cada objeto, diálogo y la opción de construirse como edición de otro plano (*Target / Change / Protected*).
 4. **Un fotograma por plano.** Es lo que fija el espacio. Se genera, se revisa y se aprueba.
 5. **Un clip por plano,** animado desde su fotograma aprobado.
-6. **Montaje.** Reproduce la secuencia, exporta un MP4 con ffmpeg y una hoja de storyboard imprimible (PDF).
+6. **Montaje.** Localiza cada clip por su fotograma inicial, recorta, reordena, cambia el zoom y exporta el corte a MP4 con ffmpeg. Incluye una hoja de storyboard imprimible (PDF).
 
 **El paso que cambia el resultado** es el 4. En las pruebas, con un solo prompt multiplano las caras y la ropa aguantaban, pero el tren cambiaba de tamaño y de sitio, la maleta cambiaba de lado y un personaje aparecía de la nada. Con un fotograma por plano el espacio queda fijado antes de animar. Está explicado en [`docs/PRODUCTION_BIBLE.md`](docs/PRODUCTION_BIBLE.md).
 
@@ -55,13 +55,13 @@ Las buenas prácticas de las skills y de las pruebas reales van dentro del motor
 
 - **Imagen y vídeo:** Krea (Nano Banana, Seedream, GPT Image, Kling, Seedance, HappyWan, MAGI-2, MiniMax H3), más un proveedor **simulado** gratuito para probar el flujo entero sin gastar.
 - **Voz:** ElevenLabs con tu clave, o el ElevenLabs de Krea con la clave de Krea.
-- **Asistente:** Claude, OpenAI o cualquier endpoint compatible con OpenAI (OpenRouter, Ollama, LM Studio…).
+- **Asistente:** Claude, OpenAI o cualquier endpoint compatible con OpenAI (OpenCode Console, OpenRouter, Ollama, LM Studio…).
 
 **El asistente** lee y edita el proyecto con herramientas: crea assets, escribe la biblia y propone y ordena planos. Nunca genera: **nada que cueste dinero se lanza sin un clic tuyo con el coste estimado a la vista.**
 
 ## Puesta en marcha
 
-Necesitas Node 22 o superior y ffmpeg en el PATH (para el proveedor simulado, la voz y el montaje).
+Necesitas Node 22 o superior y `ffmpeg` y `ffprobe` en el PATH para el proveedor simulado, la voz y el montaje.
 
 ```powershell
 npm install
@@ -81,7 +81,7 @@ npm run seed
 npm run dev
 ```
 
-Abre http://localhost:3210. `npm run seed` carga el proyecto de ejemplo **EL ANDÉN**, con sus 7 assets, sus referencias aprobadas y 5 planos.
+Abre http://localhost:3210. `npm run seed` carga el guion revisado de **EL ANDÉN** con sus 7 assets y 6 planos. Para recorrer los dos proyectos y ver los clips reales de HANAMI, usa `npm run seed:demo` y sigue la [guía de la demo](demo/README.md).
 
 | Comando | Qué hace |
 |---|---|
@@ -89,6 +89,7 @@ Abre http://localhost:3210. `npm run seed` carga el proyecto de ejemplo **EL AND
 | `npm test` | Tests del motor de prompts y del linter |
 | `npm run typecheck` | Comprobación de tipos |
 | `npm run seed` | Carga EL ANDÉN en `data/` |
+| `npm run seed:demo` | Carga copias de EL ANDÉN y HANAMI con material de producción |
 
 Los datos se guardan en `data/` (JSON y archivos), fuera del control de versiones.
 
