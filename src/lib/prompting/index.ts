@@ -1,4 +1,4 @@
-import type { Asset, Project, Shot } from "@/lib/domain/types";
+import { startFrameOf, type Asset, type Project, type Shot } from "@/lib/domain/types";
 import { imageModel, videoModel } from "@/lib/providers/catalog";
 import { compileKeyframe, compileShotSet } from "./scenecraft";
 import { compileHappydirector, compileMagicut, compileMotion, compileShotcaller, speechRefs, videoRefs } from "./video";
@@ -93,7 +93,7 @@ export function compileShotVideo(ctx: PromptContext, modelId = ctx.project.setti
     skill: model.skill,
     prompt,
     refs,
-    startFrame: ctx.shot.keyframe?.mediaId,
+    startFrame: startFrameOf(ctx.shot),
     refAudios: sp.audios.map((a) => a.mediaId),
     refVideos: sp.videos.map((v) => v.mediaId),
     issues,

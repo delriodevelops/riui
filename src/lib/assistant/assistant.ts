@@ -30,6 +30,7 @@ const shotFields = {
   assetIds: { ...strArr, description: "Ids o @slugs de los assets que salen en el plano" },
   view: { type: "string", enum: ["master", "reverse"] },
   lightState: { type: "string", description: "Nombre del estado de luz de la biblia para este plano (lightStates). Vacío = el primero." },
+  fromKeyframe: { type: "boolean", description: "false = el vídeo se anima solo con referencias y texto, sin usar el fotograma (ley 6 lo permite con aviso). Por defecto, true." },
   propStates: { type: "object", additionalProperties: { type: "string" }, description: "assetId → estado en este plano (en inglés). Para un personaje ausente: dónde está." },
   dialogue: {
     type: "array",
@@ -137,6 +138,7 @@ const ShotInput = z
     assetIds: z.array(z.string()),
     view: z.string(),
     lightState: z.string(),
+    fromKeyframe: z.boolean(),
     propStates: z.record(z.string(), z.string()),
     dialogue: z.array(z.object({ assetId: z.string(), line: z.string(), delivery: z.string().optional() })),
     notes: z.string(),

@@ -1,4 +1,4 @@
-import type { Asset, Project, Shot } from "@/lib/domain/types";
+import { startFrameOf, type Asset, type Project, type Shot } from "@/lib/domain/types";
 import type { ImageModel, PromptSkill, VideoModel } from "@/lib/providers/catalog";
 
 /**
@@ -223,9 +223,9 @@ export function lintShot(shot: Shot, project: Project, assets: Record<string, As
   }
   if (!shot.action.trim())
     issues.push({ rule: "shot-action", severity: "warning", message: "Falta la acción visible en inglés: es lo que el modelo convierte en imagen.", source: "skill shotcaller (escribe lo visible)" });
-  if (kind === "video" && !shot.keyframe?.mediaId)
+  if (kind === "video" && !startFrameOf(shot))
     issues.push({ rule: "video-needs-keyframe", severity: "warning", message: "Sin fotograma, el vídeo se construye solo con referencias y texto, y el lugar, la escala y las posiciones pueden cambiar respecto a los otros planos. Se puede; lo recomendado es aprobar antes un fotograma.", source: "constitución, ley 6 (recomendación)" });
-  if (kind === "video" && shot.keyframe?.mediaId && !shot.approved)
+  if (kind === "video" && startFrameOf(shot) && !shot.approved)
     issues.push({ rule: "video-approved-keyframe", severity: "info", message: "El fotograma no está aprobado. Animar un fotograma con fallos cuesta más que repetirlo.", source: "biblia §7" });
   return issues;
 }

@@ -1,7 +1,7 @@
 import "server-only";
 import path from "node:path";
 import { promises as fs } from "node:fs";
-import type { AssetRef, Generation, RefRole } from "@/lib/domain/types";
+import { startFrameOf, type AssetRef, type Generation, type RefRole } from "@/lib/domain/types";
 import { estimateImageCost, estimateVideoCost, imageModel, videoModel } from "@/lib/providers/catalog";
 import { getProvider } from "@/lib/providers/registry";
 import type { InputImage } from "@/lib/providers/types";
@@ -121,8 +121,9 @@ export async function startShotGeneration(input: {
   } else {
     const vm = videoModel(compiled.model)!;
     // Law 6 is the recommended path: without a keyframe the clip is built from references and text.
-    const startFrame = shot.keyframe?.mediaId ? await inputImage(shot.keyframe.mediaId, provider.id) : undefined;
-    generation.startFrame = shot.keyframe?.mediaId;
+    const startId = startFrameOf(shot);
+    const startFrame = startId ? await inputImage(startId, provider.id) : undefined;
+    generation.startFrame = startId;
     generation.refs = [...generation.refs, ...compiled.refAudios, ...compiled.refVideos];
     generation.params = { duration: shot.duration, resolution: project.settings.videoResolution, draft: project.settings.draft };
     submitted = await provider.submitVideo({

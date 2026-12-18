@@ -1,7 +1,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import type { RefRole } from "@/lib/domain/types";
+import { startFrameOf, type RefRole } from "@/lib/domain/types";
 import { pollGeneration, startAssetGeneration, startShotGeneration, startSweepGeneration } from "@/lib/generation/service";
 import { compileSweep } from "@/lib/prompting/sweep";
 import { generateCharacterVoice, generateLine, pickModel } from "@/lib/generation/voice";
@@ -113,7 +113,7 @@ async function price(input: QuoteInput): Promise<Priced> {
     const provider = getProvider(m.provider);
     const cost = image ? estimateImageCost(imageModel(c.model)!) : estimateVideoCost(videoModel(c.model)!, shot.duration);
     return {
-      what: `${image ? "Keyframe" : `Video (${shot.duration}s${shot.keyframe?.mediaId ? ", from the keyframe" : ", WITHOUT a keyframe: law 6 recommends approving one first"})`} of shot @${shot.slug} with ${m.label}`,
+      what: `${image ? "Keyframe" : `Video (${shot.duration}s${startFrameOf(shot) ? ", from the keyframe" : ", WITHOUT a start frame, from references and text only: law 6 recommends approving a keyframe first"})`} of shot @${shot.slug} with ${m.label}`,
       model: c.model,
       provider: provider.label,
       providerReady: provider.available(),

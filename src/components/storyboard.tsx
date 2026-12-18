@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Asset, Generation, Shot } from "@/lib/domain/types";
-import { SHOT_SIZES } from "@/lib/domain/types";
+import { SHOT_SIZES, startFrameOf } from "@/lib/domain/types";
 import { IMAGE_MODELS, VIDEO_MODELS, estimateImageCost, estimateVideoCost, imageModel, videoModel } from "@/lib/providers/catalog";
 import { blockingIssues, buildContext, compileShotImage, compileShotSetImage, compileShotVideo, type Compiled } from "@/lib/prompting";
 import { api, mediaUrl, money, uploadFile } from "./api";
@@ -165,7 +165,7 @@ function Canvas({ shot, view, setView }: { shot: Shot | null; view: View; setVie
                 ) : (
                   <>
                     <Icon name={view === "video" ? "video" : "image"} size={26} />
-                    <span className="muted">{view === "set" ? "Sin decorado: el fotograma se hará desde cero. Genéralo para fijar el lugar y el encuadre antes de meter al reparto." : view !== "video" ? "Sin fotograma todavía." : shot.approved ? "Listo para animar." : shot.keyframe?.mediaId ? "Lo recomendado es aprobar antes el fotograma." : "Sin fotograma: se animará solo con referencias y texto."}</span>
+                    <span className="muted">{view === "set" ? "Sin decorado: el fotograma se hará desde cero. Genéralo para fijar el lugar y el encuadre antes de meter al reparto." : view !== "video" ? "Sin fotograma todavía." : !startFrameOf(shot) ? "Sin fotograma: se animará solo con referencias y texto." : shot.approved ? "Listo para animar." : "Lo recomendado es aprobar antes el fotograma."}</span>
                     {view !== "set" && (
                       <button className="btn btn--ghost btn--sm" onClick={() => fileRef.current?.click()}>
                         <Icon name="upload" size={14} /> o sube uno tuyo
@@ -415,6 +415,19 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
           </button>
         ) : null}
         <div className="stack-s">
+          {view === "video" && shot.keyframe?.mediaId && (
+            <select
+              className="select select--sm"
+              style={{ width: "100%" }}
+              value={shot.fromKeyframe === false ? "refs" : "keyframe"}
+              onChange={(e) => set({ fromKeyframe: e.target.value === "keyframe" })}
+              aria-label="Desde dónde se anima"
+              title="Lo recomendado es animar desde el fotograma: así el lugar no cambia entre planos (ley 6)"
+            >
+              <option value="keyframe">Animar desde el fotograma</option>
+              <option value="refs">Animar sin fotograma, solo con referencias</option>
+            </select>
+          )}
           <select className="select select--sm" style={{ width: "100%" }} value={model} onChange={(e) => setModels((m) => ({ ...m, [view]: e.target.value }))} aria-label="Modelo">
             {(view !== "video" ? IMAGE_MODELS : VIDEO_MODELS).map((m) => (
               <option key={m.id} value={m.id}>

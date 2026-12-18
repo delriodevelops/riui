@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import type { Generation } from "@/lib/domain/types";
 import assert from "node:assert/strict";
 import { blockingIssues, buildContext, compileShotImage, compileShotVideo, lintPrompt } from "@/lib/prompting";
 import { ASSETS, project, shot } from "./fixtures.ts";
@@ -237,4 +238,15 @@ test("the set is the plate seen from the shot's camera, empty; the keyframe then
   assert.match(k.prompt, /^Edit the first attached image\. It is the set of this shot/);
   assert.match(k.prompt, /PROTECTED: the place/);
   assert.match(k.prompt, /steps down/);
+});
+
+test("a shot can be animated without its keyframe: no start frame, and the prompt and linter say so", () => {
+  const kf: Generation = { id: "k1", kind: "image", provider: "mock", model: "m", prompt: "", refs: [], params: {}, status: "done", mediaId: "m_kf", createdAt: "" };
+  const withKf = shot({ keyframe: { ...kf }, approved: true });
+  const a = compileShotVideo(ctx(withKf));
+  assert.equal(a.startFrame, "m_kf");
+  const refsOnly = compileShotVideo(ctx({ ...withKf, fromKeyframe: false }));
+  assert.equal(refsOnly.startFrame, undefined);
+  assert.doesNotMatch(refsOnly.prompt, /attached start frame/);
+  assert.ok(refsOnly.issues.some((i) => i.rule === "video-needs-keyframe"));
 });

@@ -1,3 +1,4 @@
+import { startFrameOf } from "@/lib/domain/types";
 import type { Asset } from "@/lib/domain/types";
 import { lightFor, lightIsFixed } from "./light";
 import type { VideoModel } from "@/lib/providers/catalog";
@@ -35,7 +36,7 @@ export function videoRefs(ctx: PromptContext, model: VideoModel): RefSlot[] {
 }
 
 /** Law 6 is the recommended path, not a wall: a shot can be animated without its keyframe, from references and text. */
-export const hasStart = (ctx: PromptContext) => !!ctx.shot.keyframe?.mediaId;
+export const hasStart = (ctx: PromptContext) => !!startFrameOf(ctx.shot);
 
 /** The place, when there is no start frame to hold it: the plate gives geography, never framing. */
 const placeBlock = (ctx: PromptContext, refs: RefSlot[]) => {
@@ -160,7 +161,8 @@ export function compileShotcaller(ctx: PromptContext, model: VideoModel): string
     NO_TEXT_VIDEO,
     critical.slice(0, 4).join("\n\n"),
     assets && `ASSETS:\n${assets}`,
-    project.bible.geography && `GEOGRAPHY MAP: ${sentence(project.bible.geography)}`,
+    // The map goes once: among the critical blocks when it fits in the first four, here otherwise.
+    project.bible.geography && !critical.slice(0, 4).some((c) => c.startsWith("THE GEOGRAPHY")) && `GEOGRAPHY MAP: ${sentence(project.bible.geography)}`,
     screenLock(ctx),
     hasStart(ctx) ? "FIRST FRAME: open on the attached start frame exactly, already in motion. No empty establishing hold." : "FIRST FRAME: already in motion. No empty establishing hold.",
     shot.lens && `LENS LOCK = ${sentence(shot.lens)} No focal drift.`,

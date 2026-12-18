@@ -47,6 +47,7 @@ export const ShotPatch = z
     propStates: z.record(z.string(), z.string()),
     dialogue: z.array(z.object({ assetId: z.string(), line: z.string(), delivery: z.string().optional(), audioMediaId: z.string().optional() })),
     editOf: z.string().nullable(),
+    fromKeyframe: z.boolean(),
     notes: z.string(),
     approved: z.boolean(),
   })

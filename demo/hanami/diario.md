@@ -114,3 +114,9 @@ Prompt de la cara de Marta tras el arreglo:
 - **La luz:** «solo luz de luna azul» daba el azul eléctrico de CGI. Se añaden prácticos: farolas de sodio lejanas, el resplandor de la ciudad y reflejos en la piedra húmeda.
 - **Precios reales de Krea** (panel de gasto): Nano Banana Pro 2,25 $ por 15 imágenes (0,15 $ cada una), Seedream 5 Pro 0,54 $ por 9 (0,06 $) y el barrido 0,514 $. Ya están en el catálogo y los presupuestos dan cifra.
 - **Gastado hasta ahora:** 3,30 $.
+
+## Día 1, bloque 6: clips sin fotograma
+
+- **Decisión del usuario:** probar a generar los clips directamente, sin fotograma de inicio, solo con referencias y texto. La ley 6 lo permite con aviso.
+- **En la app:** un selector por plano en la vista Vídeo, «Animar desde el fotograma / sin fotograma, solo con referencias» (captura 17). Antes, un plano con fotograma lo usaba siempre como inicio.
+- **En el motor:** el prompt de Seedance llevaba el mapa del lugar dos veces; ahora va una.

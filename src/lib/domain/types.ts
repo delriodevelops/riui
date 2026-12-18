@@ -213,6 +213,11 @@ export interface Shot {
    * fixed before any person enters (HANAMI: fresh keyframes reinvented the place every time).
    */
   set?: Generation;
+  /**
+   * false = animate from references and text only, ignoring the keyframe (law 6 allows it, with a
+   * warning). Undefined or true = the keyframe, when there is one, is the start frame.
+   */
+  fromKeyframe?: boolean;
   keyframe?: Generation;
   keyframeVersions: Generation[];
   video?: Generation;
@@ -225,6 +230,10 @@ export interface Shot {
  * reference — moodboards, a video reference, a sound, a sketch. It can be
  * mentioned with @slug and promoted to an asset later.
  */
+/** The media id the shot's video starts from, or undefined when it is animated from references only. */
+export const startFrameOf = (shot: Pick<Shot, "keyframe" | "fromKeyframe">): string | undefined =>
+  shot.fromKeyframe === false ? undefined : shot.keyframe?.mediaId;
+
 export interface Resource {
   id: string;
   slug: string;
