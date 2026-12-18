@@ -339,3 +339,11 @@ test("a reverse light plate drops light anchored to master-view landmarks", asyn
   const { reverseOnly } = await import("@/lib/prompting/assets");
   assert.equal(reverseOnly("Night, clear sky. Moonlight from high behind the torii. Far beyond the torii, lamps glow. The stone is damp."), "Night, clear sky. The stone is damp.");
 });
+
+test("a light plate can relight another light's variant instead of the base", async () => {
+  const { compileAssetRef } = await import("@/lib/prompting/assets");
+  const place = { ...ASSETS[0], kind: "location" as const, refs: [{ role: "reverse" as const, mediaId: "m_base", view: "reverse" }, { role: "reverse" as const, mediaId: "m_off", view: "reverse", light: "off" }] };
+  const bible = { lightStates: [{ name: "on", light: "The lanterns glow." }, { name: "off", light: "The lanterns are dark." }] };
+  assert.deepEqual(compileAssetRef(place as any, "reverse", bible as any, "on", "off").refs, ["m_off"]);
+  assert.deepEqual(compileAssetRef(place as any, "reverse", bible as any, "off").refs, ["m_base"]);
+});

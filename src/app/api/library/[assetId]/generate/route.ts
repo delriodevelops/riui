@@ -12,6 +12,8 @@ const Body = z.object({
   prompt: z.string().optional(),
   preview: z.boolean().optional(),
   light: z.string().optional(),
+  /** Relight the variant in this light instead of the base plate. */
+  from: z.string().optional(),
 });
 
 /** Compile (preview: true) or generate a reference image for an asset with castkit / scenecraft. */
@@ -23,7 +25,10 @@ export async function POST(req: Request, { params }: Ctx<P>) {
     const asset = lib.assets.find((a) => a.id === assetId);
     if (!asset) throw new NotFound("Asset no encontrado");
     const project = body.projectId ? await getProject(body.projectId) : null;
-    const compiled = compileAssetRef(asset, body.role, project?.bible, body.light);
+    const compiled = compileAssetRef(asset, body.role, project?.bible, body.light, body.from);
+    // The first light state is the base plate itself: a relight into it replaces the base.
+    const first = project?.bible.lightStates?.[0]?.name.toLowerCase();
+    const light = body.light && body.light.trim().toLowerCase() !== first ? body.light : undefined;
     if (body.preview) return compiled;
     return startAssetGeneration({
       assetId,
@@ -33,7 +38,7 @@ export async function POST(req: Request, { params }: Ctx<P>) {
       refMediaIds: compiled.refs,
       aspect: compiled.aspect,
       view: body.role === "reverse" ? "reverse" : body.role === "plate" ? "master" : undefined,
-      light: body.light,
+      light,
     });
   });
 }

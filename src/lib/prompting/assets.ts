@@ -49,9 +49,11 @@ export function placeOnly(text: string): string {
  * A plate in another light state: an edit of the base plate, so the place stays identical and only
  * the light changes (HANAMI: after the lanterns went out, shots built from the lit plate relit them).
  */
-export function compileLightPlate(asset: Asset, role: "plate" | "reverse", bible: Bible, light: string): AssetCompiled {
+export function compileLightPlate(asset: Asset, role: "plate" | "reverse", bible: Bible, light: string, from?: string): AssetCompiled {
   const state = bible.lightStates?.find((l) => l.name.toLowerCase() === light.trim().toLowerCase());
-  const base = refOf(asset, role);
+  // `from`: relight another light's variant instead of the base (HANAMI: the lanterns-off reverse was
+  // the one kept, so the lit reverse is remade from it and both show the same place).
+  const base = from ? asset.refs.find((r) => r.role === role && r.light?.toLowerCase() === from.trim().toLowerCase())?.mediaId : refOf(asset, role);
   const prompt = joinParas(
     `Edit the attached image of ${asset.handle || "the location"}. CHANGE: only the light — ${placeOnly(state ? state.light : light)}`,
     (role === "reverse" ? reverseOnly(placeOnly(bible.light || "")) : placeOnly(bible.light || "")) || false,
@@ -61,12 +63,12 @@ export function compileLightPlate(asset: Asset, role: "plate" | "reverse", bible
   );
   const issues: Issue[] = [];
   if (!state) issues.push({ rule: "unknown-light", severity: "warning", message: `La biblia no tiene el estado de luz «${light}».`, source: "biblia §3" });
-  if (!base) issues.push({ rule: "asset-ref-order", severity: "warning", message: "Genera o sube antes la plancha base: la variante de luz es una edición de ella.", source: "skill scenecraft" });
+  if (!base) issues.push({ rule: "asset-ref-order", severity: "warning", message: from ? `No hay plancha con la luz «${from}» de la que partir.` : "Genera o sube antes la plancha base: la variante de luz es una edición de ella.", source: "skill scenecraft" });
   return { prompt, refs: base ? [base] : [], aspect: "16:9", skill: "scenecraft", issues };
 }
 
-export function compileAssetRef(asset: Asset, role: RefRole, bible: Bible = EMPTY_BIBLE, light?: string): AssetCompiled {
-  if (light && (role === "plate" || role === "reverse")) return compileLightPlate(asset, role, bible, light);
+export function compileAssetRef(asset: Asset, role: RefRole, bible: Bible = EMPTY_BIBLE, light?: string, from?: string): AssetCompiled {
+  if (light && (role === "plate" || role === "reverse")) return compileLightPlate(asset, role, bible, light, from);
   let prompt: string;
   let refs: (string | undefined)[] = [];
   let aspect = "16:9";
