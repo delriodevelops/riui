@@ -322,8 +322,7 @@ export default function SettingsPage() {
 
   const connected = s?.llms.filter((l) => l.available) ?? [];
   const others = s?.llms.filter((l) => !l.available) ?? [];
-  // Demo friendly: the usual four first, the rest one click away.
-  const FIRST = ["anthropic", "openai", "gemini", "ollama"];
+  const FIRST = ["anthropic", "openai", "gemini", "opencode", "ollama"];
   const shown = all ? others : others.filter((l) => FIRST.includes(l.id) || l.id === open);
   const hidden = others.length - shown.length;
 
@@ -372,7 +371,7 @@ export default function SettingsPage() {
                   </div>
                   {hidden > 0 && (
                     <button className="btn btn--ghost btn--sm" style={{ justifySelf: "start" }} onClick={() => setAll(true)}>
-                      Más proveedores ({hidden}): OpenRouter, Groq, Mistral, DeepSeek, xAI, Together, LM Studio, cualquier compatible con OpenAI
+                      Más proveedores ({hidden})
                     </button>
                   )}
                 </div>
