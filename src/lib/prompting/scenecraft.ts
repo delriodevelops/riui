@@ -1,5 +1,5 @@
 import type { Asset, Bible, Shot } from "@/lib/domain/types";
-import { lightFor } from "./light";
+import { lightFor, lightIsFixed } from "./light";
 import { COMPOSITION, COMPOSITION_CAST, DEFAULT_FINISH, NO_TEXT_IMAGE, SET_COMPOSITION } from "./blocks";
 import {
   absentCharacters,
@@ -146,6 +146,7 @@ export function compileShotSet(ctx: PromptContext): { prompt: string; refs: RefS
     "THE SET IS EMPTY: no people, no animals, no machines, no creatures, no vehicles anywhere in the frame. Only the place.",
     bible.geography && `The place, fixed in every shot: ${sentence(bible.geography)}`,
     light && sentence(light),
+    !lightIsFixed(bible, shot) && "This still shows the first instant of that light, before anything in it changes.",
     NO_TEXT_IMAGE,
     bible.look ? sentence(bible.look) : DEFAULT_FINISH,
   );
