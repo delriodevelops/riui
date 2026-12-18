@@ -88,3 +88,40 @@ test("linter catches the failures seen in the EL ANDÉN tests", () => {
   assert.ok(rules("5 SHOTS, hard cuts.").includes("one-shot-per-clip"));
   assert.ok(rules("x".repeat(15100), { skill: "magicut", videoModel: { promptLimit: 15000, tagCost: 0, label: "MAGI-2", minDuration: 4, maxDuration: 30 } }).includes("prompt-limit"));
 });
+
+test("linter applies what Joey's 1,507 generations teach", () => {
+  const lint = (prompt: string, extra = {}) => lintPrompt({ prompt, kind: "video", skill: "shotcaller", names: [], refCount: 1, ...extra });
+  const rules = (prompt: string, extra = {}) => lint(prompt, extra).map((i) => i.rule);
+  // music, dialogue script and addressee
+  assert.ok(rules("A woman waits. NO ON-SCREEN TEXT.").includes("no-music"));
+  assert.ok(!rules("A woman waits. No music.").includes("no-music"));
+  const talk = 'She says: "Ya no hace falta." No music.';
+  assert.ok(rules(talk).includes("dialogue-script"));
+  assert.ok(rules(talk).includes("dialogue-addressee"));
+  assert.ok(!rules(`${talk} Spoken exactly as written, nothing improvised. Spoken to the man at the door, never to the camera.`).some((r) => r.startsWith("dialogue-")));
+  // doors and reference governance
+  assert.ok(rules("The coach door is ajar. No music.").includes("door-spec"));
+  assert.ok(!rules("Exactly one door, hinged on its left edge. No music.").includes("door-spec"));
+  assert.ok(rules("@image1 stands still. No music.").includes("ref-governance"));
+  assert.ok(!rules("@image1 governs her face and outfit only. No music.").includes("ref-governance"));
+  // story smoke is allowed when declared as a physical thing
+  assert.ok(!rules("THE SMOKE IS REAL — heavy, never thin. No music.").includes("shotcaller-no-fog"));
+  // CRITICAL: more than 4 is a note, more than 8 a warning
+  const crit = (n: number) => Array.from({ length: n }, (_, i) => `BLOCK ${i} — CRITICAL: x.`).join(" ") + " No music.";
+  assert.equal(lint(crit(5)).find((i) => i.rule === "shotcaller-max-critical")?.severity, "info");
+  assert.equal(lint(crit(9)).find((i) => i.rule === "shotcaller-max-critical")?.severity, "warning");
+  // multi-shot timing header and density
+  assert.ok(rules("3 shots. Total 10 seconds — shot 1 runs 0–3s, shot 2 runs 3–6s, shot 3 runs 6–10s. No music.", { duration: 10 }).every((r) => !r.startsWith("multishot")));
+  assert.ok(rules("3 shots. Total 10 seconds — shot 1 runs 0–3s, shot 2 runs 3–6s, shot 3 runs 6–9s. No music.", { duration: 10 }).includes("multishot-timing"));
+  assert.ok(rules("11 shots. Total 30 seconds. No music.").includes("multishot-density"));
+});
+
+test("compiled video prompts carry Joey's locks: governance, script, eyelines, causality", () => {
+  const talking = shot({ dialogue: [{ assetId: "a_elena", line: "Ya no hace falta.", audioMediaId: "m_line" }] });
+  for (const model of ["bytedance/seedance-2-5", "alibaba/happywan", "sand-ai/magi-2", "kling/kling-4"]) {
+    const c = compileShotVideo(ctx(talking), model);
+    const rules = c.issues.map((i) => i.rule);
+    for (const r of ["no-music", "dialogue-script", "dialogue-addressee", "ref-governance"]) assert.ok(!rules.includes(r), `${model}: ${r} — ${c.prompt.slice(0, 200)}`);
+    assert.match(c.prompt, /No object moves before a hand or a body has touched it/, model);
+  }
+});

@@ -50,3 +50,17 @@ export const GREY_BACKDROP =
 
 /** happydirector: the opening line of its final block, verbatim. */
 export const IF_ANY = "IF ANY OF THE BELOW HAPPENS, THE SCENE IS WRONG:";
+
+/** Joey (IVY): objects move only when something touches them. */
+export const CAUSALITY = "No object moves before a hand or a body has touched it.";
+
+/** Joey (SW, RE): the script formula that stops improvisation. */
+export const SCRIPT_RULE =
+  "These are the only words spoken in this take, spoken exactly as written, in this order, each by its assigned speaker. Nothing improvised, added, paraphrased, reordered or skipped. Cuts and pauses fall between lines, never inside a word.";
+
+/** Joey (ZARA, SW): every line and look has a target inside the scene. */
+export const EYELINES = "Every line is spoken to someone inside the scene, never to the camera; nobody looks into the lens.";
+
+/** Joey (RE): two or more people hold their screen sides. */
+export const SCREEN_POSITIONS =
+  "SCREEN POSITIONS: every person keeps the side of the frame they hold in the start frame for the whole take. Nobody swaps sides; the frame never mirrors or flips.";

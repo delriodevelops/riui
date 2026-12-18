@@ -6,7 +6,7 @@ import { buildContext, compileShotImage, compileShotVideo } from "@/lib/promptin
 import { getLLM } from "@/lib/llm/providers";
 import type { ChatMessage, ToolSpec } from "@/lib/llm/types";
 import { getLibrary, getProject, newAsset, newShot, now, updateLibrary, updateProject } from "@/lib/store/store";
-import { productionBible, readSkill, SKILLS } from "./knowledge";
+import { productionBible, promptGuide, readSkill, SKILLS } from "./knowledge";
 
 /**
  * The assistant: a production copilot that reads and edits the project through
@@ -70,8 +70,13 @@ export const TOOLS: ToolSpec[] = [
   { name: "move_shot", description: "Mueve un plano a otra posición (índice desde 0).", parameters: { type: "object", required: ["id", "index"], properties: { id: str, index: { type: "number" } } } },
   {
     name: "compile_prompt",
-    description: "Compila el prompt de un plano (fotograma o vídeo) con el motor de skills y devuelve el texto y los avisos del linter.",
-    parameters: { type: "object", required: ["shotId", "kind"], properties: { shotId: str, kind: { type: "string", enum: ["image", "video"] } } },
+    description: "Compila el prompt de un plano (fotograma o vídeo) con el motor de skills y devuelve el texto y los avisos del linter. model: id del catálogo (por defecto, el del proyecto).",
+    parameters: { type: "object", required: ["shotId", "kind"], properties: { shotId: str, kind: { type: "string", enum: ["image", "video"] }, model: str } },
+  },
+  {
+    name: "read_prompt_guide",
+    description: "Lee la guía de mejora de prompts sacada de 1.507 generaciones reales de Joey: procedimiento, checklist y tabla síntoma → arreglo. Léela siempre antes de mejorar un prompt o diagnosticar una generación fallida.",
+    parameters: { type: "object", properties: {} },
   },
   { name: "read_skill", description: `Lee una skill completa. Disponibles: ${SKILLS.map((s) => `${s.id} (${s.use})`).join("; ")}.`, parameters: { type: "object", required: ["id"], properties: { id: str } } },
   { name: "list_models", description: "Lista los modelos de imagen y vídeo disponibles con sus capacidades.", parameters: { type: "object", properties: {} } },
@@ -193,13 +198,15 @@ async function runTool(projectId: string, name: string, args: Record<string, unk
       return { result: "ok", changed: "orden de planos" };
     }
     case "compile_prompt": {
-      const { shotId, kind } = z.object({ shotId: z.string(), kind: z.enum(["image", "video"]) }).parse(args);
+      const { shotId, kind, model } = z.object({ shotId: z.string(), kind: z.enum(["image", "video"]), model: z.string().optional() }).parse(args);
       const [p, lib] = await Promise.all([getProject(projectId), getLibrary()]);
       const shot = p?.shots.find((s) => s.id === shotId);
       if (!p || !shot) throw new Error("plano no encontrado");
-      const c = kind === "image" ? compileShotImage(buildContext(p, lib.assets, shot)) : compileShotVideo(buildContext(p, lib.assets, shot));
+      const c = kind === "image" ? compileShotImage(buildContext(p, lib.assets, shot), model) : compileShotVideo(buildContext(p, lib.assets, shot), model);
       return { result: { model: c.model, skill: c.skill, prompt: c.prompt, issues: c.issues } };
     }
+    case "read_prompt_guide":
+      return { result: await promptGuide() };
     case "read_skill":
       return { result: await readSkill(z.string().parse(args.id)) };
     case "list_models":
@@ -221,6 +228,7 @@ Reglas:
 - Fija el espacio con un mapa de distancias en la biblia (geography) y direcciones ancladas al lugar. Mide los objetos grandes respecto al cuerpo (scale). Escribe recuentos de objetos únicos y el estado de cada objeto por plano (propStates). Para un personaje ausente en un plano, escribe en propStates dónde está.
 - Un plano = un fotograma = un clip. Evita gestos finos de dedos y movimientos de cámara que se alejan.
 - Si hay diálogo: cada personaje que habla necesita voz (set_voice) y cada frase va en dialogue del plano, en su idioma. Sin diálogo, deja dialogue vacío: el prompt dirá que nadie habla.
+- Mejorar un prompt o diagnosticar una generación que salió mal: 1) read_prompt_guide; 2) compile_prompt con el modelo que diga el usuario; 3) recorre el checklist y, si te cuentan qué falló, la tabla síntoma → arreglo; 4) aplica cada arreglo en los DATOS (update_shot: action, camera, lens, propStates, dialogue, notes; update_bible: geography, rules, forbidden; update_asset: description, scale, locks), nunca como un prompt pegado a mano, porque el prompt se recompila desde los datos; 5) vuelve a compilar y responde con una lista corta «cambio → motivo», los supuestos que hiciste y los avisos que queden. No reescribas lo que el motor ya pone solo (NO ON-SCREEN TEXT, música, gobierno de referencias, fórmula del guion).
 - Elige el modelo de vídeo por la tarea (list_models): Seedance para diálogo, HappyWan para VFX y cámara, MAGI-2 para secuencias con cortes limpios, Kling/H3 para controlar el último fotograma.
 
 Proyecto abierto: «${project.name}» (id ${project.id}).
@@ -247,7 +255,7 @@ export async function runAssistant(projectId: string, history: ChatMessage[], pr
   const toolLog: AssistantTurn["toolLog"] = [];
 
   for (let step = 0; step < 10; step++) {
-    const res = await llm.chat({ system, messages, tools: TOOLS, maxTokens: 4096 }, model || undefined);
+    const res = await llm.chat({ system, messages, tools: TOOLS, maxTokens: 8192 }, model || undefined);
     messages.push({ role: "assistant", content: res.content, toolCalls: res.toolCalls });
     if (!res.toolCalls.length) return { reply: res.content, changes, toolLog };
     for (const call of res.toolCalls) {

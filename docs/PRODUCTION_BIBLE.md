@@ -186,6 +186,17 @@ Sirven de casos de prueba del linter y del detector de continuidad.
 | Tomás «aparece de la nada» | Prompt contradictorio: él debía estar, pero no salir | Procedencia física (está dentro del coche, sale al estribo) |
 | Hebilla irreal | Gesto fino en 1 s | Cierre de presión con el pulgar, 2 s |
 | El tren cambia de tamaño y de sitio en cada plano | Un solo prompt multiplano | Un fotograma de inicio por plano |
+| Copia el vestuario de la referencia de voz o cara | La referencia no dice qué controla | Cada referencia gobierna una cosa: «governs face, hair, voice… never her outfit» (Joey, RE #27→#28) |
+| Reproduce el encuadre de la plancha | La plancha se toma como fotograma | «controls geography only; its framing is never reproduced» (Joey, ZARA #8) |
+| La luz de la plancha contamina la escena | La referencia gana al texto | Bloque «… — CRITICAL, THIS OVERRIDES THE PLATE COMPLETELY» con el estado nuevo (Joey, IVY) |
+| Objeto de tamaño erróneo | Medida sin comparación | Medida en cm + un objeto común conocido («4 cm, the size of a large walnut») (Joey, RE #46→#47) |
+| Objeto sustituido (lata → botella) | El modelo cambia por lo habitual | Afirmar y negar en línea: «a can, never a bottle, never a glass» (Joey, ZARA #26→#33) |
+| Habla o mira a cámara | El diálogo no tiene destinatario | Destinatario visible en la escena: «talking to the man on the floor, never to the camera» (Joey, SW #27→#28) |
+| Personajes que cambian de lado | Sin bloqueo de eje | «They keep their screen sides and never swap» (Joey, RE #553→#557) |
+| Puerta doble o que abre mal | Puerta sin especificar | Número, bisagra y sentido de apertura (Joey, RE #412→#416) |
+| Frase leída como pregunta | Sin prosodia | «a statement, never a rising inflection» + un gesto que la acompañe (Joey, ZARA #62→#63) |
+| Acción resumida o saltada | Demasiados planos para la duración | Menos de ~2,5 s por plano no funciona: 11 planos en 30 s → 3 planos en 10 s (Joey, IVY #52→#53) |
+| Objetos que se mueven solos | Sin causalidad | «No object moves before a hand or a body has touched it» (Joey, IVY) |
 
 ---
 
@@ -216,3 +227,37 @@ Son cinco vídeos: tres de JOEY (Voicesheet, guía de flujo cinemático, HappyWa
 **Reparto de los modelos de vídeo:**
 - HappyWan es el mejor en VFX y cámara; Seedance 2.5, en diálogo.
 - HappyWan sale a 24 fps y a veces va a saltos.
+
+---
+
+## 10. Lo aprendido de 1.507 generaciones de Joey
+
+Revisión completa de sus 9 proyectos públicos en Higgsfield, generación por generación ([`docs/research/joey-higgsfield/`](research/joey-higgsfield/README.md)). Lo que confirma lo que ya hacíamos y lo que cambia.
+
+**Confirma:**
+- NO ON-SCREEN TEXT en casi todos los prompts.
+- Escala medida y recuentos exactos («exactly two rings»).
+- Nada de gestos finos de dedos: cuando hay manos, la acción sale del encuadre.
+- Diálogo en su idioma original; «nadie habla» reforzado con la boca («the mouth never forms a word»).
+- Borradores baratos antes del final (282 borradores frente a 116 finales en Rabbit Ears).
+
+**Nivel de detalle.** Sus prompts de Seedance tienen de 15.000 a 47.000 caracteres. Cada riesgo detectado recibe su propio bloque; nada queda implícito. El personaje se describe completo en cada prompt aunque tenga referencia: altura en cm, piel, pelo, prenda a prenda, joyas contadas, voz y lo que nunca le pasa.
+
+**Reglas que RIUI aplica desde ahora** (compiladores y linter):
+1. **Cada referencia dice qué gobierna y qué no.** Una hoja de personaje gobierna cara, pelo, piel y vestuario, nunca su fondo gris ni su luz. Un objeto, su diseño y material; el tamaño va en el texto.
+2. **La plancha da la geografía, nunca el encuadre.** Si el plano contradice la plancha (luz, estado), se declara con prioridad: «THIS OVERRIDES THE PLATE COMPLETELY».
+3. **Posiciones en pantalla:** con dos o más personas, cada una conserva su lado del encuadre y nunca se cruzan. Es un bloqueo de eje que se suma al mapa del mundo, no lo sustituye.
+4. **Puertas:** cuántas hay, de qué lado está la bisagra y hacia dónde abren.
+5. **Causalidad:** ningún objeto se mueve antes de que lo toque una mano o un cuerpo.
+6. **Audio:** nunca música en el clip. Todo diegético.
+7. **Diálogo:** las frases tal cual, «nothing improvised, added, paraphrased, reordered or skipped», y siempre dirigidas a alguien dentro de la escena, nunca a cámara (salvo cuarta pared declarada).
+8. **Negaciones en línea, atadas a una afirmación.** Nunca un bloque genérico de negativos en Seedance, pero sí «a can, never a bottle».
+9. **Atmósfera:** el aire limpio por defecto. Si el humo o la niebla son parte de la historia, se describen como objeto físico con volumen («the smoke is real, heavy, never thin»); entonces el linter no lo marca como error.
+
+**Ajustes sobre las skills** (las skills no se editan; se adaptan aquí):
+- **CRITICAL en Seedance:** shotcaller pide un máximo de 4. Joey usa una mediana de 5 y llega a 13 con buenos resultados. El compilador sigue emitiendo 4; el linter avisa a partir de 5 y solo marca problema a partir de 9.
+- **Longitud:** el techo lo pone cada plataforma y modelo, no la skill. Vive en el catálogo.
+
+**Decisión abierta: multiplano.** Casi todo el vídeo final de Joey son secuencias de 3 a 14 planos en una sola generación de Seedance, sin fotograma inicial, sostenidas por referencias, una cabecera de tiempos («shot 1 runs 0–2 s…») y bloqueos de raccord. Choca con la ley 6 («un fotograma fijo por plano»), que salió de nuestras propias pruebas en EL ANDÉN. Hasta que se decida, el multiplano sigue como experimento; el linter ya comprueba que los tiempos sumen la duración y avisa con menos de 2,5 s por plano o más de 10 planos.
+
+**El asistente de mejora de prompts** sigue [`improver-checklist.md`](research/joey-higgsfield/improver-checklist.md): clasifica la pieza, ordena los bloques según el modelo, aplica la tabla síntoma → arreglo y, en vez de dejar un prompt editado a mano, lleva cada arreglo a los datos del plano o de la biblia, para que el prompt se siga compilando desde ellos (ley 3).

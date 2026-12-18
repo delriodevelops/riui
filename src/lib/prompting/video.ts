@@ -2,6 +2,10 @@ import type { Asset } from "@/lib/domain/types";
 import type { VideoModel } from "@/lib/providers/catalog";
 import {
   ATMOSPHERE,
+  CAUSALITY,
+  EYELINES,
+  SCREEN_POSITIONS,
+  SCRIPT_RULE,
   IF_ANY,
   MUSIC_TAIL,
   NO_TEXT_SHORT,
@@ -68,7 +72,8 @@ function speech(ctx: PromptContext, model: VideoModel, refs: RefSlot[]): { lines
   const speakers = new Set(ctx.shot.dialogue.map((d) => d.assetId));
   const quiet = byKind(ctx, "character").filter((c) => !speakers.has(c.id));
   if (quiet.length) lines.push(`${quiet.map((c) => tag(refs, c.id) ?? cap(c.handle)).join(" and ")} ${quiet.length === 1 ? "keeps" : "keep"} the mouth closed and says nothing.`);
-  lines.push("Only these words are spoken, once each, in this order; no other voice, no voice off-frame.");
+  lines.push(SCRIPT_RULE, EYELINES, "No other voice, no voice off-frame.");
+  if (sp.audios.length) lines.push("Every closed consonant lands as a complete, visible lip seal; the speaking mouth stays visible and readable, hands below the collarbone.");
   return { lines, silent: false };
 }
 
@@ -76,6 +81,17 @@ const tag = (refs: RefSlot[], assetId: string) => {
   const i = refs.findIndex((r) => r.assetId === assetId);
   return i >= 0 ? `@image${i + 1}` : null;
 };
+
+/** What a reference governs, from its scope ("handle — governs…"). */
+const governs = (refs: RefSlot[], assetId: string) => {
+  const r = refs.find((x) => x.assetId === assetId);
+  if (!r) return "";
+  const part = r.scope.split(" — ").slice(1).join(" — ");
+  return part ? ` This reference governs: ${part.replace(/\.$/, "")}.` : "";
+};
+
+/** Screen-side lock when two or more people share the frame. */
+const screenLock = (ctx: PromptContext) => (byKind(ctx, "character").length >= 2 ? SCREEN_POSITIONS : "");
 
 const isStatic = (camera: string) => !camera || /\b(locked|static|fixed|tripod|fija|fijo)\b/i.test(camera);
 
@@ -118,7 +134,7 @@ export function compileShotcaller(ctx: PromptContext, model: VideoModel): string
   if (project.bible.geography) critical.push(`THE GEOGRAPHY — CRITICAL: ${sentence(project.bible.geography)}`);
 
   const assets = [...chars, ...props]
-    .map((a) => `${tag(refs, a.id) ?? cap(a.handle)} = ${assetLine(a, shot.propStates[a.id])} 100% match to the reference.`)
+    .map((a) => `${tag(refs, a.id) ?? cap(a.handle)} = ${assetLine(a, shot.propStates[a.id])}${governs(refs, a.id)} 100% match to the reference.`)
     .join("\n");
 
   const forbidden = project.bible.forbidden.map((f) => `never: ${f.replace(/\.$/, "")}`).join("; ");
@@ -130,14 +146,15 @@ export function compileShotcaller(ctx: PromptContext, model: VideoModel): string
     critical.slice(0, 4).join("\n\n"),
     assets && `ASSETS:\n${assets}`,
     project.bible.geography && `GEOGRAPHY MAP: ${sentence(project.bible.geography)}`,
+    screenLock(ctx),
     "FIRST FRAME: open on the attached start frame exactly, already in motion. No empty establishing hold.",
     shot.lens && `LENS LOCK = ${sentence(shot.lens)} No focal drift.`,
     `CAMERA: ${cameraLine(ctx)}`,
     project.bible.light && `LIGHT: ${sentence(project.bible.light)} Light direction and temperature never change during the take.`,
     ATMOSPHERE,
     `ACTION TIMING (${sizeEn(shot)}, 0.0–${d.toFixed(1)}s): ${sentence(shot.action || shot.description)}${shot.notes ? ` ${sentence(shot.notes)}` : ""}`,
-    PHYSICS,
-    "ACTING: natural blinking, small real micro-expressions, no frozen mask-face, no dead eyes, nobody looks into the lens.",
+    `${PHYSICS} ${CAUSALITY}`,
+    "ACTING: natural, uneven blinking, small real micro-expressions, no frozen mask-face, no dead eyes, nobody looks into the lens.",
     !talk.silent && `DIALOGUE:\n${talk.lines.join("\n")}`,
     `AUDIO: fully diegetic — only the sounds of this place and of the action${talk.silent ? ". No words are spoken by anyone." : ", and the dialogue above."} ${MUSIC_TAIL}`,
     `LOCKS: the action runs in order as timed. Same identities, wardrobe, positions and light as the start frame for the whole take. ${chars.flatMap((c) => c.locks).map(sentence).join(" ")}${forbidden ? ` Inline: ${forbidden}.` : ""} ${SKIN_TAIL}`,
@@ -157,7 +174,7 @@ export function compileHappydirector(ctx: PromptContext, model: VideoModel): str
   const references = refs
     .map((r, i) => {
       const a = r.assetId ? ctx.assets[r.assetId] : undefined;
-      return `@image${i + 1} = ${a ? `${cap(a.handle)} — ${assetLine(a, shot.propStates[a.id])}` : r.scope} Exactly one. Not inherited: the grey backdrop and any panel layout.`;
+      return `@image${i + 1} = ${a ? `${cap(a.handle)} — ${assetLine(a, shot.propStates[a.id])}` : r.scope} ${r.scope.includes(" — ") ? ` This reference governs: ${r.scope.split(" — ").slice(1).join(" — ").replace(/\.$/, "")}.` : ""} Exactly one.`;
     })
     .join("\n");
 
@@ -169,6 +186,8 @@ export function compileHappydirector(ctx: PromptContext, model: VideoModel): str
     ...[...chars, ...props].flatMap((a) => a.locks.map((l) => `${a.kind === "character" ? "WARDROBE" : "OBJECT"} — ${sentence(l)}`)),
     project.bible.light && `LIGHT — ${sentence(project.bible.light)}`,
     talk.silent ? "MOUTHS — nobody speaks, whispers or mouths a word." : "MOUTHS — only the dialogue below is spoken; nobody else mouths a word.",
+    chars.length >= 2 && "SCREEN SIDES — every person keeps the side of the frame they hold in the start frame; nobody swaps sides.",
+    `OBJECTS — ${CAUSALITY}`,
   ].filter(Boolean);
 
   const wrong = [
@@ -230,7 +249,7 @@ export function compileMagicut(ctx: PromptContext, model: VideoModel): string {
   if (states.length) critical.push(`THE HANDS AND THE OBJECTS — CRITICAL: ${states.join(" ")}`);
 
   const assets = [...chars, ...props]
-    .map((a) => `${tag(refs, a.id) ?? cap(a.handle)} = ${assetLine(a, shot.propStates[a.id])} THIS SCENE: ${sentence(shot.action || shot.description).replace(/\.$/, "")}. 100% match to the reference.`)
+    .map((a) => `${tag(refs, a.id) ?? cap(a.handle)} = ${assetLine(a, shot.propStates[a.id])} THIS SCENE: ${sentence(shot.action || shot.description).replace(/\.$/, "")}.${governs(refs, a.id)} 100% match to the reference.`)
     .join("\n");
 
   const counts = [
@@ -248,11 +267,12 @@ export function compileMagicut(ctx: PromptContext, model: VideoModel): string {
     critical.slice(0, 4).join("\n\n"),
     assets && `ASSETS:\n${assets}`,
     project.bible.geography && `GEOMETRY MAP: ${sentence(project.bible.geography)}`,
+    screenLock(ctx),
     "FIRST FRAME: the attached start frame exactly, already in motion. No empty establishing hold.",
     `ACTION TIMING:\nSHOT 1 (0–${d}s, ${lensFor(ctx)}, ${cameraLine(ctx).replace(/\.$/, "")}): ${sentence(shot.action || shot.description)}${shot.notes ? ` ${sentence(shot.notes)}` : ""}\nNo stabilized glide, no floaty drone; every move physical and continuous within its shot.`,
     project.bible.light && `LIGHT & COLOUR: ${sentence(project.bible.light)} Every face stays readable, no black silhouettes. Light direction and temperature never change.`,
     "ATMOSPHERE: real density at every depth — a continuous scattering gradient from the lens to the far background, filling the whole frame including the foreground, blacks lifted at every plane. Low macro contrast, high micro contrast: razor detail on skin, fabric and every surface. Visible vapour only from a source in frame.",
-    "PHYSICS: mass, contact, deformation, rebound and lag on every body and object, with grounded contact shadows. Nothing passes through anything; people route around solid objects with visible clearance. Nothing floats, nothing slides without traction.",
+    `PHYSICS: mass, contact, deformation, rebound and lag on every body and object, with grounded contact shadows. Nothing passes through anything; people route around solid objects with visible clearance. Nothing floats, nothing slides without traction. ${CAUSALITY}`,
     "ACTING: small and real — emotion in the eyes and the corners of the mouth, natural blinking, everyone on their own clock. Nobody looks into the lens.",
     !talk.silent && `DIALOGUE:\n${talk.lines.join("\n")}`,
     `AUDIO: diegetic only — every sound comes from a surface or a body in frame${talk.silent ? "" : ", plus the dialogue above"}. No music, no score, ${talk.silent ? "no words, " : ""}no humming, no ambient pad, no drone, no swell.`,
@@ -269,6 +289,8 @@ export function compileMotion(ctx: PromptContext, model: VideoModel): string {
     ...stateLines(ctx),
     ...project.bible.rules.map(sentence),
     ...byKind(ctx, "character").flatMap((c: Asset) => c.locks.map(sentence)),
+    ...(byKind(ctx, "character").length >= 2 ? ["Every person keeps their side of the frame; nobody swaps sides."] : []),
+    CAUSALITY,
   ];
   const talk = speech(ctx, model, refs);
   const never = [
@@ -280,7 +302,7 @@ export function compileMotion(ctx: PromptContext, model: VideoModel): string {
   return joinParas(
     `Camera: ${cameraLine(ctx)}`,
     `Action over ${shot.duration} seconds, starting exactly from the attached first frame: ${sentence(shot.action || shot.description)}${shot.notes ? ` ${sentence(shot.notes)}` : ""}`,
-    refs.length > 0 && `Identity references: ${refs.map((r, i) => `@image${i + 1} is ${r.scope.split(" — ")[0]}`).join("; ")}.`,
+    refs.length > 0 && `Identity references:\n${refs.map((r, i) => `@image${i + 1} is ${r.scope.split(" — ")[0]}; it governs only: ${r.scope.split(" — ").slice(1).join(" — ").replace(/\.$/, "")}.`).join("\n")}`,
     holds.length > 0 && `What holds still and stays the same: ${holds.join(" ")}`,
     `What never happens: ${never.join("; ")}.`,
     !talk.silent && `Dialogue: ${talk.lines.join(" ")}`,

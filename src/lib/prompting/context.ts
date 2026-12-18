@@ -68,7 +68,7 @@ export function shotRefs(ctx: PromptContext): RefSlot[] {
   for (const a of byKind(ctx, "location")) {
     const wanted = ctx.shot.view === "reverse" ? "reverse" : "plate";
     const ref = a.refs.find((r) => r.role === wanted) ?? a.refs.find((r) => r.role === "plate");
-    if (ref) add(a, ref, `${handleOf(a)}, ${ref.role === "reverse" ? "reverse view" : "master view"} — geography, materials, colours and light direction. Its emptiness is not inherited: people and objects of this shot are placed as described`);
+    if (ref) add(a, ref, `${handleOf(a)}, ${ref.role === "reverse" ? "reverse view" : "master view"} — geography, materials, colours and light direction only. Its camera position and framing are never reproduced, and its emptiness is not inherited: people and objects of this shot are placed as described`);
   }
   for (const a of byKind(ctx, "prop")) {
     const ref = a.refs.find((r) => r.role === "object");

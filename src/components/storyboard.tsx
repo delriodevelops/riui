@@ -7,6 +7,7 @@ import { buildContext, compileShotImage, compileShotVideo, type Compiled } from 
 import { api, mediaUrl, money, uploadFile } from "./api";
 import { Icon } from "./icons";
 import { useProject } from "./project-context";
+import { useAssistant } from "./assistant";
 import { useToast } from "./toast";
 import { Copy, Disclosure, Field, Input, Issues, TextArea, Thumb } from "./ui";
 
@@ -448,8 +449,20 @@ function Dialogue({ shot, speakers, set }: { shot: Shot; speakers: Asset[]; set:
 }
 
 function PromptDetail({ compiled, shot, view, model, override, setOverride }: { compiled: Compiled; shot: Shot; view: View; model: string; override: string | null; setOverride: (v: string | null) => void }) {
-  const { assetMap } = useProject();
+  const { project, assetMap } = useProject();
+  const a = useAssistant();
+  const [failed, setFailed] = useState("");
   const text = override ?? compiled.prompt;
+  const models = view === "keyframe" ? IMAGE_MODELS : VIDEO_MODELS;
+  const improve = () => {
+    const n = String(project.shots.findIndex((s) => s.id === shot.id) + 1).padStart(2, "0");
+    const label = models.find((m) => m.id === model)?.label ?? model;
+    a.ask(
+      `Mejora el prompt de ${view === "video" ? "vídeo" : "fotograma"} del plano ${n} «${shot.title}» (id ${shot.id}) para ${label} (${model}).` +
+        (failed.trim() ? ` En la última generación falló esto: ${failed.trim()}.` : "") +
+        " Sigue la guía de mejora y aplica los arreglos en los datos del plano.",
+    );
+  };
   const limit = view === "video" ? videoModel(model)?.promptLimit : undefined;
   return (
     <>
@@ -487,6 +500,12 @@ function PromptDetail({ compiled, shot, view, model, override, setOverride }: { 
             <span>voz</span>
           </div>
         ))}
+      </div>
+      <div className="stack-s">
+        <input className="input" value={failed} onChange={(e) => setFailed(e.target.value)} placeholder="¿Qué salió mal? (opcional)" onKeyDown={(e) => e.key === "Enter" && improve()} />
+        <button className="btn btn--sm" style={{ justifySelf: "start" }} onClick={improve}>
+          <Icon name="wand" size={14} /> Mejorar con el asistente
+        </button>
       </div>
       <div className="prompt-box stack-s">
         <div className="row">

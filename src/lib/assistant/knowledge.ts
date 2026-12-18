@@ -34,3 +34,14 @@ export async function readSkill(id: string): Promise<string> {
   // Keep the context bounded: the head of a skill carries its rules.
   return text.length > 40000 ? `${text.slice(0, 40000)}\n\n[…recortado]` : text;
 }
+
+let guideCache: string | null = null;
+/** The prompt-improvement guide distilled from Joey's 1,507 generations: procedure, checklist and symptom → fix table. */
+export async function promptGuide(): Promise<string> {
+  if (guideCache) return guideCache;
+  const dir = path.join(ROOT, "docs", "research", "joey-higgsfield");
+  const [checklist, patterns] = await Promise.all([fs.readFile(path.join(dir, "improver-checklist.md"), "utf8"), fs.readFile(path.join(dir, "patterns.md"), "utf8")]);
+  const table = patterns.slice(patterns.indexOf("## 10."), patterns.indexOf("## 11."));
+  guideCache = `${checklist}\n\n${table}`;
+  return guideCache;
+}

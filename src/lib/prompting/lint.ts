@@ -46,6 +46,28 @@ function findAll(text: string, re: RegExp, skipNegated = true): string[] {
   return out;
 }
 
+/** Joey: smoke or fog that is part of the story is declared as a physical thing, and then allowed. */
+const storySmoke = (p: string) => /\bTHE (SMOKE|FOG|MIST|HAZE|STEAM) IS REAL\b/i.test(p);
+
+/** Multi-shot prompts: the timing header must add up, and shots shorter than ~2.5 s get compressed (Joey, IVY #52→#53). */
+function lintMultishot(p: string, duration: number | undefined, add: (i: Issue) => void) {
+  const head = /\b(\d+) shots?\.\s*Total (\d+(?:\.\d+)?) seconds?/i.exec(p);
+  if (!head) return;
+  const n = Number(head[1]);
+  const total = Number(head[2]);
+  if (n < 2) return;
+  const runs = [...p.matchAll(/shot (\d+) runs (\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?)\s*s/gi)].map((m) => [Number(m[2]), Number(m[3])]);
+  const src = "Joey (cabecera de tiempos en todos sus multiplano)";
+  if (runs.length !== n)
+    add({ rule: "multishot-timing", severity: "warning", message: `Dice ${n} planos pero hay ${runs.length} tramos «shot k runs a–b s». Cada plano necesita su tramo.`, source: src });
+  else if (Math.abs(runs[runs.length - 1][1] - total) > 0.05 || runs.some(([a], i) => i > 0 && Math.abs(a - runs[i - 1][1]) > 0.05))
+    add({ rule: "multishot-timing", severity: "warning", message: "Los tramos de tiempo no encadenan o no suman la duración total.", source: src });
+  if (duration !== undefined && Math.abs(duration - total) > 0.05)
+    add({ rule: "multishot-timing", severity: "warning", message: `La cabecera dice ${total} s y el plano dura ${duration} s.`, source: src });
+  if (n > 10 || total / n < 2.5)
+    add({ rule: "multishot-density", severity: "warning", message: `${n} planos en ${total} s: con menos de ~2,5 s por plano el modelo comprime o salta acciones. Parte la secuencia.`, source: "Joey (IVY #52→#53: 11 planos en 30 s → 3 en 10 s)" });
+}
+
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export function lintPrompt(input: LintInput): Issue[] {
@@ -84,21 +106,44 @@ export function lintPrompt(input: LintInput): Issue[] {
 
     if (/\b([2-9]|\d{2,}) SHOTS?\b|HARD CUT/.test(p))
       add({ rule: "one-shot-per-clip", severity: "info", message: "Varios planos en un solo prompt: caras y ropa aguantan, pero el espacio (posiciones, escala) se reinventa en cada corte. Mejor un clip por plano desde su fotograma.", source: "pruebas (HappyWan y Seedance, 18/12)" });
+    lintMultishot(p, input.duration, add);
+
+    if (!/\b(no music|no bgm|no score)\b/i.test(p))
+      add({ rule: "no-music", severity: "warning", message: "Falta prohibir la música. Sin «no music» el modelo añade banda sonora y hay que separarla después.", source: "Joey (ZARA, IVY: «NO MUSIC — CRITICAL») + vídeos-guía" });
+
+    const speaks = /\bsays\b[^"\n]{0,80}"|\bTHE SCRIPT\b|\bDIALOGUE:/i.test(p);
+    if (speaks) {
+      if (!/nothing improvised|exactly as written/i.test(p))
+        add({ rule: "dialogue-script", severity: "warning", message: "Diálogo sin la fórmula anti-improvisación: añade que se dice tal cual, en orden, sin improvisar, añadir ni saltar nada.", source: "Joey (SW, RE: THE SCRIPT)" });
+      if (!/never (to|into|at) the (camera|lens)|nobody looks into the lens|fourth wall/i.test(p))
+        add({ rule: "dialogue-addressee", severity: "warning", message: "El diálogo no tiene destinatario: sin él, el actor habla a cámara. Di a quién se dirige dentro de la escena.", source: "Joey (SW #27→#28, ZARA #25→#34)" });
+    }
   }
 
+  const door = /\bdoors?\b/i.exec(p);
+  if (door && !/\bhinged?\b|\bopens? (inward|outward|toward|away|to the)|\b(exactly|only) (one|two) doors?\b|\b(single|double) door\b|\bdoor (stays|remains|is) (open|closed|shut)\b/i.test(p))
+    add({ rule: "door-spec", severity: "info", message: "Hay una puerta sin especificar. Fija cuántas hay, de qué lado está la bisagra y hacia dónde abre (o que está abierta o cerrada todo el plano).", source: "Joey (RE #412→#416, IVY)", match: door[0] });
+
+  const tags = [...new Set(p.match(/@image\d+/g) ?? [])];
+  const ungoverned = tags.filter((t) => !p.split("\n").some((sent) => sent.includes(t) && /\b(governs?|controls?|only|source of truth|not used|never for|100% (this|match))\b/i.test(sent)));
+  if (ungoverned.length)
+    add({ rule: "ref-governance", severity: "warning", message: `${ungoverned.join(", ")} no dice qué gobierna. Cada referencia controla una cosa («governs face and outfit only, never the backdrop»); si no, el modelo copia también encuadre, luz o vestuario.`, source: "Joey (RE #27→#28, ZARA #8)", match: ungoverned[0] });
+
   if (input.skill === "shotcaller") {
-    const fog = findAll(p, /\b(fog|mist|haze|smoke|god ?rays?|volumetric (shafts?|light))\b/i);
+    const fog = storySmoke(p) ? [] : findAll(p, /\b(fog|mist|haze|smoke|god ?rays?|volumetric (shafts?|light))\b/i);
     if (fog.length)
-      add({ rule: "shotcaller-no-fog", severity: "error", message: "Seedance (shotcaller): nada de niebla, humo ni rayos como decorado. El aire es densidad; el vapor solo si sale de una fuente visible.", source: "skill shotcaller-v2 §11", match: fog[0] });
+      add({ rule: "shotcaller-no-fog", severity: "error", message: "Seedance (shotcaller): nada de niebla, humo ni rayos como decorado. El aire es densidad; el vapor solo si sale de una fuente visible. Si el humo es parte de la historia, decláralo como objeto físico («THE SMOKE IS REAL, heavy, never thin»).", source: "skill shotcaller-v2 §11 + Joey (RE #547→#549)", match: fog[0] });
     if (p.includes("IF ANY OF THE BELOW"))
       add({ rule: "shotcaller-no-negative-block", severity: "error", message: "Seedance (shotcaller): nunca un bloque de negativos; cada negación va dentro de su apartado.", source: "skill shotcaller-v2" });
     const critical = (p.match(/— CRITICAL:/g) ?? []).length - (p.includes("NO ON-SCREEN TEXT — CRITICAL") ? 1 : 0);
-    if (critical > 4)
-      add({ rule: "shotcaller-max-critical", severity: "error", message: `Hay ${critical} bloques CRITICAL; el máximo es 4.`, source: "skill shotcaller-v2 §4" });
+    if (critical > 8)
+      add({ rule: "shotcaller-max-critical", severity: "warning", message: `Hay ${critical} bloques CRITICAL. Con tantos, ninguno destaca: fusiona los afines y deja arriba los de este plano.`, source: "skill shotcaller-v2 §4 + Joey (mediana 5, máximo 13)" });
+    else if (critical > 4)
+      add({ rule: "shotcaller-max-critical", severity: "info", message: `Hay ${critical} bloques CRITICAL; la skill pide 4 como máximo. Joey usa 5 de mediana sin problemas: vale si cada uno cubre un riesgo real de este plano.`, source: "skill shotcaller-v2 §4 + Joey" });
   }
 
   if (input.skill === "magicut") {
-    const fog = findAll(p, /\b(fog|mist|smoke|god ?rays?|volumetric (shafts?|light))\b/i);
+    const fog = storySmoke(p) ? [] : findAll(p, /\b(fog|mist|smoke|god ?rays?|volumetric (shafts?|light))\b/i);
     if (fog.length)
       add({ rule: "magicut-no-fog", severity: "error", message: "MAGI-2 (magicut): nada de niebla ni rayos volumétricos salvo que se pidan; el vapor solo de una fuente visible.", source: "skill magicut-v1 §11", match: fog[0] });
     const fx = findAll(p, /\b(film grain|grain|halation|bloom|chromatic aberration|lens flares?)\b/i);
