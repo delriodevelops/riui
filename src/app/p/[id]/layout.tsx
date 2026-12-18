@@ -1,26 +1,21 @@
 "use client";
 import { use } from "react";
-import { usePathname } from "next/navigation";
-import { ProjectProvider } from "@/components/project-context";
+import { ProjectProvider, useProject } from "@/components/project-context";
 import { AssistantPanel, AssistantProvider, useAssistant } from "@/components/assistant";
 import { Rail } from "@/components/rail";
+import { Drawer } from "@/components/ui";
 
 function Frame({ children }: { children: React.ReactNode }) {
+  const { project } = useProject();
   const a = useAssistant();
-  const path = usePathname();
-  // The storyboard has the assistant as a tab of its side column; elsewhere it is a drawer.
-  const drawer = a.open && !path.endsWith("/storyboard");
   return (
-    <div className="app" style={drawer ? { gridTemplateColumns: "var(--rail-w) 1fr var(--inspector-w)" } : undefined}>
-      <Rail />
+    <div className="app">
+      <Rail project={project} />
       <main className="main">{children}</main>
-      {drawer && (
-        <aside className="side" style={{ gridColumn: 3, gridRow: 1 }} aria-label="Asistente">
-          <div className="tabs">
-            <button aria-selected="true">Asistente</button>
-          </div>
-          <AssistantPanel onClose={() => a.setOpen(false)} />
-        </aside>
+      {a.open && (
+        <Drawer title="Asistente" onClose={() => a.setOpen(false)}>
+          <AssistantPanel />
+        </Drawer>
       )}
     </div>
   );

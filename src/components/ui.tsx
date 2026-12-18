@@ -25,6 +25,7 @@ export function TextArea({
   mono,
   placeholder,
   maxHeight = 420,
+  bare,
 }: {
   value: string;
   onCommit: (v: string) => void;
@@ -32,6 +33,7 @@ export function TextArea({
   mono?: boolean;
   placeholder?: string;
   maxHeight?: number;
+  bare?: boolean;
 }) {
   const [v, setV] = useState(value);
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -50,7 +52,7 @@ export function TextArea({
   return (
     <textarea
       ref={ref}
-      className={`textarea${mono ? " textarea--mono" : ""}`}
+      className={`textarea${mono ? " textarea--mono" : ""}${bare ? " textarea--bare" : ""}`}
       rows={rows}
       value={v}
       placeholder={placeholder}
@@ -160,5 +162,46 @@ export function Copy({ text }: { text: string }) {
     >
       <Icon name={ok ? "check" : "copy"} size={14} /> {ok ? "Copiado" : "Copiar"}
     </button>
+  );
+}
+
+/** A folded section: a quiet header with an optional one-line peek of what is inside. */
+export function Disclosure({ title, peek, open, onToggle, children, badge }: { title: string; peek?: React.ReactNode; open: boolean; onToggle: () => void; children: React.ReactNode; badge?: React.ReactNode }) {
+  return (
+    <section className="disc" data-open={open}>
+      <button className="disc__head" onClick={onToggle} aria-expanded={open}>
+        <span>{title}</span>
+        {badge}
+        {!open && peek ? <span className="disc__peek">{peek}</span> : <span className="spacer" />}
+        <span className="chev">
+          <Icon name="chevron" size={14} />
+        </span>
+      </button>
+      {open && <div className="disc__body">{children}</div>}
+    </section>
+  );
+}
+
+/** Right-hand drawer over the page. Escape or the scrim closes it. */
+export function Drawer({ title, onClose, children, actions }: { title: React.ReactNode; onClose: () => void; children: React.ReactNode; actions?: React.ReactNode }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <>
+      <div className="drawer-scrim" onClick={onClose} />
+      <aside className="drawer" role="dialog" aria-label={typeof title === "string" ? title : undefined}>
+        <div className="drawer__head">
+          <h3>{title}</h3>
+          {actions}
+          <button className="btn btn--ghost btn--icon btn--sm" onClick={onClose} aria-label="Cerrar">
+            <Icon name="close" />
+          </button>
+        </div>
+        <div className="drawer__body">{children}</div>
+      </aside>
+    </>
   );
 }

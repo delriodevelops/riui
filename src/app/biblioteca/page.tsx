@@ -6,6 +6,7 @@ import { AssetCard, AssetEditor, KIND_LABEL, KIND_PLURAL } from "@/components/as
 import { Icon } from "@/components/icons";
 import { api } from "@/components/api";
 import { useToast } from "@/components/toast";
+import { Drawer } from "@/components/ui";
 
 const KINDS: AssetKind[] = ["character", "location", "prop", "style"];
 
@@ -52,65 +53,60 @@ export default function LibraryPage() {
     setSelected(a.id);
   };
 
+  const newKind: AssetKind = kind === "all" ? "character" : kind;
   return (
-    <GlobalShell
-      title="Biblioteca"
-      actions={
-        <div className="row">
-          {KINDS.map((k) => (
-            <button key={k} className="btn btn--ghost btn--sm" onClick={() => create(k)}>
-              <Icon name="plus" size={13} /> {KIND_LABEL[k]}
-            </button>
-          ))}
-        </div>
-      }
-    >
+    <GlobalShell title="Biblioteca">
       <div className="page">
-        <div className="page__inner split" style={{ maxWidth: 1320, gridTemplateColumns: "1fr 480px" }}>
-          <div className="stack">
-            <div className="seg" style={{ justifySelf: "start" }}>
-              <button aria-pressed={kind === "all"} onClick={() => setKind("all")}>Todo · {assets.length}</button>
-              {KINDS.map((k) => (
-                <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>
-                  {KIND_PLURAL[k]} · {assets.filter((a) => a.kind === k).length}
-                </button>
-              ))}
+        <div className="page__inner stack" style={{ gap: 28 }}>
+          <div className="page__head" style={{ marginBottom: 0 }}>
+            <div>
+              <h2>Biblioteca</h2>
+              <p>Reparto, lugares y objetos que puedes reutilizar en cualquier proyecto.</p>
             </div>
-            {list.length ? (
-              <div className="asset-grid">
-                {list.map((a) => (
-                  <AssetCard key={a.id} asset={a} selected={a.id === selected} onClick={() => setSelected(a.id)} />
-                ))}
-              </div>
-            ) : (
-              <div className="empty">
-                <b>Biblioteca vacía</b>Los personajes, lugares y objetos que crees en cualquier proyecto aparecen aquí para reutilizarlos.
-              </div>
-            )}
           </div>
-          <aside className="sticky">
-            {current ? (
-              <AssetEditor
-                key={current.id}
-                asset={current}
-                defaultModel="google/nano-banana-pro"
-                onPatch={patch}
-                onGenerated={(g) => setPending((p) => [...p, g])}
-                pending={pending.filter((g) => (g.params as { assetId?: string }).assetId === current.id)}
-                removeLabel="Borrar de la biblioteca"
-                onRemove={async () => {
-                  if (!confirm(`¿Borrar «${current.name}» de la biblioteca y de todos los proyectos?`)) return;
-                  await api(`/api/library/${current.id}`, { method: "DELETE" });
-                  setSelected(null);
-                  load();
-                }}
-              />
-            ) : (
-              <div className="empty"><b>Elige un asset</b>Los cambios llegan a todos los proyectos que lo usan.</div>
-            )}
-          </aside>
+          <div className="seg" style={{ justifySelf: "start" }}>
+            <button aria-pressed={kind === "all"} onClick={() => setKind("all")}>Todo</button>
+            {KINDS.map((k) => (
+              <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>
+                {KIND_PLURAL[k]}
+              </button>
+            ))}
+          </div>
+          <div className="asset-grid">
+            {list.map((a) => (
+              <AssetCard key={a.id} asset={a} selected={a.id === selected} onClick={() => setSelected(a.id)} />
+            ))}
+            <button className="asset-card asset-card--add" onClick={() => create(newKind)}>
+              <div className="asset-card__img">
+                <Icon name="plus" size={20} />
+              </div>
+              <div className="asset-card__meta">
+                <b>Nuevo</b>
+                <span>{KIND_LABEL[newKind].toLowerCase()}</span>
+              </div>
+            </button>
+          </div>
         </div>
       </div>
+      {current && (
+        <Drawer title={current.name} onClose={() => setSelected(null)}>
+          <AssetEditor
+            key={current.id}
+            asset={current}
+            defaultModel="google/nano-banana-pro"
+            onPatch={patch}
+            onGenerated={(g) => setPending((p) => [...p, g])}
+            pending={pending.filter((g) => (g.params as { assetId?: string }).assetId === current.id)}
+            removeLabel="Borrar"
+            onRemove={async () => {
+              if (!confirm(`¿Borrar «${current.name}» de la biblioteca y de todos los proyectos?`)) return;
+              await api(`/api/library/${current.id}`, { method: "DELETE" });
+              setSelected(null);
+              load();
+            }}
+          />
+        </Drawer>
+      )}
     </GlobalShell>
   );
 }

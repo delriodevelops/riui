@@ -1,55 +1,70 @@
 "use client";
+import { useState } from "react";
 import { useProject } from "@/components/project-context";
 import { useAssistant } from "@/components/assistant";
 import { Topbar } from "@/components/topbar";
 import { Icon } from "@/components/icons";
-import { Field, LinesField, TextArea } from "@/components/ui";
+import { Disclosure, Field, LinesField, TextArea } from "@/components/ui";
 
-/** Script and visual bible. The bible is the text repeated verbatim in every prompt. */
+type Key = "logline" | "light" | "geography" | "look" | "rules" | "forbidden";
+
+/**
+ * The script, written like a document, and below it the visual bible: the
+ * text repeated in every prompt. Each bible entry is folded and shows a
+ * one-line peek, so the page reads as the script first.
+ */
 export default function ScriptPage() {
   const { project, patchProject } = useProject();
   const a = useAssistant();
   const b = project.bible;
   const bible = (patch: Partial<typeof b>) => patchProject({ bible: patch });
+  const [open, setOpen] = useState<Key | null>(null);
+  const t = (k: Key) => setOpen((o) => (o === k ? null : k));
+  const peek = (v: string | string[]) => (Array.isArray(v) ? (v.length ? `${v.length} · ${v[0]}` : "Vacío") : v.trim() || "Vacío");
+
   return (
     <>
-      <Topbar title="Guion y biblia">
+      <Topbar title="Guion">
         <button className="btn btn--sm" onClick={() => a.ask("Analiza el guion: crea los personajes, el lugar y los objetos, escribe la biblia visual (luz, look, mapa con distancias fijas, reglas, lo que nunca debe pasar) y propón entre 4 y 6 planos.")}>
-          <Icon name="wand" size={14} /> Analizar con el asistente
+          <Icon name="wand" size={14} /> Analizar guion
         </button>
       </Topbar>
       <div className="page">
-        <div className="page__inner split" style={{ maxWidth: 1240 }}>
-          <section className="stack">
-            <div>
-              <h2 style={{ margin: "0 0 4px", fontSize: "var(--fs-xl)", fontWeight: 600, letterSpacing: "-0.015em" }}>Guion</h2>
-              <p className="muted" style={{ margin: 0 }}>En el idioma que quieras. Los nombres se quedan aquí: en los prompts cada personaje es su apodo visual.</p>
-            </div>
-            <TextArea value={project.script} onCommit={(script) => patchProject({ script })} rows={22} maxHeight={1400} placeholder="INT. ANDÉN — ATARDECER&#10;&#10;Elena espera bajo el reloj con una maleta…" />
+        <div className="page__inner page__inner--narrow stack" style={{ gap: 48 }}>
+          <section>
+            <TextArea value={project.script} onCommit={(script) => patchProject({ script })} rows={14} maxHeight={4000} placeholder="Escribe o pega el guion…" bare />
           </section>
-          <aside className="card sticky">
-            <div className="card__head">
+
+          <section className="card" style={{ overflow: "hidden" }}>
+            <div className="card__head" style={{ paddingBottom: 6 }}>
               <h3>Biblia visual</h3>
-              <span className="spacer" />
-              <span className="badge">en inglés</span>
             </div>
-            <div className="card__body stack">
-              <Field label="Logline" hint="Una frase. Es la única que puede ir en tu idioma.">
-                <TextArea value={b.logline} onCommit={(logline) => bible({ logline })} />
-              </Field>
-              <Field label="Luz y hora" hint="Dirección, calidad y temperatura. No cambia entre planos.">
+            <p className="hint" style={{ margin: "0 20px 14px" }}>
+              En inglés. Se repite igual en cada prompt; es lo que mantiene el mundo igual entre planos.
+            </p>
+            <Disclosure title="Logline" peek={peek(b.logline)} open={open === "logline"} onToggle={() => t("logline")}>
+              <TextArea value={b.logline} onCommit={(logline) => bible({ logline })} />
+            </Disclosure>
+            <Disclosure title="Luz" peek={peek(b.light)} open={open === "light"} onToggle={() => t("light")}>
+              <Field label="Dirección, calidad y temperatura" hint="No cambia entre planos.">
                 <TextArea value={b.light} onCommit={(light) => bible({ light })} placeholder="Late-afternoon winter sun from frame-left, low and warm…" />
               </Field>
-              <Field label="Mapa del lugar" hint="Posiciones ancladas al lugar con distancias en metros. Nunca «a su derecha».">
-                <TextArea value={b.geography} onCommit={(geography) => bible({ geography })} placeholder="The clock hangs at 0 m. The train door is 12 m down the platform toward the locomotive…" />
+            </Disclosure>
+            <Disclosure title="Mapa del lugar" peek={peek(b.geography)} open={open === "geography"} onToggle={() => t("geography")}>
+              <Field label="Posiciones con distancias en metros" hint="Ancladas al lugar, nunca «a su derecha».">
+                <TextArea value={b.geography} onCommit={(geography) => bible({ geography })} placeholder="The clock hangs at 0 m. The train door is 12 m down the platform…" />
               </Field>
-              <Field label="Look" hint="Acabado y película. Vacío = el bloque de scenecraft por defecto.">
-                <TextArea value={b.look} onCommit={(look) => bible({ look })} />
-              </Field>
-              <LinesField label="Reglas de continuidad" hint="Una por línea: recuentos, estados, quién nunca coincide en plano." value={b.rules} onCommit={(rules) => bible({ rules })} placeholder="Exactly one suitcase exists" />
-              <LinesField label="Lo que nunca debe pasar" hint="Una por línea, como hecho. HappyWan lo recibe como bloque «IF ANY…»; el resto, en línea." value={b.forbidden} onCommit={(forbidden) => bible({ forbidden })} placeholder="a second suitcase appears" />
-            </div>
-          </aside>
+            </Disclosure>
+            <Disclosure title="Look" peek={peek(b.look) === "Vacío" ? "Por defecto" : peek(b.look)} open={open === "look"} onToggle={() => t("look")}>
+              <TextArea value={b.look} onCommit={(look) => bible({ look })} />
+            </Disclosure>
+            <Disclosure title="Reglas de continuidad" peek={peek(b.rules)} open={open === "rules"} onToggle={() => t("rules")}>
+              <LinesField label="Una por línea" hint="Recuentos, estados, quién nunca coincide en plano." value={b.rules} onCommit={(rules) => bible({ rules })} placeholder="Exactly one suitcase exists" />
+            </Disclosure>
+            <Disclosure title="Lo que nunca debe pasar" peek={peek(b.forbidden)} open={open === "forbidden"} onToggle={() => t("forbidden")}>
+              <LinesField label="Una por línea, como hecho" value={b.forbidden} onCommit={(forbidden) => bible({ forbidden })} placeholder="a second suitcase appears" />
+            </Disclosure>
+          </section>
         </div>
       </div>
     </>

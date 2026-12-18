@@ -45,86 +45,67 @@ export default function FlowPage() {
     setConfirm(null);
   };
 
+  const batch = next?.key === "frames" && noFrame.length ? "frames" : next?.key === "videos" && toFilm.length ? "videos" : null;
   return (
     <>
-      <Topbar title="Flujo" />
+      <Topbar title="Inicio" />
       <div className="page">
-        <div className="page__inner">
+        <div className="page__inner page__inner--narrow">
           <div className="page__head">
             <div>
               <h2>{project.name}</h2>
-              <p>
-                Del guion al montaje en siete pasos. Cada plano parte de un fotograma aprobado, así el espacio, la escala y los objetos no cambian entre planos.
-              </p>
+              <p>{project.bible.logline || "Del guion a planos coherentes, un fotograma aprobado por plano."}</p>
             </div>
-            {next && (
-              <Link className="btn btn--primary btn--lg" href={`/p/${project.id}/${next.section}`}>
-                Siguiente: {next.title} <Icon name="chevron" />
-              </Link>
-            )}
           </div>
 
-          <div className="steps">
-            {steps.map((s, i) => (
-              <div key={s.key} className={`step${s.done ? " is-done" : ""}${s === next ? " is-next" : ""}`}>
-                <span className="step__n">{s.done ? <Icon name="check" size={14} /> : i + 1}</span>
-                <div>
-                  <b>{s.title}</b>
-                  <p>{s.why}</p>
-                  {s.progress && s.progress[1] > 0 && (
-                    <div className="row" style={{ marginTop: 6 }}>
-                      <div className="progress" style={{ flex: 1, marginTop: 0 }}>
-                        <i style={{ width: `${(100 * s.progress[0]) / s.progress[1]}%` }} />
-                      </div>
-                      <span className="hint mono">
-                        {s.progress[0]}/{s.progress[1]}
-                      </span>
-                    </div>
-                  )}
-                </div>
-                <div className="row">
-                  <button className="btn btn--ghost btn--sm" onClick={() => a.ask(ASK[s.key])} title="Pedir ayuda al asistente con este paso">
-                    <Icon name="sparkle" size={13} /> Ayuda
+          {next ? (
+            <div className="next-card">
+              <div className="next-card__body">
+                <span>Siguiente paso · {steps.indexOf(next) + 1} de {steps.length}</span>
+                <b>{next.title}</b>
+                <p>{next.why}</p>
+              </div>
+              <div className="stack-s" style={{ justifyItems: "end" }}>
+                {batch ? (
+                  <button className="btn btn--primary btn--lg" onClick={() => setConfirm(batch)}>
+                    {batch === "frames" ? `Generar ${noFrame.length} fotogramas` : `Animar ${toFilm.length} planos`}
+                    <span className="cost">{money(batch === "frames" ? frameCost : videoCost)}</span>
                   </button>
-                  <Link className="btn btn--sm" href={`/p/${project.id}/${s.section}`}>
-                    Abrir
+                ) : (
+                  <Link className="btn btn--primary btn--lg" href={`/p/${project.id}/${next.section}`}>
+                    Continuar <Icon name="chevron" />
                   </Link>
-                </div>
+                )}
+                <button className="btn btn--ghost btn--sm" onClick={() => a.ask(ASK[next.key])}>
+                  <Icon name="sparkle" size={13} /> Pedir ayuda
+                </button>
               </div>
-            ))}
-          </div>
+            </div>
+          ) : (
+            <div className="next-card">
+              <div className="next-card__body">
+                <span>Todo listo</span>
+                <b>El montaje te espera</b>
+                <p>Todos los planos tienen su vídeo.</p>
+              </div>
+              <Link className="btn btn--primary btn--lg" href={`/p/${project.id}/montaje`}>
+                Ver montaje <Icon name="chevron" />
+              </Link>
+            </div>
+          )}
 
-          <div className="card" style={{ marginTop: 28 }}>
-            <div className="card__head">
-              <h3>Acciones en lote</h3>
-              <span className="spacer" />
-              <span className="hint">Nada se genera sin tu confirmación.</span>
-            </div>
-            <div className="card__body grid2">
-              <div className="stack-s">
-                <b>Fotogramas pendientes</b>
-                <span className="muted" style={{ fontSize: "var(--fs-s)" }}>
-                  {noFrame.length} plano{noFrame.length === 1 ? "" : "s"} sin fotograma · {im?.label}
-                </span>
-                <div>
-                  <button className="btn" disabled={!noFrame.length} onClick={() => setConfirm("frames")}>
-                    <Icon name="image" /> Generar {noFrame.length} {noFrame.length > 0 && <span className="cost">{money(frameCost)}</span>}
-                  </button>
-                </div>
-              </div>
-              <div className="stack-s">
-                <b>Animar fotogramas aprobados</b>
-                <span className="muted" style={{ fontSize: "var(--fs-s)" }}>
-                  {toFilm.length} aprobado{toFilm.length === 1 ? "" : "s"} sin vídeo · {vm?.label}
-                  {project.settings.draft ? " · borrador" : ""}
-                </span>
-                <div>
-                  <button className="btn" disabled={!toFilm.length} onClick={() => setConfirm("videos")}>
-                    <Icon name="video" /> Animar {toFilm.length} {toFilm.length > 0 && <span className="cost">{money(videoCost)}</span>}
-                  </button>
-                </div>
-              </div>
-            </div>
+          <div className="checklist">
+            {steps.map((s) => (
+              <Link key={s.key} href={`/p/${project.id}/${s.section}`} className={`check${s.done ? " is-done" : ""}`}>
+                <span className="check__mark">{s.done && <Icon name="check" size={12} />}</span>
+                <b>{s.title}</b>
+                {s.progress && s.progress[1] > 0 && (
+                  <em>
+                    {s.progress[0]}/{s.progress[1]}
+                  </em>
+                )}
+              </Link>
+            ))}
           </div>
         </div>
       </div>

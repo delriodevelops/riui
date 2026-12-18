@@ -5,42 +5,38 @@ import { SHOT_SIZES } from "@/lib/domain/types";
 import { IMAGE_MODELS, VIDEO_MODELS, estimateImageCost, estimateVideoCost, imageModel, videoModel } from "@/lib/providers/catalog";
 import { buildContext, compileShotImage, compileShotVideo, type Compiled } from "@/lib/prompting";
 import { api, mediaUrl, money, uploadFile } from "./api";
-import { AssistantPanel, useAssistant } from "./assistant";
 import { Icon } from "./icons";
 import { useProject } from "./project-context";
 import { useToast } from "./toast";
-import { Copy, Field, Input, Issues, StatusDot, TextArea, Thumb } from "./ui";
+import { Copy, Disclosure, Field, Input, Issues, TextArea, Thumb } from "./ui";
 
 type View = "keyframe" | "video";
 type ShotPatch = Omit<Partial<Shot>, "editOf"> & { editOf?: string | null };
+type Section = "camera" | "positions" | "dialogue" | "notes" | "prompt";
 const running = (g?: Generation) => !!g && (g.status === "queued" || g.status === "running");
 const aspectCss = (a: string) => (a === "2.35:1" ? "2.35 / 1" : a.replace(":", " / "));
 const aspectNum = (a: string) => {
   const [w, h] = a.split(":").map(Number);
   return w && h ? w / h : 16 / 9;
 };
+const pad = (n: number) => String(n).padStart(2, "0");
 
 /* ============================== Studio ============================== */
 
+/**
+ * The shot studio: the frame in the middle, the shot on the right, the
+ * sequence below. One primary action at a time (generate what you are
+ * looking at); everything advanced is folded.
+ */
 export function Studio() {
   const { project, selectedShotId, selectShot } = useProject();
-  const a = useAssistant();
   const shot = project.shots.find((s) => s.id === selectedShotId) ?? null;
   const [view, setView] = useState<View>("keyframe");
-  const [tab, setTab] = useState<"shot" | "prompt" | "assistant">("shot");
 
-  useEffect(() => {
-    if (a.open) setTab("assistant");
-  }, [a.open]);
-  useEffect(() => {
-    if (tab !== "assistant" && a.open) a.setOpen(false);
-  }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // ←/→ move between shots when focus is not in a field.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (t.closest("input, textarea, select, [contenteditable]")) return;
+      if (t.closest("input, textarea, select, [contenteditable], dialog, .drawer")) return;
       const i = project.shots.findIndex((s) => s.id === selectedShotId);
       if (e.key === "ArrowRight" && i < project.shots.length - 1) selectShot(project.shots[i + 1].id);
       if (e.key === "ArrowLeft" && i > 0) selectShot(project.shots[i - 1].id);
@@ -51,27 +47,16 @@ export function Studio() {
 
   return (
     <div className="studio" style={{ "--aspect": aspectCss(project.settings.aspect), "--ar": aspectNum(project.settings.aspect) } as React.CSSProperties}>
-      <Canvas shot={shot} view={view} setView={setView} openPrompt={() => setTab("prompt")} />
-      <aside className="side" aria-label="Inspector">
-        <div className="tabs" role="tablist">
-          <button role="tab" aria-selected={tab === "shot"} onClick={() => setTab("shot")}>
-            Plano
-          </button>
-          <button role="tab" aria-selected={tab === "prompt"} onClick={() => setTab("prompt")}>
-            Prompt
-          </button>
-          <button role="tab" aria-selected={tab === "assistant"} onClick={() => setTab("assistant")}>
-            <Icon name="sparkle" size={13} /> Asistente
-          </button>
-        </div>
-        {tab === "assistant" ? (
-          <AssistantPanel />
-        ) : !shot ? (
-          <div className="side__scroll section muted">Añade un plano en la timeline para empezar.</div>
-        ) : tab === "shot" ? (
-          <ShotForm key={shot.id} shot={shot} />
+      <Canvas shot={shot} view={view} setView={setView} />
+      <aside className="inspector" aria-label="Plano">
+        {shot ? (
+          <Inspector key={shot.id} shot={shot} view={view} />
         ) : (
-          <PromptPanel key={shot.id + view} shot={shot} view={view} setView={setView} />
+          <div className="inspector__main" style={{ paddingTop: 24 }}>
+            <p className="muted" style={{ margin: 0 }}>
+              Sin planos todavía. Añade uno abajo o pide al asistente que los proponga desde el guion.
+            </p>
+          </div>
         )}
       </aside>
       <Timeline />
@@ -81,11 +66,12 @@ export function Studio() {
 
 /* ============================== Canvas ============================== */
 
-function Canvas({ shot, view, setView, openPrompt }: { shot: Shot | null; view: View; setView: (v: View) => void; openPrompt: () => void }) {
-  const { project, patchShot, selectShot } = useProject();
+function Canvas({ shot, view, setView }: { shot: Shot | null; view: View; setView: (v: View) => void }) {
+  const { project, patchShot, selectShot, reload } = useProject();
   const toast = useToast();
   const idx = shot ? project.shots.findIndex((s) => s.id === shot.id) : -1;
   const gen = shot ? (view === "keyframe" ? shot.keyframe : shot.video) : undefined;
+  const versions = shot ? (view === "keyframe" ? shot.keyframeVersions : shot.videoVersions) : [];
   const fileRef = useRef<HTMLInputElement>(null);
 
   const upload = async (file: File) => {
@@ -94,85 +80,85 @@ function Canvas({ shot, view, setView, openPrompt }: { shot: Shot | null; view: 
       const m = await uploadFile(file);
       await api(`/api/projects/${project.id}/shots/${shot.id}/media`, { body: { slot: view, mediaId: m.id } });
       toast("Archivo añadido al plano", "ok");
-      location.reload();
+      await reload();
     } catch (e) {
       toast((e as Error).message, "err");
     }
+  };
+  const useVersion = async (v: Generation) => {
+    if (!shot) return;
+    await api(`/api/projects/${project.id}/shots/${shot.id}/media`, { body: { slot: view, generationId: v.id } });
+    if (view === "keyframe") await patchShot(shot.id, { approved: false });
+    await reload();
   };
 
   if (!shot)
     return (
       <section className="canvas">
         <div className="canvas__stage">
-          <div className="empty" style={{ maxWidth: 420 }}>
+          <div className="empty" style={{ maxWidth: 380, background: "var(--bg)" }}>
             <b>Aún no hay planos</b>
-            Crea el primero desde la timeline o pide al asistente que proponga entre 4 y 6 a partir del guion.
+            Cada plano empieza con un fotograma. Añade el primero en la línea de abajo.
           </div>
         </div>
       </section>
     );
 
+  const hasMedia = !!gen?.mediaId && gen.status === "done";
   return (
     <section className="canvas" aria-label="Lienzo">
-      <div className="canvas__bar">
-        <span className="shot-num">{String(idx + 1).padStart(2, "0")}</span>
-        <h2>{shot.title}</h2>
-        <span className="badge">{shot.size}</span>
-        <span className="badge mono">{shot.duration}s</span>
-        <span className="spacer" />
-        <div className="seg" role="group" aria-label="Qué ver">
-          <button aria-pressed={view === "keyframe"} onClick={() => setView("keyframe")}>
-            <Icon name="image" size={13} /> Fotograma
-          </button>
-          <button aria-pressed={view === "video"} onClick={() => setView("video")}>
-            <Icon name="video" size={13} /> Vídeo
-          </button>
-        </div>
-        {view === "keyframe" && shot.keyframe?.status === "done" && (
-          <button className={`btn btn--sm${shot.approved ? "" : " btn--primary"}`} onClick={() => patchShot(shot.id, { approved: !shot.approved })}>
-            <Icon name="check" size={13} /> {shot.approved ? "Aprobado" : "Aprobar fotograma"}
-          </button>
-        )}
-        <button className="btn btn--ghost btn--icon btn--sm" disabled={idx <= 0} onClick={() => selectShot(project.shots[idx - 1].id)} aria-label="Plano anterior" style={{ transform: "scaleX(-1)" }}>
-          <Icon name="chevron" />
-        </button>
-        <button className="btn btn--ghost btn--icon btn--sm" disabled={idx >= project.shots.length - 1} onClick={() => selectShot(project.shots[idx + 1].id)} aria-label="Plano siguiente">
-          <Icon name="chevron" />
-        </button>
-      </div>
       <div className="canvas__stage">
+        <div className="canvas__tools">
+          <div className="seg" role="group" aria-label="Qué ver">
+            <button aria-pressed={view === "keyframe"} onClick={() => setView("keyframe")}>
+              <Icon name="image" size={13} /> Fotograma
+            </button>
+            <button aria-pressed={view === "video"} onClick={() => setView("video")} disabled={!shot.keyframe?.mediaId && !shot.video}>
+              <Icon name="video" size={13} /> Vídeo
+            </button>
+          </div>
+          <span className="spacer" />
+          {view === "keyframe" && shot.keyframe?.status === "done" && (
+            <button className={`btn btn--sm${shot.approved ? "" : " btn--primary"}`} onClick={() => patchShot(shot.id, { approved: !shot.approved })}>
+              <Icon name="check" size={13} /> {shot.approved ? "Aprobado" : "Aprobar"}
+            </button>
+          )}
+          <div className="seg">
+            <button disabled={idx <= 0} onClick={() => selectShot(project.shots[idx - 1].id)} aria-label="Plano anterior" style={{ transform: "scaleX(-1)" }}>
+              <Icon name="chevron" size={14} />
+            </button>
+            <button disabled={idx >= project.shots.length - 1} onClick={() => selectShot(project.shots[idx + 1].id)} aria-label="Plano siguiente">
+              <Icon name="chevron" size={14} />
+            </button>
+          </div>
+        </div>
         <div className="frame">
-          {gen?.mediaId && gen.status === "done" ? (
+          {hasMedia ? (
             view === "video" ? (
-              <video key={gen.mediaId} src={mediaUrl(gen.mediaId)} controls loop playsInline poster={mediaUrl(shot.keyframe?.mediaId)} />
+              <video key={gen!.mediaId} src={mediaUrl(gen!.mediaId)} controls loop playsInline poster={mediaUrl(shot.keyframe?.mediaId)} />
             ) : (
-              <img src={mediaUrl(gen.mediaId)} alt={shot.title} />
+              <img src={mediaUrl(gen!.mediaId)} alt={shot.title} />
             )
           ) : (
             <div className="frame__empty">
               <div>
-                {view === "video" && !shot.keyframe?.mediaId ? (
+                {view === "video" && !shot.approved ? (
                   <>
-                    <b style={{ color: "var(--text)" }}>Primero el fotograma</b>
-                    <span style={{ fontSize: "var(--fs-s)" }}>El vídeo se anima desde el fotograma aprobado del plano: así el lugar, la escala y los objetos no cambian.</span>
-                    <button className="btn" onClick={() => setView("keyframe")}>
-                      Ir al fotograma
-                    </button>
+                    <b>Primero, aprueba el fotograma</b>
+                    <span className="muted">El vídeo se anima desde él: así el lugar y los objetos no cambian.</span>
+                  </>
+                ) : gen?.status === "failed" ? (
+                  <>
+                    <b>No salió</b>
+                    <span className="muted">{gen.error ?? "Error desconocido"}</span>
                   </>
                 ) : (
                   <>
-                    <Icon name={view === "video" ? "video" : "image"} size={28} />
-                    <span style={{ fontSize: "var(--fs-s)" }}>
-                      {gen?.status === "failed" ? `Falló: ${gen.error ?? "error desconocido"}` : view === "video" ? "Este plano aún no tiene vídeo." : "Este plano aún no tiene fotograma."}
-                    </span>
-                    <div className="row">
-                      <button className="btn btn--primary" onClick={openPrompt}>
-                        <Icon name="sparkle" size={14} /> Revisar prompt y generar
-                      </button>
-                      <button className="btn" onClick={() => fileRef.current?.click()}>
-                        <Icon name="upload" size={14} /> Subir
-                      </button>
-                    </div>
+                    <Icon name={view === "video" ? "video" : "image"} size={26} />
+                    <span className="muted">{view === "video" ? "Listo para animar." : "Sin fotograma todavía."}</span>
+                    <button className="btn btn--ghost btn--sm" onClick={() => fileRef.current?.click()}>
+                      <Icon name="upload" size={14} /> o sube uno tuyo
+                    </button>
                   </>
                 )}
               </div>
@@ -185,219 +171,42 @@ function Canvas({ shot, view, setView, openPrompt }: { shot: Shot | null; view: 
               </div>
             </div>
           )}
-          <div className="frame__status">
-            {view === "keyframe" && shot.approved && <span className="badge badge--ok">aprobado</span>}
-            {gen?.model && gen.status === "done" && <span className="badge">{gen.model.split("/").pop()}</span>}
-          </div>
         </div>
         <input ref={fileRef} type="file" hidden accept={view === "video" ? "video/*" : "image/*"} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+      </div>
+      <div className="canvas__versions">
+        {versions.length > 1 && (
+          <div className="versions" aria-label="Versiones">
+            {versions.map((v) => (
+              <button key={v.id} className="version" aria-pressed={gen?.id === v.id} title={`${v.model} · ${new Date(v.createdAt).toLocaleString("es")}`} onClick={() => useVersion(v)}>
+                {v.kind === "video" ? <video src={mediaUrl(v.mediaId)} muted preload="metadata" /> : <img src={mediaUrl(v.mediaId)} alt="" />}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );
 }
 
-/* ============================== Shot form ============================== */
+/* ============================== Inspector ============================== */
 
-function ShotForm({ shot }: { shot: Shot }) {
-  const { project, projectAssets, assetMap, patchShot, deleteShot, addShot } = useProject();
-  const toast = useToast();
+function Inspector({ shot, view }: { shot: Shot; view: View }) {
+  const { project, projectAssets, assetMap, patchShot, deleteShot, addShot, generateShot } = useProject();
   const set = (patch: ShotPatch) => patchShot(shot.id, patch);
+  const [open, setOpen] = useState<Section | null>(null);
+  const toggle = (s: Section) => setOpen((o) => (o === s ? null : s));
+  const [models, setModels] = useState({ keyframe: project.settings.imageModel, video: project.settings.videoModel });
+  const model = models[view];
+  const [override, setOverride] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setOverride(null), [view]);
+
+  const idx = project.shots.findIndex((s) => s.id === shot.id);
   const inShot = shot.assetIds.map((id) => assetMap[id]).filter(Boolean) as Asset[];
   const props = inShot.filter((a) => a.kind === "prop");
   const absent = projectAssets.filter((a) => a.kind === "character" && !shot.assetIds.includes(a.id));
-  const speakers = inShot.filter((a) => a.kind === "character");
   const location = inShot.find((a) => a.kind === "location");
-  const editable = project.shots.filter((s) => s.id !== shot.id && s.keyframe?.mediaId);
-  const [busyLine, setBusyLine] = useState<number | null>(null);
-
-  const toggleAsset = (id: string) => set({ assetIds: shot.assetIds.includes(id) ? shot.assetIds.filter((x) => x !== id) : [...shot.assetIds, id] });
-  const setState = (id: string, v: string) => {
-    const next = { ...shot.propStates };
-    if (v.trim()) next[id] = v;
-    else delete next[id];
-    set({ propStates: next });
-  };
-  const setLine = (i: number, patch: Partial<Shot["dialogue"][number]>) => set({ dialogue: shot.dialogue.map((d, k) => (k === i ? { ...d, ...patch, ...(patch.line !== undefined ? { audioMediaId: undefined } : {}) } : d)) });
-  const readLine = async (i: number) => {
-    setBusyLine(i);
-    try {
-      await api(`/api/projects/${project.id}/shots/${shot.id}/line`, { body: { index: i } });
-      location_reload();
-    } catch (e) {
-      toast((e as Error).message, "err");
-    } finally {
-      setBusyLine(null);
-    }
-  };
-
-  return (
-    <div className="side__scroll">
-      <section className="section">
-        <Field label="Título">
-          <Input value={shot.title} onCommit={(title) => set({ title })} />
-        </Field>
-        <div className="grid2">
-          <Field label="Tamaño">
-            <select className="select" value={shot.size} onChange={(e) => set({ size: e.target.value as Shot["size"] })}>
-              {SHOT_SIZES.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.id} · {s.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Duración (s)">
-            <Input type="number" min={1} max={60} value={shot.duration} onCommit={(v) => set({ duration: Math.max(1, Math.min(60, Math.round(Number(v) || 5))) })} />
-          </Field>
-        </div>
-        <Field label="Descripción del guion" hint="En tu idioma. Para ti: no entra en los prompts.">
-          <TextArea value={shot.description} onCommit={(description) => set({ description })} />
-        </Field>
-        <Field label="Acción visible" aside={<span className="badge">inglés</span>} hint="Lo que se ve, en orden. Sin gestos finos de dedos. Es lo que el modelo convierte en imagen.">
-          <TextArea value={shot.action} onCommit={(action) => set({ action })} rows={3} placeholder="She stands under the clock, then turns her head toward the train doors…" />
-        </Field>
-        <div className="grid2">
-          <Field label="Cámara" hint="Posición, altura, distancia, movimiento.">
-            <TextArea value={shot.camera} onCommit={(camera) => set({ camera })} placeholder="Locked-off at eye level, 4 m away" />
-          </Field>
-          <Field label="Lente" hint="Grados de campo (mm).">
-            <Input value={shot.lens} onCommit={(lens) => set({ lens })} placeholder="47° (50mm)" />
-          </Field>
-        </div>
-      </section>
-
-      <section className="section">
-        <header>
-          <h3>En el plano</h3>
-          <span className="spacer" />
-          <span className="hint">El orden fija @image1, @image2…</span>
-        </header>
-        {projectAssets.length === 0 ? (
-          <span className="hint">El proyecto no tiene assets todavía. Créalos en Assets.</span>
-        ) : (
-          <div className="chips">
-            {projectAssets.map((a) => (
-              <button key={a.id} className="chip" aria-pressed={shot.assetIds.includes(a.id)} onClick={() => toggleAsset(a.id)}>
-                <span className="chip__thumb">
-                  <Thumb id={a.refs[0]?.mediaId} fallback={a.name[0]} />
-                </span>
-                {a.name}
-              </button>
-            ))}
-          </div>
-        )}
-        {location && location.refs.some((r) => r.role === "reverse") && (
-          <div className="row">
-            <span className="label">Vista</span>
-            <div className="seg">
-              <button aria-pressed={shot.view !== "reverse"} onClick={() => set({ view: "master" })}>
-                Principal
-              </button>
-              <button aria-pressed={shot.view === "reverse"} onClick={() => set({ view: "reverse" })}>
-                Contraplano
-              </button>
-            </div>
-          </div>
-        )}
-      </section>
-
-      {(props.length > 0 || absent.length > 0) && (
-        <section className="section">
-          <header>
-            <h3>Estado y posición</h3>
-          </header>
-          <span className="hint">Dónde está cada objeto en este plano y dónde están los personajes que no salen. Anclado al lugar, nunca «a su derecha».</span>
-          {props.map((p) => (
-            <Field key={p.id} label={p.name}>
-              <Input value={shot.propStates[p.id] ?? ""} onCommit={(v) => setState(p.id, v)} placeholder="standing upright between her and the platform edge" />
-            </Field>
-          ))}
-          {absent.map((c) => (
-            <Field key={c.id} label={`${c.name} (fuera de plano)`}>
-              <Input value={shot.propStates[c.id] ?? ""} onCommit={(v) => setState(c.id, v)} placeholder="inside the train, unseen" />
-            </Field>
-          ))}
-        </section>
-      )}
-
-      <section className="section">
-        <header>
-          <h3>Diálogo</h3>
-          <span className="spacer" />
-          <button className="btn btn--ghost btn--sm" disabled={!speakers.length} onClick={() => set({ dialogue: [...shot.dialogue, { assetId: speakers[0].id, line: "" }] })}>
-            <Icon name="plus" size={13} /> Frase
-          </button>
-        </header>
-        {shot.dialogue.length === 0 ? (
-          <span className="hint">Nadie habla: el prompt lo dirá así.</span>
-        ) : (
-          shot.dialogue.map((d, i) => (
-            <div key={i} className="stack-s" style={{ padding: 10, border: "1px solid var(--line)", borderRadius: "var(--r-s)" }}>
-              <div className="row">
-                <select className="select" style={{ height: 28, padding: "2px 28px 2px 8px" }} value={d.assetId} onChange={(e) => setLine(i, { assetId: e.target.value })}>
-                  {speakers.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-                <span className="spacer" />
-                {d.audioMediaId && <audio src={mediaUrl(d.audioMediaId)} controls style={{ height: 28, width: 150 }} />}
-                <button className="btn btn--sm" onClick={() => readLine(i)} disabled={!d.line.trim() || busyLine !== null} title="Leer la frase con la voz del personaje (ElevenLabs)">
-                  {busyLine === i ? <span className="spinner" /> : <Icon name="mic" size={13} />} {d.audioMediaId ? "Repetir" : "Voz"}
-                </button>
-                <button className="btn btn--ghost btn--icon btn--sm" onClick={() => set({ dialogue: shot.dialogue.filter((_, k) => k !== i) })} aria-label="Quitar frase">
-                  <Icon name="trash" size={13} />
-                </button>
-              </div>
-              <Input value={d.line} onCommit={(line) => setLine(i, { line })} placeholder="La frase, en su idioma" />
-              <Input value={d.delivery ?? ""} onCommit={(delivery) => setLine(i, { delivery })} placeholder="Delivery in English: quietly, without looking up" />
-            </div>
-          ))
-        )}
-      </section>
-
-      <section className="section">
-        <Field label="Construir como edición de" hint="Target / Change / Protected sobre el fotograma de otro plano: el lugar queda idéntico al píxel.">
-          <select className="select" value={shot.editOf ?? ""} onChange={(e) => set({ editOf: e.target.value || null })}>
-            <option value="">— Fotograma nuevo —</option>
-            {editable.map((s) => (
-              <option key={s.id} value={s.id}>
-                {project.shots.indexOf(s) + 1}. {s.title}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label={shot.editOf ? "Qué cambia (CHANGE)" : "Notas para el modelo"} aside={<span className="badge">inglés</span>}>
-          <TextArea value={shot.notes} onCommit={(notes) => set({ notes })} />
-        </Field>
-      </section>
-
-      <section className="section">
-        <div className="row">
-          <button className="btn btn--sm" onClick={() => addShot({ duplicateOf: shot.id, afterId: shot.id })}>
-            <Icon name="copy" size={13} /> Duplicar
-          </button>
-          <span className="spacer" />
-          <button className="btn btn--sm btn--danger" onClick={() => confirm(`¿Borrar «${shot.title}»?`) && deleteShot(shot.id)}>
-            <Icon name="trash" size={13} /> Borrar plano
-          </button>
-        </div>
-      </section>
-    </div>
-  );
-}
-
-// Dialogue audio is attached server-side; a reload picks it up.
-const location_reload = () => window.location.reload();
-
-/* ============================== Prompt panel ============================== */
-
-function PromptPanel({ shot, view, setView }: { shot: Shot; view: View; setView: (v: View) => void }) {
-  const { project, assetMap, generateShot, patchShot } = useProject();
-  const [model, setModel] = useState(view === "keyframe" ? project.settings.imageModel : project.settings.videoModel);
-  const [override, setOverride] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
 
   const compiled: Compiled | { error: string } = useMemo(() => {
     try {
@@ -408,107 +217,283 @@ function PromptPanel({ shot, view, setView }: { shot: Shot; view: View; setView:
     }
   }, [project, assetMap, shot, view, model]);
 
-  const models = view === "keyframe" ? IMAGE_MODELS : VIDEO_MODELS;
-  const current = models.find((m) => m.id === model);
+  const issues = "error" in compiled ? [] : compiled.issues;
+  const blocking = issues.filter((i) => i.severity === "error" && i.rule !== "too-many-refs");
   const cost = view === "keyframe" ? (imageModel(model) ? estimateImageCost(imageModel(model)!) : null) : videoModel(model) ? estimateVideoCost(videoModel(model)!, shot.duration) : null;
   const gen = view === "keyframe" ? shot.keyframe : shot.video;
-  const versions = view === "keyframe" ? shot.keyframeVersions : shot.videoVersions;
-
-  if ("error" in compiled) return <div className="side__scroll section">{compiled.error}</div>;
-  const blocking = compiled.issues.filter((i) => i.severity === "error" && i.rule !== "too-many-refs");
-  const text = override ?? compiled.prompt;
-  const limit = view === "video" ? videoModel(model)?.promptLimit : undefined;
+  const needsFrame = view === "video" && !shot.approved;
+  const canGo = !busy && !running(gen) && !needsFrame && !("error" in compiled) && (blocking.length === 0 || override !== null);
 
   const go = async () => {
     setBusy(true);
     await generateShot(shot.id, view, { model, promptOverride: override ?? undefined });
     setBusy(false);
   };
+  const toggleAsset = (id: string) => set({ assetIds: shot.assetIds.includes(id) ? shot.assetIds.filter((x) => x !== id) : [...shot.assetIds, id] });
+  const setState = (id: string, v: string) => {
+    const next = { ...shot.propStates };
+    if (v.trim()) next[id] = v;
+    else delete next[id];
+    set({ propStates: next });
+  };
+  const placed = [...props, ...absent].filter((a) => shot.propStates[a.id]?.trim()).length;
 
   return (
-    <div className="side__scroll">
-      <section className="section">
-        <div className="seg" style={{ justifySelf: "start" }}>
-          <button aria-pressed={view === "keyframe"} onClick={() => setView("keyframe")}>
-            <Icon name="image" size={13} /> Fotograma
-          </button>
-          <button aria-pressed={view === "video"} onClick={() => setView("video")}>
-            <Icon name="video" size={13} /> Vídeo
-          </button>
+    <>
+      <div className="inspector__scroll">
+        <div className="inspector__head">
+          <div className="meta-row">
+            <span className="mono">Plano {pad(idx + 1)}</span>
+            <span className="spacer" />
+            <button className="btn btn--ghost btn--icon btn--sm" onClick={() => addShot({ duplicateOf: shot.id, afterId: shot.id })} title="Duplicar plano" aria-label="Duplicar plano">
+              <Icon name="copy" size={14} />
+            </button>
+            <button className="btn btn--ghost btn--icon btn--sm" onClick={() => confirm(`¿Borrar «${shot.title}»?`) && deleteShot(shot.id)} title="Borrar plano" aria-label="Borrar plano">
+              <Icon name="trash" size={14} />
+            </button>
+          </div>
+          <input className="title-input" defaultValue={shot.title} key={shot.title} aria-label="Título del plano" onBlur={(e) => e.target.value.trim() && e.target.value !== shot.title && set({ title: e.target.value })} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
+          <div className="row">
+            <select className="select select--sm" value={shot.size} onChange={(e) => set({ size: e.target.value as Shot["size"] })} aria-label="Tamaño de plano">
+              {SHOT_SIZES.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+            <select className="select select--sm" value={shot.duration} onChange={(e) => set({ duration: Number(e.target.value) })} aria-label="Duración">
+              {Array.from({ length: 15 }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>
+                  {n} s
+                </option>
+              ))}
+            </select>
+            {location && location.refs.some((r) => r.role === "reverse") && (
+              <select className="select select--sm" value={shot.view === "reverse" ? "reverse" : "master"} onChange={(e) => set({ view: e.target.value as Shot["view"] })} aria-label="Vista del lugar">
+                <option value="master">Vista principal</option>
+                <option value="reverse">Contraplano</option>
+              </select>
+            )}
+          </div>
         </div>
-        <Field label="Modelo" hint={current?.bestFor}>
-          <select className="select" value={model} onChange={(e) => setModel(e.target.value)}>
-            {models.map((m) => (
+
+        <div className="inspector__main">
+          <Field label="Qué se ve" hint="En inglés y en orden. Sin nombres ni gestos finos de dedos.">
+            <TextArea value={shot.action} onCommit={(action) => set({ action })} rows={4} placeholder="She stands under the clock, then turns her head toward the train doors…" />
+          </Field>
+          <div className="field">
+            <span className="label">En el plano</span>
+            {projectAssets.length === 0 ? (
+              <span className="hint">Crea primero el reparto y los lugares.</span>
+            ) : (
+              <div className="chips">
+                {projectAssets.map((a) => (
+                  <button key={a.id} className="chip" aria-pressed={shot.assetIds.includes(a.id)} onClick={() => toggleAsset(a.id)}>
+                    <span className="chip__thumb">
+                      <Thumb id={a.refs[0]?.mediaId} fallback={a.name[0]} />
+                    </span>
+                    {a.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <Disclosure title="Cámara" peek={[shot.camera, shot.lens].filter(Boolean).join(" · ") || "Sin definir"} open={open === "camera"} onToggle={() => toggle("camera")}>
+          <Field label="Posición y movimiento" hint="Altura, distancia en metros y si se mueve.">
+            <TextArea value={shot.camera} onCommit={(camera) => set({ camera })} placeholder="Locked-off at eye level, 4 m away" />
+          </Field>
+          <Field label="Lente">
+            <Input value={shot.lens} onCommit={(lens) => set({ lens })} placeholder="47° (50mm)" />
+          </Field>
+        </Disclosure>
+
+        {(props.length > 0 || absent.length > 0) && (
+          <Disclosure title="Dónde está cada cosa" peek={`${placed} de ${props.length + absent.length}`} open={open === "positions"} onToggle={() => toggle("positions")}>
+            <span className="hint">Anclado al lugar, nunca «a su derecha».</span>
+            {props.map((p) => (
+              <Field key={p.id} label={p.name}>
+                <Input value={shot.propStates[p.id] ?? ""} onCommit={(v) => setState(p.id, v)} placeholder="standing upright between her and the platform edge" />
+              </Field>
+            ))}
+            {absent.map((c) => (
+              <Field key={c.id} label={`${c.name}, fuera de plano`}>
+                <Input value={shot.propStates[c.id] ?? ""} onCommit={(v) => setState(c.id, v)} placeholder="inside the train, unseen" />
+              </Field>
+            ))}
+          </Disclosure>
+        )}
+
+        <Disclosure title="Diálogo" peek={shot.dialogue.length ? `${shot.dialogue.length} frase${shot.dialogue.length > 1 ? "s" : ""}` : "Nadie habla"} open={open === "dialogue"} onToggle={() => toggle("dialogue")}>
+          <Dialogue shot={shot} speakers={inShot.filter((a) => a.kind === "character")} set={set} />
+        </Disclosure>
+
+        <Disclosure title="Guion y notas" peek={shot.description || "—"} open={open === "notes"} onToggle={() => toggle("notes")}>
+          <Field label="Del guion" hint="En tu idioma. Solo para ti: no entra en el prompt.">
+            <TextArea value={shot.description} onCommit={(description) => set({ description })} />
+          </Field>
+          <Field label="Partir del fotograma de otro plano" hint="Mismo lugar al píxel; solo cambia lo que digas.">
+            <select className="select" value={shot.editOf ?? ""} onChange={(e) => set({ editOf: e.target.value || null })}>
+              <option value="">No, fotograma nuevo</option>
+              {project.shots
+                .filter((s) => s.id !== shot.id && s.keyframe?.mediaId)
+                .map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {pad(project.shots.indexOf(s) + 1)} · {s.title}
+                  </option>
+                ))}
+            </select>
+          </Field>
+          <Field label={shot.editOf ? "Qué cambia" : "Notas para el modelo"} hint="En inglés.">
+            <TextArea value={shot.notes} onCommit={(notes) => set({ notes })} />
+          </Field>
+        </Disclosure>
+
+        <Disclosure
+          title="Prompt"
+          badge={issues.length > 0 ? <span className={`badge ${blocking.length ? "badge--err" : "badge--warn"}`}>{issues.length}</span> : undefined}
+          peek={"error" in compiled ? compiled.error : `${compiled.skill} · ${compiled.refs.length} referencias`}
+          open={open === "prompt"}
+          onToggle={() => toggle("prompt")}
+        >
+          {"error" in compiled ? (
+            <span className="hint">{compiled.error}</span>
+          ) : (
+            <PromptDetail compiled={compiled} shot={shot} view={view} model={model} override={override} setOverride={setOverride} />
+          )}
+        </Disclosure>
+      </div>
+
+      <div className="inspector__foot">
+        {needsFrame ? (
+          <span className="hint">Aprueba el fotograma para poder animarlo.</span>
+        ) : blocking.length > 0 && override === null ? (
+          <button className="issue" style={{ border: 0, background: "none", padding: 0, cursor: "pointer", textAlign: "left" }} onClick={() => setOpen("prompt")}>
+            <span className="dot dot--err" />
+            <span>
+              {blocking[0].message} {blocking.length > 1 && <span className="faint">y {blocking.length - 1} más</span>}
+            </span>
+          </button>
+        ) : null}
+        <div className="stack-s">
+          <select className="select select--sm" style={{ width: "100%" }} value={model} onChange={(e) => setModels((m) => ({ ...m, [view]: e.target.value }))} aria-label="Modelo">
+            {(view === "keyframe" ? IMAGE_MODELS : VIDEO_MODELS).map((m) => (
               <option key={m.id} value={m.id}>
                 {m.label}
               </option>
             ))}
           </select>
-        </Field>
+          <button className="btn btn--primary btn--lg btn--block" disabled={!canGo} onClick={go}>
+            {busy || running(gen) ? <span className="spinner" /> : <Icon name="sparkle" size={14} />}
+            {running(gen) ? "Generando" : view === "video" ? (gen?.mediaId ? "Reanimar" : "Animar") : gen?.mediaId ? "Regenerar" : "Generar"}
+            <span className="cost">{money(cost)}</span>
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Dialogue({ shot, speakers, set }: { shot: Shot; speakers: Asset[]; set: (p: ShotPatch) => void }) {
+  const { project, reload } = useProject();
+  const toast = useToast();
+  const [busy, setBusy] = useState<number | null>(null);
+  const setLine = (i: number, patch: Partial<Shot["dialogue"][number]>) => set({ dialogue: shot.dialogue.map((d, k) => (k === i ? { ...d, ...patch, ...(patch.line !== undefined ? { audioMediaId: undefined } : {}) } : d)) });
+  const read = async (i: number) => {
+    setBusy(i);
+    try {
+      await api(`/api/projects/${project.id}/shots/${shot.id}/line`, { body: { index: i } });
+      await reload();
+    } catch (e) {
+      toast((e as Error).message, "err");
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <>
+      {shot.dialogue.map((d, i) => (
+        <div key={i} className="stack-s">
+          <div className="row">
+            <select className="select select--sm" value={d.assetId} onChange={(e) => setLine(i, { assetId: e.target.value })} aria-label="Quién habla">
+              {speakers.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+            <span className="spacer" />
+            <button className="btn btn--sm" onClick={() => read(i)} disabled={!d.line.trim() || busy !== null} title="Leer con la voz del personaje">
+              {busy === i ? <span className="spinner" /> : <Icon name="mic" size={13} />} {d.audioMediaId ? "Repetir voz" : "Voz"}
+            </button>
+            <button className="btn btn--ghost btn--icon btn--sm" onClick={() => set({ dialogue: shot.dialogue.filter((_, k) => k !== i) })} aria-label="Quitar frase">
+              <Icon name="trash" size={13} />
+            </button>
+          </div>
+          <Input value={d.line} onCommit={(line) => setLine(i, { line })} placeholder="La frase, en su idioma" />
+          <Input value={d.delivery ?? ""} onCommit={(delivery) => setLine(i, { delivery })} placeholder="How it is said, in English: quietly, without looking up" />
+          {d.audioMediaId && <audio src={mediaUrl(d.audioMediaId)} controls style={{ width: "100%", height: 32 }} />}
+        </div>
+      ))}
+      {speakers.length ? (
+        <button className="btn btn--sm" style={{ justifySelf: "start" }} onClick={() => set({ dialogue: [...shot.dialogue, { assetId: speakers[0].id, line: "" }] })}>
+          <Icon name="plus" size={13} /> Añadir frase
+        </button>
+      ) : (
+        <span className="hint">Añade al plano el personaje que habla.</span>
+      )}
+    </>
+  );
+}
+
+function PromptDetail({ compiled, shot, view, model, override, setOverride }: { compiled: Compiled; shot: Shot; view: View; model: string; override: string | null; setOverride: (v: string | null) => void }) {
+  const { assetMap } = useProject();
+  const text = override ?? compiled.prompt;
+  const limit = view === "video" ? videoModel(model)?.promptLimit : undefined;
+  return (
+    <>
+      <Issues issues={compiled.issues} />
+      <div className="refs">
+        {view === "video" && (
+          <div className="ref" title="Fotograma de inicio">
+            <div className="ref__img">
+              <Thumb id={shot.keyframe?.mediaId} fallback="—" />
+            </div>
+            <span>inicio</span>
+          </div>
+        )}
+        {compiled.refs.map((r, i) => (
+          <div className="ref" key={r.mediaId + i} title={r.scope}>
+            <div className="ref__img">
+              <Thumb id={r.mediaId} />
+            </div>
+            <span>{r.assetId ? assetMap[r.assetId]?.name : "base"}</span>
+          </div>
+        ))}
+        {compiled.refAudios.map((id) => (
+          <div className="ref" key={id}>
+            <div className="ref__img">
+              <Icon name="mic" />
+            </div>
+            <span>audio</span>
+          </div>
+        ))}
+        {compiled.refVideos.map((id) => (
+          <div className="ref" key={id}>
+            <div className="ref__img">
+              <Icon name="video" />
+            </div>
+            <span>voz</span>
+          </div>
+        ))}
+      </div>
+      <div className="prompt-box stack-s">
         <div className="row">
-          <span className="badge badge--accent">skill · {compiled.skill}</span>
-          <span className="badge mono">
-            {text.length.toLocaleString("es")}
+          <span className="hint mono">
+            {compiled.skill} · {text.length.toLocaleString("es")}
             {limit ? ` / ${limit.toLocaleString("es")}` : ""} car.
           </span>
-        </div>
-      </section>
-
-      <section className="section">
-        <header>
-          <h3>Buenas prácticas</h3>
-          <span className="spacer" />
-          {compiled.issues.length > 0 && <span className={`badge ${blocking.length ? "badge--err" : "badge--warn"}`}>{compiled.issues.length}</span>}
-        </header>
-        <Issues issues={compiled.issues} />
-      </section>
-
-      <section className="section">
-        <header>
-          <h3>{view === "keyframe" ? "Referencias" : "Fotograma de inicio y referencias"}</h3>
-        </header>
-        <div className="refs">
-          {view === "video" && (
-            <div className="ref">
-              <div className="ref__img">
-                <Thumb id={shot.keyframe?.mediaId} fallback="—" />
-              </div>
-              <span>inicio</span>
-            </div>
-          )}
-          {compiled.refs.map((r, i) => (
-            <div className="ref" key={r.mediaId + i} title={r.scope}>
-              <div className="ref__img">
-                <Thumb id={r.mediaId} />
-              </div>
-              <span>
-                @image{i + 1} {r.assetId ? assetMap[r.assetId]?.name : "base"}
-              </span>
-            </div>
-          ))}
-          {compiled.refAudios.map((id, i) => (
-            <div className="ref" key={id}>
-              <div className="ref__img">
-                <Icon name="mic" />
-              </div>
-              <span>@audio{i + 1}</span>
-            </div>
-          ))}
-          {compiled.refVideos.map((id, i) => (
-            <div className="ref" key={id}>
-              <div className="ref__img">
-                <Icon name="video" />
-              </div>
-              <span>@video{i + 1} voz</span>
-            </div>
-          ))}
-          {compiled.refs.length === 0 && view === "keyframe" && <span className="hint">Sin referencias: el plano no usa assets con imagen.</span>}
-        </div>
-      </section>
-
-      <section className="section">
-        <header>
-          <h3>Prompt</h3>
           <span className="spacer" />
           <Copy text={text} />
           {override === null ? (
@@ -520,70 +505,26 @@ function PromptPanel({ shot, view, setView }: { shot: Shot; view: View; setView:
               <Icon name="refresh" size={13} /> Recompilar
             </button>
           )}
-        </header>
+        </div>
         {override === null ? (
-          <div className="prompt-box">
-            <pre>{compiled.prompt}</pre>
-          </div>
+          <pre>{compiled.prompt}</pre>
         ) : (
           <>
             <textarea className="textarea textarea--mono" rows={14} value={override} onChange={(e) => setOverride(e.target.value)} />
-            <span className="hint">Editado a mano: se envía tal cual y deja de actualizarse con el plano.</span>
+            <span className="hint">Editado a mano: se envía tal cual y deja de seguir al plano.</span>
           </>
         )}
-      </section>
-
-      <section className="section">
-        <button className="btn btn--primary btn--lg" disabled={busy || running(gen) || (blocking.length > 0 && override === null)} onClick={go}>
-          {busy || running(gen) ? <span className="spinner" /> : <Icon name={view === "video" ? "video" : "image"} />}
-          {running(gen) ? "Generando…" : `${gen?.mediaId ? "Regenerar" : "Generar"} ${view === "video" ? "vídeo" : "fotograma"}`}
-          <span className="cost">{money(cost)}</span>
-        </button>
-        {blocking.length > 0 && override === null && <span className="hint">Corrige los errores marcados (o edita el prompt a mano) para poder generar.</span>}
-        {view === "video" && project.settings.draft && <span className="hint">Modo borrador activo (Ajustes del proyecto): más barato, menos resolución.</span>}
-      </section>
-
-      {versions.length > 0 && (
-        <section className="section">
-          <header>
-            <h3>Versiones</h3>
-            <span className="spacer" />
-            <span className="hint">{versions.length}</span>
-          </header>
-          <div className="versions">
-            {versions.map((v) => (
-              <button
-                key={v.id}
-                className="version"
-                aria-pressed={gen?.id === v.id}
-                title={`${v.model} · ${new Date(v.createdAt).toLocaleString("es")}`}
-                onClick={async () => {
-                  await api(`/api/projects/${project.id}/shots/${shot.id}/media`, { body: { slot: view, generationId: v.id } });
-                  if (view === "keyframe") await patchShot(shot.id, { approved: false });
-                  location_reload();
-                }}
-              >
-                {v.kind === "video" ? <video src={mediaUrl(v.mediaId)} muted preload="metadata" /> : <img src={mediaUrl(v.mediaId)} alt="" />}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-    </div>
+      </div>
+    </>
   );
 }
 
 /* ============================== Timeline ============================== */
 
-const PX_PER_SEC = 26;
-
 function Timeline() {
   const { project, selectedShotId, selectShot, addShot, reorder } = useProject();
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
-  const total = project.shots.reduce((s, x) => s + x.duration, 0);
-  const approved = project.shots.filter((s) => s.approved).length;
-  const filmed = project.shots.filter((s) => s.video?.status === "done").length;
 
   const drop = (targetId: string) => {
     if (!drag || drag === targetId) return;
@@ -593,24 +534,12 @@ function Timeline() {
   };
 
   return (
-    <section className="timeline" aria-label="Timeline de planos">
-      <div className="timeline__bar">
-        <span className="label">Timeline</span>
-        <span className="hint mono">
-          {project.shots.length} planos · {total}s
-        </span>
-        <span className="spacer" />
-        <span className="hint mono">
-          fotogramas aprobados {approved}/{project.shots.length} · vídeos {filmed}/{project.shots.length}
-        </span>
-        <span className="hint">← → para moverte · arrastra para reordenar</span>
-      </div>
+    <section className="timeline" aria-label="Secuencia de planos">
       <div className="timeline__track">
         {project.shots.map((s, i) => (
           <button
             key={s.id}
             className={`clip${drag === s.id ? " is-dragging" : ""}${over === s.id && drag !== s.id ? " is-over" : ""}`}
-            style={{ width: Math.max(96, s.duration * PX_PER_SEC) }}
             aria-current={s.id === selectedShotId}
             onClick={() => selectShot(s.id)}
             draggable
@@ -636,21 +565,25 @@ function Timeline() {
           >
             <div className="clip__thumb">
               <Thumb id={s.keyframe?.status === "done" ? s.keyframe.mediaId : undefined} />
-              <div className="frame__status">
-                <StatusDot status={s.keyframe?.status} />
-                {s.approved && <span className="dot dot--ok" title="Fotograma aprobado" />}
-                {s.video && <Icon name="video" size={11} />}
-              </div>
+              <span className="clip__num">{pad(i + 1)}</span>
+              <span className="clip__state">
+                {running(s.keyframe) || running(s.video) ? <span className="dot dot--run" /> : null}
+                {s.video?.status === "done" ? <span className="badge" style={{ height: 18, padding: "0 5px" }}><Icon name="video" size={11} /></span> : s.approved ? <span className="badge badge--ok" style={{ height: 18, padding: "0 5px" }}><Icon name="check" size={11} /></span> : null}
+              </span>
             </div>
             <div className="clip__meta">
-              <b>{String(i + 1).padStart(2, "0")}</b>
               <span>{s.title}</span>
               <em>{s.duration}s</em>
             </div>
           </button>
         ))}
-        <button className="clip clip--add" onClick={() => addShot({ afterId: selectedShotId ?? undefined })} aria-label="Añadir plano">
-          <Icon name="plus" size={18} />
+        <button className="clip clip--add" onClick={() => addShot({ afterId: selectedShotId ?? undefined })} aria-label="Añadir plano" title="Añadir plano">
+          <div className="clip__thumb">
+            <Icon name="plus" size={18} />
+          </div>
+          <div className="clip__meta">
+            <span>Añadir</span>
+          </div>
         </button>
       </div>
     </section>

@@ -19,4 +19,4 @@ export async function uploadFile(file: File): Promise<{ id: string; mime: string
 }
 
 export const money = (usd: number | null | undefined) =>
-  usd === null || usd === undefined ? "coste no publicado" : usd === 0 ? "gratis" : `~${usd.toLocaleString("es", { style: "currency", currency: "USD", maximumFractionDigits: usd < 1 ? 3 : 2 })}`;
+  usd === null || usd === undefined ? "sin precio publicado" : usd === 0 ? "gratis" : `~${usd.toLocaleString("es", { style: "currency", currency: "USD", maximumFractionDigits: usd < 1 ? 3 : 2 })}`;

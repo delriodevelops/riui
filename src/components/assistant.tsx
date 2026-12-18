@@ -112,7 +112,7 @@ function Rich({ text }: { text: string }) {
   );
 }
 
-export function AssistantPanel({ onClose }: { onClose?: () => void }) {
+export function AssistantPanel() {
   const a = useAssistant();
   const { draft, clear } = useContext(DraftCtx);
   const [text, setText] = useState("");
@@ -142,14 +142,14 @@ export function AssistantPanel({ onClose }: { onClose?: () => void }) {
       <div className="chat__log" ref={log}>
         {a.entries.length === 0 && (
           <div className="stack-s">
-            <p className="muted" style={{ margin: 0, fontSize: "var(--fs-s)" }}>
-              Te ayudo a pasar del guion a los planos: extraigo personajes y lugar, propongo planos, escribo la biblia y reviso la continuidad. Preparo; tú decides qué se genera.
+            <p className="muted" style={{ margin: 0 }}>
+              Te ayudo a pasar del guion a los planos. Preparo y reviso; lo que cuesta dinero lo lanzas tú.
             </p>
             {noLlm && (
-              <div className="issue issue--error">
-                <span className="dot dot--err" />
+              <div className="issue">
+                <span className="dot dot--warn" />
                 <div>
-                  No hay ningún modelo de lenguaje configurado. Añade <code>ANTHROPIC_API_KEY</code>, <code>OPENAI_API_KEY</code> u <code>OPENAI_COMPAT_BASE_URL</code> en <code>.env</code> y reinicia.
+                  Falta una clave de modelo de lenguaje. Añádela en <code>.env</code> (Anthropic, OpenAI o compatible) y reinicia.
                 </div>
               </div>
             )}
@@ -185,37 +185,33 @@ export function AssistantPanel({ onClose }: { onClose?: () => void }) {
             ))}
           </div>
         )}
-        <textarea
-          ref={input}
-          className="textarea"
-          placeholder="Pide algo sobre el proyecto…  (Enter envía, Mayús+Enter salto de línea)"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              submit();
-            }
-          }}
-        />
-        <div className="row">
-          <select className="select" style={{ width: "auto", height: 28, padding: "2px 28px 2px 8px", fontSize: "var(--fs-xs)" }} value={a.provider} onChange={(e) => a.setProvider(e.target.value)} aria-label="Modelo de lenguaje">
-            {a.llm.map((l) => (
-              <option key={l.id} value={l.id} disabled={!l.available}>
-                {l.label}
-                {l.available ? "" : " (sin clave)"}
-              </option>
-            ))}
-          </select>
-          <span className="spacer" />
-          {onClose && (
-            <button className="btn btn--ghost btn--sm" onClick={onClose}>
-              Cerrar
+        <div className="composer">
+          <textarea
+            ref={input}
+            placeholder="Pide algo sobre el proyecto…"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                submit();
+              }
+            }}
+          />
+          <div className="row">
+            {a.llm.some((l) => l.available) && <select className="select select--sm" value={a.provider} onChange={(e) => a.setProvider(e.target.value)} aria-label="Modelo de lenguaje">
+              {a.llm.map((l) => (
+                <option key={l.id} value={l.id} disabled={!l.available}>
+                  {l.label}
+                  {l.available ? "" : " (sin clave)"}
+                </option>
+              ))}
+            </select>}
+            <span className="spacer" />
+            <button className="btn btn--primary btn--sm btn--icon" onClick={submit} disabled={!text.trim() || a.busy || noLlm} aria-label="Enviar">
+              <Icon name="send" size={14} />
             </button>
-          )}
-          <button className="btn btn--primary btn--sm" onClick={submit} disabled={!text.trim() || a.busy || noLlm}>
-            <Icon name="send" size={13} /> Enviar
-          </button>
+          </div>
         </div>
       </div>
     </div>

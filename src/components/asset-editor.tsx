@@ -8,7 +8,7 @@ import type { Generation } from "@/lib/domain/types";
 import { api, mediaUrl, money, uploadFile } from "./api";
 import { Icon } from "./icons";
 import { useToast } from "./toast";
-import { Copy, Field, Input, Issues, LinesField, Modal, TextArea, Thumb } from "./ui";
+import { Copy, Disclosure, Field, Input, Issues, LinesField, Modal, TextArea, Thumb } from "./ui";
 
 export const KIND_LABEL: Record<AssetKind, string> = { character: "Personaje", location: "Localización", prop: "Atrezo", style: "Estilo" };
 export const KIND_PLURAL: Record<AssetKind, string> = { character: "Personajes", location: "Localizaciones", prop: "Atrezo", style: "Estilo" };
@@ -60,46 +60,23 @@ export function AssetEditor({
     }
   };
 
+  const [open, setOpen] = useState<"details" | "locks" | "voice" | null>(null);
+  const t = (k: "details" | "locks" | "voice") => setOpen((o) => (o === k ? null : k));
   return (
-    <div className="stack">
-      <div className="card">
-        <div className="card__head">
+    <div>
+      <div className="inspector__main" style={{ paddingTop: 20 }}>
+        <div className="row">
           <span className="badge">{KIND_LABEL[asset.kind]}</span>
-          <h3 style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{asset.name}</h3>
+          <span className="spacer" />
           {onRemove && (
             <button className="btn btn--ghost btn--sm btn--danger" onClick={onRemove}>
               {removeLabel}
             </button>
           )}
         </div>
-        <div className="card__body stack">
-          <div className="grid2">
-            <Field label="Nombre" hint="Solo para ti; nunca entra en un prompt.">
-              <Input value={asset.name} onCommit={(name) => name.trim() && onPatch({ name })} />
-            </Field>
-            <Field label="Apodo visual" hint="Cómo se le llama en los prompts.">
-              <Input value={asset.handle} onCommit={(handle) => onPatch({ handle })} placeholder="the woman in the garnet coat" />
-            </Field>
-          </div>
-          <Field label="Descripción" aside={<span className="badge">inglés</span>} hint="Lo visible, igual en todos los planos. Sin nombres ni edades.">
-            <TextArea value={asset.description} onCommit={(description) => onPatch({ description })} rows={3} />
-          </Field>
-          {asset.kind !== "style" && (
-            <Field label="Escala real" hint={asset.kind === "character" ? "Altura y complexión, si importa." : "Medidas respecto al cuerpo. Sin ellas, lo grande sale de juguete."}>
-              <Input value={asset.scale ?? ""} onCommit={(scale) => onPatch({ scale })} placeholder={asset.kind === "location" ? "the locomotive is 4.3 m tall, twice a person's height" : "knee-high, 60 cm wide"} />
-            </Field>
-          )}
-          <LinesField label="Bloqueos de continuidad" hint="Una por línea: lo que nunca cambia (el abrigo abotonado, una sola correa…)." value={asset.locks} onCommit={(locks) => onPatch({ locks })} />
-        </div>
-      </div>
-
-      <div className="card">
-        <div className="card__head">
-          <h3>Referencias</h3>
-          <span className="spacer" />
-          <span className="hint">{asset.kind === "character" ? "castkit: cara → vestuario → hoja" : asset.kind === "location" ? "scenecraft: plancha → contraplano" : "sobre gris neutro"}</span>
-        </div>
-        <div className="card__body">
+        <input className="title-input" defaultValue={asset.name} key={asset.name} aria-label="Nombre" onBlur={(e) => e.target.value.trim() && e.target.value !== asset.name && onPatch({ name: e.target.value })} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
+        <div className="field">
+          <span className="label">Referencias</span>
           <div className="slots">
             {roles.map((role) => {
               const ref = asset.refs.find((r) => r.role === role);
@@ -118,10 +95,30 @@ export function AssetEditor({
               );
             })}
           </div>
+          <span className="hint">{asset.kind === "character" ? "En orden: cara, vestuario y hoja. Los planos usan la hoja." : asset.kind === "location" ? "La plancha fija el lugar; el contraplano, el lado contrario." : "Sobre gris neutro; la escala va en texto."}</span>
         </div>
+        <Field label="Cómo es" hint="En inglés. Lo visible, igual en todos los planos. Sin nombres ni edades.">
+          <TextArea value={asset.description} onCommit={(description) => onPatch({ description })} rows={4} />
+        </Field>
       </div>
-
-      {asset.kind === "character" && <VoiceCard asset={asset} onPatch={onPatch} />}
+      <Disclosure title="Apodo y escala" peek={[asset.handle, asset.scale].filter(Boolean).join(" · ") || "Sin definir"} open={open === "details"} onToggle={() => t("details")}>
+        <Field label="Apodo visual" hint="Cómo se le llama en los prompts. El nombre nunca entra.">
+          <Input value={asset.handle} onCommit={(handle) => onPatch({ handle })} placeholder="the woman in the garnet coat" />
+        </Field>
+        {asset.kind !== "style" && (
+          <Field label="Escala real" hint={asset.kind === "character" ? "Altura y complexión." : "Medidas respecto al cuerpo. Sin ellas, lo grande sale de juguete."}>
+            <Input value={asset.scale ?? ""} onCommit={(scale) => onPatch({ scale })} placeholder={asset.kind === "location" ? "the locomotive is 4.3 m tall" : "knee-high, 60 cm wide"} />
+          </Field>
+        )}
+      </Disclosure>
+      <Disclosure title="Lo que nunca cambia" peek={asset.locks.length ? `${asset.locks.length} · ${asset.locks[0]}` : "Nada fijado"} open={open === "locks"} onToggle={() => t("locks")}>
+        <LinesField label="Una por línea" hint="El abrigo abotonado, una sola correa…" value={asset.locks} onCommit={(locks) => onPatch({ locks })} />
+      </Disclosure>
+      {asset.kind === "character" && (
+        <Disclosure title="Voz" peek={asset.voice?.clipMediaId ? "Lista" : "Solo si habla"} open={open === "voice"} onToggle={() => t("voice")}>
+          <VoiceCard asset={asset} onPatch={onPatch} />
+        </Disclosure>
+      )}
 
       {genRole && (
         <GenerateRef
@@ -145,7 +142,7 @@ function Slot({ role, mediaId, busy, canGenerate, onUpload, onGenerate, onClear 
   return (
     <div className="slot">
       <button className={`slot__img${mediaId ? " has" : ""}`} onClick={() => (mediaId ? window.open(mediaUrl(mediaId), "_blank") : file.current?.click())} title={ROLE[role].help}>
-        {mediaId ? <img src={mediaUrl(mediaId)} alt={ROLE[role].label} /> : <span style={{ padding: 10 }}>{ROLE[role].help}</span>}
+        {mediaId ? <img src={mediaUrl(mediaId)} alt={ROLE[role].label} /> : <Icon name="upload" size={16} />}
         {busy && (
           <span className="frame__overlay">
             <span className="row">
@@ -154,9 +151,9 @@ function Slot({ role, mediaId, busy, canGenerate, onUpload, onGenerate, onClear 
           </span>
         )}
       </button>
-      <div className="row" style={{ justifyContent: "space-between" }}>
+      <div className="slot__row">
         <span className="label">{ROLE[role].label}</span>
-        <div className="slot__actions">
+        <div className="row" style={{ gap: 0 }}>
           {canGenerate && (
             <button className="btn btn--ghost btn--icon btn--sm" onClick={onGenerate} title="Generar con la skill" disabled={busy}>
               <Icon name="sparkle" size={13} />
@@ -282,13 +279,8 @@ function VoiceCard({ asset, onPatch }: { asset: Asset; onPatch: (patch: { voice?
     }
   };
   return (
-    <div className="card">
-      <div className="card__head">
-        <h3>Voz</h3>
-        <span className="spacer" />
-        <span className="hint">voicesheet · solo si habla</span>
-      </div>
-      <div className="card__body stack">
+    <>
+      <div className="stack">
         <Field label="Diseño de la voz" aside={<span className="badge">inglés</span>} hint="Sexo, rango de edad visible, acento, timbre y actitud.">
           <TextArea value={v.design} onCommit={(design) => set({ design })} placeholder="Female, late twenties, soft Castilian Spanish accent, low warm timbre, restrained" />
         </Field>
@@ -311,7 +303,7 @@ function VoiceCard({ asset, onPatch }: { asset: Asset; onPatch: (patch: { voice?
           </button>
         </div>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -321,12 +313,11 @@ export function AssetCard({ asset, selected, onClick }: { asset: Asset; selected
   return (
     <button className="asset-card" aria-pressed={selected} onClick={onClick}>
       <div className="asset-card__img">
-        <Thumb id={cover?.mediaId} fallback={<span className="label">sin referencia</span>} />
-        {asset.refs.length > 0 && <span className="badge asset-card__count" style={{ background: "rgb(0 0 0 / .55)" }}>{asset.refs.length} ref</span>}
+        <Thumb id={cover?.mediaId} fallback={<Icon name="image" size={20} />} />
       </div>
       <div className="asset-card__meta">
         <b>{asset.name}</b>
-        <span>{asset.description || "Sin descripción"}</span>
+        <span>{asset.refs.length ? `${asset.refs.length} referencia${asset.refs.length > 1 ? "s" : ""}` : "Sin referencias"}</span>
       </div>
     </button>
   );

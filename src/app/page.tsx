@@ -33,18 +33,13 @@ export default function Home() {
   return (
     <GlobalShell
       title="Proyectos"
-      actions={
-        <button className="btn btn--primary btn--sm" onClick={() => setOpen(true)}>
-          <Icon name="plus" size={14} /> Nuevo proyecto
-        </button>
-      }
     >
       <div className="page">
         <div className="page__inner">
           <div className="page__head">
             <div>
-              <h2>Del guion al storyboard</h2>
-              <p>Pega un guion, fija la biblia y los assets, y sale un storyboard de planos coherentes, animado plano a plano con el modelo que elijas.</p>
+              <h2>Proyectos</h2>
+              <p>Del guion a planos coherentes, y de ahí al montaje.</p>
             </div>
           </div>
           {rows === null ? (
@@ -57,6 +52,10 @@ export default function Home() {
             </div>
           ) : (
             <div className="project-grid">
+              <button className="project-card project-card--new" onClick={() => setOpen(true)} style={{ border: 0, background: "none", padding: 0, textAlign: "left", cursor: "pointer" }}>
+                <div className="project-card__cover"><Icon name="plus" size={22} /></div>
+                <div className="project-card__meta"><b>Nuevo proyecto</b><span className="hint">Desde un guion</span></div>
+              </button>
               {rows.map((r) => (
                 <Link key={r.id} href={`/p/${r.id}`} className="project-card">
                   <div className="project-card__cover">{r.cover ? <img src={mediaUrl(r.cover)} alt="" /> : <Icon name="board" size={28} />}</div>
