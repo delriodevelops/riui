@@ -5,7 +5,7 @@ import type { RefRole } from "@/lib/domain/types";
 import { pollGeneration, startAssetGeneration, startShotGeneration, startSweepGeneration } from "@/lib/generation/service";
 import { compileSweep } from "@/lib/prompting/sweep";
 import { generateCharacterVoice, generateLine, pickModel } from "@/lib/generation/voice";
-import { blockingIssues, buildContext, compileShotImage, compileShotVideo } from "@/lib/prompting";
+import { blockingIssues, buildContext, compileShotImage, compileShotSetImage, compileShotVideo } from "@/lib/prompting";
 import { compileAssetRef } from "@/lib/prompting/assets";
 import { budgetWarning } from "@/lib/generation/budget";
 import { estimateImageCost, estimateVideoCost, imageModel, IMAGE_MODELS, videoModel } from "@/lib/providers/catalog";
@@ -29,7 +29,7 @@ const ROLES = ["face", "outfit", "sheet", "plate", "reverse", "object", "style"]
 
 export const QuoteInput = z.object({
   projectId: z.string(),
-  target: z.enum(["keyframe", "video", "asset_ref", "sweep", "voice", "line"]),
+  target: z.enum(["set", "keyframe", "video", "asset_ref", "sweep", "voice", "line"]),
   shotId: z.string().optional(),
   assetId: z.string().optional(),
   role: z.enum(ROLES).optional(),
@@ -83,6 +83,25 @@ async function price(input: QuoteInput): Promise<Priced> {
     if (!asset) throw new Error("Falta assetId (o @slug) válido");
     return asset;
   };
+
+  if (input.target === "set") {
+    const shot = findShot();
+    const c = compileShotSetImage(buildContext(project, lib.assets, shot), input.model);
+    const m = imageModel(c.model);
+    if (!m) throw new Error(`Modelo desconocido: ${c.model}. Usa list_models.`);
+    const provider = getProvider(m.provider);
+    return {
+      what: `Empty set of shot @${shot.slug} (its camera, nobody in it) with ${m.label}. Once approved, the keyframe adds the cast to it.`,
+      model: c.model,
+      provider: provider.label,
+      providerReady: provider.available(),
+      cost: estimateImageCost(m),
+      prompt: input.prompt?.trim() || c.prompt,
+      refs: c.refs.length,
+      issues: c.issues.map((i) => ({ severity: i.severity, message: i.message })),
+      blocking: [],
+    };
+  }
 
   if (input.target === "keyframe" || input.target === "video") {
     const shot = findShot();
@@ -227,7 +246,7 @@ export async function generate(raw: unknown) {
   const i = q.input;
   const url = (path: string) => `http://localhost:3210${path}`;
 
-  if (i.target === "keyframe" || i.target === "video") {
+  if (i.target === "set" || i.target === "keyframe" || i.target === "video") {
     const gen = await startShotGeneration({ projectId: i.projectId, shotId: i.shotId!, slot: i.target, model: i.model, promptOverride: i.prompt });
     return { generationId: gen.id, status: gen.status, estimatedCost: money(gen.cost ?? null), next: "Call generation_status with generationId until it is done (images take ~10–60 s, video minutes).", open: url(`/p/${i.projectId}/storyboard?shot=${i.shotId}`) };
   }

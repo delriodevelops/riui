@@ -56,8 +56,8 @@ test("the plan says what the balance covers in order and what is left out", () =
 
 test("a model without a published price is flagged, with a priced alternative", () => {
   const p = makeProject([makeShot({ keyframe: undefined })]);
-  const e = estimateProject({ ...p, settings: { ...p.settings, imageModel: "google/nano-banana-pro" } }, assets);
+  const e = estimateProject({ ...p, settings: { ...p.settings, imageModel: "openai/gpt-image-2.5-sunburst" } }, assets);
   assert.ok(e.totals.unpriced >= 2, "sheet and keyframe have no price");
-  const [plan] = planBudget(e, [], { ...p, settings: { ...p.settings, imageModel: "google/nano-banana-pro" } });
+  const [plan] = planBudget(e, [], { ...p, settings: { ...p.settings, imageModel: "openai/gpt-image-2.5-sunburst" } });
   assert.ok(plan.suggestions.some((s) => /Nano Banana 3/.test(s)), JSON.stringify(plan.suggestions));
 });

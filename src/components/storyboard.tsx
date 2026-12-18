@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Asset, Generation, Shot } from "@/lib/domain/types";
 import { SHOT_SIZES } from "@/lib/domain/types";
 import { IMAGE_MODELS, VIDEO_MODELS, estimateImageCost, estimateVideoCost, imageModel, videoModel } from "@/lib/providers/catalog";
-import { blockingIssues, buildContext, compileShotImage, compileShotVideo, type Compiled } from "@/lib/prompting";
+import { blockingIssues, buildContext, compileShotImage, compileShotSetImage, compileShotVideo, type Compiled } from "@/lib/prompting";
 import { api, mediaUrl, money, uploadFile } from "./api";
 import { Icon } from "./icons";
 import { useProject } from "./project-context";
@@ -14,7 +14,8 @@ import { MentionChips, MentionTextArea } from "./mentions";
 import { SlugInput } from "./asset-editor";
 import { findMentions } from "@/lib/domain/mentions";
 
-type View = "keyframe" | "video";
+/** set: the empty set from the shot's camera; keyframe: the cast added to it (or a fresh frame); video. */
+type View = "set" | "keyframe" | "video";
 type ShotPatch = Omit<Partial<Shot>, "editOf"> & { editOf?: string | null };
 type Section = "camera" | "positions" | "dialogue" | "notes" | "prompt";
 const running = (g?: Generation) => !!g && (g.status === "queued" || g.status === "running");
@@ -81,8 +82,8 @@ function Canvas({ shot, view, setView }: { shot: Shot | null; view: View; setVie
   const { project, patchShot, selectShot, reload } = useProject();
   const toast = useToast();
   const idx = shot ? project.shots.findIndex((s) => s.id === shot.id) : -1;
-  const gen = shot ? (view === "keyframe" ? shot.keyframe : shot.video) : undefined;
-  const versions = shot ? (view === "keyframe" ? shot.keyframeVersions : shot.videoVersions) : [];
+  const gen = shot ? (view === "set" ? shot.set : view === "keyframe" ? shot.keyframe : shot.video) : undefined;
+  const versions = shot ? (view === "set" ? [] : view === "keyframe" ? shot.keyframeVersions : shot.videoVersions) : [];
   const fileRef = useRef<HTMLInputElement>(null);
 
   const upload = async (file: File) => {
@@ -121,6 +122,9 @@ function Canvas({ shot, view, setView }: { shot: Shot | null; view: View; setVie
       <div className="canvas__stage">
         <div className="canvas__tools">
           <div className="seg" role="group" aria-label="Qué ver">
+            <button aria-pressed={view === "set"} onClick={() => setView("set")} title="El lugar vacío desde la cámara del plano. Aprobado, el fotograma mete al reparto en él.">
+              <Icon name="image" size={13} /> Decorado
+            </button>
             <button aria-pressed={view === "keyframe"} onClick={() => setView("keyframe")}>
               <Icon name="image" size={13} /> Fotograma
             </button>
@@ -161,10 +165,12 @@ function Canvas({ shot, view, setView }: { shot: Shot | null; view: View; setVie
                 ) : (
                   <>
                     <Icon name={view === "video" ? "video" : "image"} size={26} />
-                    <span className="muted">{view !== "video" ? "Sin fotograma todavía." : shot.approved ? "Listo para animar." : shot.keyframe?.mediaId ? "Lo recomendado es aprobar antes el fotograma." : "Sin fotograma: se animará solo con referencias y texto."}</span>
-                    <button className="btn btn--ghost btn--sm" onClick={() => fileRef.current?.click()}>
-                      <Icon name="upload" size={14} /> o sube uno tuyo
-                    </button>
+                    <span className="muted">{view === "set" ? "Sin decorado: el fotograma se hará desde cero. Genéralo para fijar el lugar y el encuadre antes de meter al reparto." : view !== "video" ? "Sin fotograma todavía." : shot.approved ? "Listo para animar." : shot.keyframe?.mediaId ? "Lo recomendado es aprobar antes el fotograma." : "Sin fotograma: se animará solo con referencias y texto."}</span>
+                    {view !== "set" && (
+                      <button className="btn btn--ghost btn--sm" onClick={() => fileRef.current?.click()}>
+                        <Icon name="upload" size={14} /> o sube uno tuyo
+                      </button>
+                    )}
                   </>
                 )}
               </div>
@@ -210,7 +216,7 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
   };
   const [open, setOpen] = useState<Section | null>(null);
   const toggle = (s: Section) => setOpen((o) => (o === s ? null : s));
-  const [models, setModels] = useState({ keyframe: project.settings.imageModel, video: project.settings.videoModel });
+  const [models, setModels] = useState({ set: project.settings.imageModel, keyframe: project.settings.imageModel, video: project.settings.videoModel });
   const model = models[view];
   const [override, setOverride] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -225,7 +231,7 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
   const compiled: Compiled | { error: string } = useMemo(() => {
     try {
       const ctx = buildContext(project, assetMap, shot);
-      return view === "keyframe" ? compileShotImage(ctx, model) : compileShotVideo(ctx, model);
+      return view === "set" ? compileShotSetImage(ctx, model) : view === "keyframe" ? compileShotImage(ctx, model) : compileShotVideo(ctx, model);
     } catch (e) {
       return { error: (e as Error).message };
     }
@@ -234,8 +240,8 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
   const issues = "error" in compiled ? [] : compiled.issues;
   const blocking = blockingIssues(issues);
   const warnings = issues.filter((i) => i.severity !== "info" && !blocking.includes(i));
-  const cost = view === "keyframe" ? (imageModel(model) ? estimateImageCost(imageModel(model)!) : null) : videoModel(model) ? estimateVideoCost(videoModel(model)!, shot.duration) : null;
-  const gen = view === "keyframe" ? shot.keyframe : shot.video;
+  const cost = view !== "video" ? (imageModel(model) ? estimateImageCost(imageModel(model)!) : null) : videoModel(model) ? estimateVideoCost(videoModel(model)!, shot.duration) : null;
+  const gen = view === "set" ? shot.set : view === "keyframe" ? shot.keyframe : shot.video;
   const canGo = !busy && !running(gen) && !("error" in compiled) && (blocking.length === 0 || override !== null);
 
   const go = async () => {
@@ -410,7 +416,7 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
         ) : null}
         <div className="stack-s">
           <select className="select select--sm" style={{ width: "100%" }} value={model} onChange={(e) => setModels((m) => ({ ...m, [view]: e.target.value }))} aria-label="Modelo">
-            {(view === "keyframe" ? IMAGE_MODELS : VIDEO_MODELS).map((m) => (
+            {(view !== "video" ? IMAGE_MODELS : VIDEO_MODELS).map((m) => (
               <option key={m.id} value={m.id}>
                 {m.label}
               </option>
@@ -510,12 +516,12 @@ function PromptDetail({ compiled, shot, view, model, override, setOverride }: { 
   const a = useAssistant();
   const [failed, setFailed] = useState("");
   const text = override ?? compiled.prompt;
-  const models = view === "keyframe" ? IMAGE_MODELS : VIDEO_MODELS;
+  const models = view !== "video" ? IMAGE_MODELS : VIDEO_MODELS;
   const improve = () => {
     const n = String(project.shots.findIndex((s) => s.id === shot.id) + 1).padStart(2, "0");
     const label = models.find((m) => m.id === model)?.label ?? model;
     a.ask(
-      `Mejora el prompt de ${view === "video" ? "vídeo" : "fotograma"} del plano ${n} «${shot.title}» (id ${shot.id}) para ${label} (${model}).` +
+      `Mejora el prompt de ${view === "video" ? "vídeo" : view === "set" ? "decorado" : "fotograma"} del plano ${n} «${shot.title}» (id ${shot.id}) para ${label} (${model}).` +
         (failed.trim() ? ` En la última generación falló esto: ${failed.trim()}.` : "") +
         " Sigue la guía de mejora y aplica los arreglos en los datos del plano.",
     );

@@ -66,7 +66,8 @@ export const IMAGE_MODELS: ImageModel[] = [
     aspects: ["21:9", "1:1", "4:3", "3:2", "2:3", "5:4", "4:5", "3:4", "16:9", "9:16"],
     refsField: "image_urls",
     supportsSeed: false,
-    price: null,
+    // Billed by Krea in HANAMI (18/12): $2.25 for 15 images.
+    price: 0.15,
   },
   {
     id: "google/nano-banana-3",
@@ -90,7 +91,8 @@ export const IMAGE_MODELS: ImageModel[] = [
     size: "width+height",
     refsField: "style_images",
     supportsSeed: true,
-    price: null,
+    // Billed by Krea in HANAMI (18/12): $0.54 for 9 images.
+    price: 0.06,
   },
   {
     // Krea takes Seedream references only as style_images (look, not content), like 5 Pro.

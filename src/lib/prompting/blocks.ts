@@ -15,6 +15,14 @@ export const NO_TEXT_IMAGE =
 export const COMPOSITION =
   "COMPOSITION: a frame from a film, never a poster or a group photo. The camera position, height, angle and direction above are exact; obey them before anything else. People stand at different depths and overlap, never in a flat row facing the lens; nobody looks into the lens or poses for it. Asymmetric balance, with a foreground, a middle ground and a background.";
 
+/** The cast step: the framing already exists, so only the staging rules apply. */
+export const COMPOSITION_CAST =
+  "STAGING: a frame from a film, never a poster or a group photo. People stand at different depths and overlap, never in a flat row facing the lens; nobody looks into the lens or poses for it.";
+
+/** The empty set of a shot: the framing a director of photography would choose, before anyone enters. */
+export const SET_COMPOSITION =
+  "COMPOSITION: the camera position, height, angle and direction above are exact. Compose like a director of photography: asymmetric balance, a foreground element, a middle ground and a background, leading lines into depth, and the space where the action happens left open and readable.";
+
 /** shotcaller slot 3, always third, never with an exception. */
 export const NO_TEXT_VIDEO =
   "NO ON-SCREEN TEXT — CRITICAL: no on-screen text of any kind anywhere in frame at any point. No captions, no subtitles, no burned-in dialogue, no auto-captions, no karaoke text, no lower thirds, no titles, no title cards, no credits, no watermarks, no logos, no timecode, no UI overlays, no social-media overlays, no interface elements. The frame is clean of all overlay graphics from first frame to last.";

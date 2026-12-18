@@ -29,7 +29,8 @@ Las relaciones espaciales (dónde está cada cosa respecto a otra) **no se conse
 GUION
   → BIBLIA         análisis: personajes, localización, atrezo, luz/hora, mapa del lugar, reglas
   → REFERENCIAS    castkit (personajes) · scenecraft (localización y atrezo)
-  → FOTOGRAMAS     un fotograma fijo por plano, compuesto con las referencias (scenecraft)
+  → DECORADO       el lugar vacío desde la cámara del plano, hecho desde la plancha (scenecraft)
+  → FOTOGRAMAS     un fotograma fijo por plano: el reparto metido en su decorado aprobado (scenecraft)
   → QC             revisar cada fotograma contra la biblia antes de animar
   → VÍDEO          cada plano se anima desde SU fotograma (image-to-video), clip a clip
   → QC             fotogramas del clip con ffmpeg, contra la biblia
@@ -99,6 +100,11 @@ Reforzar el texto arregló unas cosas y estropeó otras. Con un fotograma por pl
 ### Imagen: scenecraft (planos y planchas)
 - **Prosa en 5 párrafos:** escena y encuadre · NO ON-SCREEN TEXT · qué viene de cada referencia · luz · acabado.
 - **Sin niebla, rayos ni partículas decorativas.** La atmósfera es densidad del aire que aumenta con la distancia. El vapor solo existe si sale de una fuente visible.
+- **Primero el decorado, luego el reparto.** **[prueba: HANAMI]** Un fotograma generado desde cero tiene que resolver a la vez el lugar, el encuadre, la luz y tres identidades, y el modelo cede en todo: el lugar se reinventaba en cada plano, el encuadre salía centrado y de frente, y la ropa y el pelo derivaban. Ahora va en dos pasos:
+  1. **El decorado:** la plancha del lugar, refotografiada desde la cámara del plano y vacía (`compileShotSet`). Aquí se aprueban el lugar y la composición, con 1 referencia y sin personas que distraigan.
+  2. **El fotograma:** una edición de ese decorado que mete al reparto (*PROTECTED*: el lugar, la cámara, la luz y el grano no se tocan). Las referencias son solo las de las personas y los objetos.
+  Si una identidad sigue derivando, se corrige con una edición de ese plano (`editOf`) que cambie solo a esa persona, con su referencia.
+- **La noche no es un azul uniforme.** **[prueba: HANAMI]** Con solo «luz de luna azul», los planos salieron sintéticos, de un azul eléctrico parejo. La luz de noche lleva fuentes prácticas pequeñas (farolas lejanas de sodio, el resplandor de la ciudad en el cielo, reflejos en la piedra húmeda) y una exposición en clave baja que deja leer las caras.
 - **El plano de cierre o un retoque se hace como edición de otro plano**, con el formato *Target / Change / Protected*, y no como una generación nueva. Así el lugar queda idéntico al píxel. Es lo que permite «regenerar un plano sin romper la coherencia».
 
 ### Vídeo: Seedance 2.x (shotcaller-v2)

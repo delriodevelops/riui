@@ -97,3 +97,20 @@ Prompt de la cara de Marta tras el arreglo:
 - **Arreglo en el motor:** el fotograma abre con la cámara, después la composición y luego la acción. De espaldas manda el panel trasero de la hoja. Fuera las reglas de sonido.
 - **Arreglo en los datos:** cámaras fuera del eje y con algo en primer término (planos 1, 5, 9, 11); el orden en pantalla escrito como «más cerca del canal / de los puestos»; la regla de la biblia dice «grupo suelto a distintas profundidades, nunca en fila».
 - **Seedream 5.5:** existe en Krea (`bytedance/seedream-5-5`) y ya está en el catálogo. Ojo: en Krea, Seedream (5 Pro y 5.5) solo acepta referencias de estilo (`style_images`), no de contenido.
+
+## Día 1, bloque 5: la revisión del usuario y el decorado
+
+- **La revisión, plano a plano:**
+  - **Plano 1:** la ropa y el pelo no son los de las referencias, y el escenario «parecido, pero no el mismo».
+  - **Plano 3:** las de la foto no se parecen en nada.
+  - **Plano 4:** el mejor; solo falta el torii al fondo.
+  - **Plano 5:** el que más respeta todo, pero con una composición «vaga, no parece de película».
+  - **Plano 8:** correcto, pero «como si no hubiese un director de fotografía».
+  - **Planos 9, 10 y 11:** «sintéticos, horribles, sin alma». El lugar, la luz y la atmósfera se van perdiendo de un plano a otro.
+- **La causa de fondo:** cada fotograma se generaba desde cero y tenía que resolver a la vez el lugar, el encuadre, la luz y tres identidades.
+- **El arreglo, un paso nuevo, el decorado:**
+  - Es el lugar vacío desde la cámara del plano, hecho desde la plancha. Se aprueba el encuadre y luego el fotograma mete al reparto como edición de ese decorado.
+  - En la app es una vista nueva, «Decorado», junto a Fotograma y Vídeo (captura 16). En el MCP es `target: "set"`.
+- **La luz:** «solo luz de luna azul» daba el azul eléctrico de CGI. Se añaden prácticos: farolas de sodio lejanas, el resplandor de la ciudad y reflejos en la piedra húmeda.
+- **Precios reales de Krea** (panel de gasto): Nano Banana Pro 2,25 $ por 15 imágenes (0,15 $ cada una), Seedream 5 Pro 0,54 $ por 9 (0,06 $) y el barrido 0,514 $. Ya están en el catálogo y los presupuestos dan cifra.
+- **Gastado hasta ahora:** 3,30 $.

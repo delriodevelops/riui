@@ -5,7 +5,7 @@ import type { AssetRef, Generation, RefRole } from "@/lib/domain/types";
 import { estimateImageCost, estimateVideoCost, imageModel, videoModel } from "@/lib/providers/catalog";
 import { getProvider } from "@/lib/providers/registry";
 import type { InputImage } from "@/lib/providers/types";
-import { blockingIssues, buildContext, compileShotImage, compileShotVideo } from "@/lib/prompting";
+import { blockingIssues, buildContext, compileShotImage, compileShotSetImage, compileShotVideo } from "@/lib/prompting";
 import { compileSweep } from "@/lib/prompting/sweep";
 import {
   BadRequest,
@@ -29,7 +29,7 @@ import {
  */
 
 export type Target =
-  | { type: "shot"; projectId: string; shotId: string; slot: "keyframe" | "video" }
+  | { type: "shot"; projectId: string; shotId: string; slot: "set" | "keyframe" | "video" }
   | { type: "asset"; assetId: string; role: RefRole; view?: string };
 
 interface Record_ {
@@ -77,7 +77,7 @@ async function cacheUploads(provider: string, uploaded: Record<string, string>) 
 export async function startShotGeneration(input: {
   projectId: string;
   shotId: string;
-  slot: "keyframe" | "video";
+  slot: "set" | "keyframe" | "video";
   model?: string;
   promptOverride?: string;
 }): Promise<Generation> {
@@ -88,8 +88,9 @@ export async function startShotGeneration(input: {
   const lib = await getLibrary();
   const ctx = buildContext(project, lib.assets, shot);
 
-  const isImage = input.slot === "keyframe";
-  const compiled = isImage ? compileShotImage(ctx, input.model) : compileShotVideo(ctx, input.model);
+  const isImage = input.slot !== "video";
+  const compiled =
+    input.slot === "set" ? compileShotSetImage(ctx, input.model) : isImage ? compileShotImage(ctx, input.model) : compileShotVideo(ctx, input.model);
   // The linter advises; only what the provider would reject anyway stops here (AGENTS.md §1, law 7).
   const blocking = blockingIssues(compiled.issues);
   if (!input.promptOverride && blocking.length) throw new BadRequest(blocking.map((i) => i.message).join(" "));
@@ -144,7 +145,8 @@ export async function startShotGeneration(input: {
 
   await updateProject(project.id, (p) => {
     const s = p.shots.find((x) => x.id === shot.id)!;
-    if (isImage) {
+    if (input.slot === "set") s.set = generation;
+    else if (isImage) {
       s.keyframe = generation;
       s.approved = false;
     } else s.video = generation;
@@ -282,6 +284,10 @@ async function attach({ generation: g, target }: Record_) {
     await updateProject(target.projectId, (p) => {
       const s = p.shots.find((x) => x.id === target.shotId);
       if (!s) return;
+      if (target.slot === "set") {
+        if (s.set?.id === g.id) s.set = { ...g };
+        return;
+      }
       const current = target.slot === "keyframe" ? s.keyframe : s.video;
       if (current?.id === g.id) {
         if (target.slot === "keyframe") s.keyframe = { ...g };

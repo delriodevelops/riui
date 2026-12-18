@@ -1,6 +1,6 @@
 import type { Asset, Bible, Shot } from "@/lib/domain/types";
 import { lightFor } from "./light";
-import { COMPOSITION, DEFAULT_FINISH, NO_TEXT_IMAGE } from "./blocks";
+import { COMPOSITION, COMPOSITION_CAST, DEFAULT_FINISH, NO_TEXT_IMAGE, SET_COMPOSITION } from "./blocks";
 import {
   absentCharacters,
   assetLine,
@@ -44,6 +44,11 @@ function peopleParagraph(ctx: PromptContext): string {
 /** A still has no sound: rules about audio or music are noise in an image prompt. */
 const SOUND_RULE = /\b(audio|music|sound|diegetic|voice)/i;
 
+/** Bible rules that make sense in a still (no sound). */
+function stillRules(bible: Bible): string {
+  return bible.rules.filter((r) => !SOUND_RULE.test(r)).map(sentence).join(" ");
+}
+
 function lightParagraph(bible: Bible, shot?: Shot, still = false): string {
   const light = lightFor(bible, shot);
   const rules = still ? bible.rules.filter((r) => !SOUND_RULE.test(r)) : bible.rules;
@@ -67,6 +72,25 @@ export function compileKeyframe(ctx: PromptContext): { prompt: string; refs: Ref
       referenceParagraph(refs.slice(1)),
       peopleParagraph(ctx),
       NO_TEXT_IMAGE,
+    );
+    return { prompt, refs };
+  }
+
+  if (ctx.setMediaId && refs[0]?.role === "set") {
+    // Cast onto the approved set: the place and the framing are already fixed in the first image.
+    const timedCast = /\b\d+(?:\.\d+)?\s*s\b/.test(shot.action);
+    const prompt = joinParas(
+      `Edit the first attached image. It is the set of this shot, a ${sizeEn(shot)}, already framed by the camera. Add the people and objects of the shot into it, standing on its ground, at the distances given, lit by its light.`,
+      `IN THE FRAME: ${sentence(shot.action || shot.description)}`,
+      timedCast &&
+        "THE MOMENT: this still is the opening frame of the shot, at 0 s. Everyone is in their starting position and starting pose, already alive, caught mid-breath; none of the timed beats above has happened yet. Exactly one instant is shown.",
+      byKind(ctx, "character").length >= 2 && COMPOSITION_CAST,
+      "PROTECTED: the place and every object already in the first image, the camera position, height and angle, the lens, the framing, the light direction and colour, the grade and the grain stay exactly as they are. Nothing else is added, moved or removed.",
+      NO_TEXT_IMAGE,
+      joinParas(referenceParagraph(refs), peopleParagraph(ctx)).replace(/\n\n/g, " "),
+      stillRules(project.bible),
+      shot.notes && sentence(shot.notes),
+      project.bible.look ? sentence(project.bible.look) : DEFAULT_FINISH,
     );
     return { prompt, refs };
   }
@@ -95,6 +119,35 @@ export function compileKeyframe(ctx: PromptContext): { prompt: string; refs: Ref
     lightParagraph(project.bible, shot, true),
     shot.notes && sentence(shot.notes),
     project.bible.look ? sentence(project.bible.look) : DEFAULT_FINISH,
+  );
+  return { prompt, refs };
+}
+
+/**
+ * The empty set of a shot: the location plate rephotographed from this shot's camera, with nobody
+ * in it. The user approves the place and the composition before the cast is added (compileKeyframe).
+ */
+export function compileShotSet(ctx: PromptContext): { prompt: string; refs: RefSlot[] } {
+  const { shot, project } = ctx;
+  const bible = project.bible;
+  const refs: RefSlot[] = [];
+  const loc = byKind(ctx, "location")[0];
+  const wanted = shot.view === "reverse" ? "reverse" : "plate";
+  const plate = loc?.refs.find((r) => r.role === wanted) ?? loc?.refs.find((r) => r.role === "plate");
+  if (loc && plate)
+    refs.push({ mediaId: plate.mediaId, role: plate.role, assetId: loc.id, scope: `${loc.handle || "the location"}, ${plate.role === "reverse" ? "reverse view" : "master view"} — the real place: its architecture, materials, trees, lights and colours are kept exactly; only the camera moves` });
+  const light = lightFor(bible, shot);
+  const prompt = joinParas(
+    refs.length
+      ? `Rephotograph the place in the attached image from a new camera position, as the empty set of one shot of a film. Nothing in the place changes — the same architecture, materials, trees, lights and colours; only the camera moves.`
+      : `A cinematic still photograph of an empty set: ${loc ? sentence(loc.description) : "the location of the shot"}`,
+    [`Framing: ${sizeEn(shot)}.`, shot.camera && `CAMERA: ${sentence(shot.camera)}`, shot.lens && `Lens: ${sentence(shot.lens)}`].filter(Boolean).join(" "),
+    SET_COMPOSITION,
+    "THE SET IS EMPTY: no people, no animals, no machines, no creatures, no vehicles anywhere in the frame. Only the place.",
+    bible.geography && `The place, fixed in every shot: ${sentence(bible.geography)}`,
+    light && sentence(light),
+    NO_TEXT_IMAGE,
+    bible.look ? sentence(bible.look) : DEFAULT_FINISH,
   );
   return { prompt, refs };
 }

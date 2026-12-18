@@ -24,7 +24,7 @@ interface Ctx {
   reorder: (order: string[]) => Promise<void>;
   patchAsset: (assetId: string, patch: Omit<Partial<Asset>, "voice"> & { voice?: Asset["voice"] | null }) => Promise<void>;
   createAsset: (asset: Partial<Asset> & Pick<Asset, "kind" | "name">) => Promise<Asset | undefined>;
-  generateShot: (shotId: string, slot: "keyframe" | "video", opts?: { model?: string; promptOverride?: string }) => Promise<void>;
+  generateShot: (shotId: string, slot: "set" | "keyframe" | "video", opts?: { model?: string; promptOverride?: string }) => Promise<void>;
   trackAssetGeneration: (g: Generation) => void;
   pendingAssetGens: Record<string, Generation[]>;
   selectedShotId: string | null;
@@ -77,7 +77,7 @@ export function ProjectProvider({ id, children }: { id: string; children: React.
   /* ---- polling of running generations ---- */
   useEffect(() => {
     if (!data) return;
-    const shotGens = data.project.shots.flatMap((s) => [s.keyframe, s.video].filter(running) as Generation[]);
+    const shotGens = data.project.shots.flatMap((s) => [s.set, s.keyframe, s.video].filter(running) as Generation[]);
     const assetGens = Object.values(pendingRef.current).flat();
     if (!shotGens.length && !assetGens.length) return;
     const t = setTimeout(async () => {
@@ -177,7 +177,7 @@ export function ProjectProvider({ id, children }: { id: string; children: React.
       async generateShot(shotId, slot, opts = {}) {
         try {
           await api(`/api/projects/${project.id}/shots/${shotId}/generate`, { body: { slot, ...opts } });
-          toast(slot === "video" ? "Vídeo en cola" : "Fotograma en cola");
+          toast(slot === "video" ? "Vídeo en cola" : slot === "set" ? "Decorado en cola" : "Fotograma en cola");
           await reload();
         } catch (e) {
           fail(e);

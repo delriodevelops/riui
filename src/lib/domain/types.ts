@@ -207,6 +207,12 @@ export interface Shot {
   dialogue: DialogueLine[];
   /** Free-text extra instructions for this shot. */
   notes: string;
+  /**
+   * The empty set seen from this shot's camera, made from the location plate. When it is done,
+   * the keyframe is built as an edit of it that adds the cast: the place and the composition are
+   * fixed before any person enters (HANAMI: fresh keyframes reinvented the place every time).
+   */
+  set?: Generation;
   keyframe?: Generation;
   keyframeVersions: Generation[];
   video?: Generation;

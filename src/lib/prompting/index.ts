@@ -1,6 +1,6 @@
 import type { Asset, Project, Shot } from "@/lib/domain/types";
 import { imageModel, videoModel } from "@/lib/providers/catalog";
-import { compileKeyframe } from "./scenecraft";
+import { compileKeyframe, compileShotSet } from "./scenecraft";
 import { compileHappydirector, compileMagicut, compileMotion, compileShotcaller, speechRefs, videoRefs } from "./video";
 import { lintPrompt, lintShot, type Issue } from "./lint";
 import type { PromptContext, RefSlot } from "./context";
@@ -29,7 +29,7 @@ export function buildContext(project: Project, assets: Asset[] | Record<string, 
   const map = Array.isArray(assets) ? Object.fromEntries(assets.map((a) => [a.id, a])) : assets;
   const base = shot.editOf ? project.shots.find((s) => s.id === shot.editOf) : undefined;
   const resolved = resolveShotMentions(project, map, shot);
-  return { project, assets: map, shot: resolved.shot, editBaseMediaId: base?.keyframe?.mediaId, extraRefs: resolved.extraRefs, unresolvedMentions: resolved.unresolved };
+  return { project, assets: map, shot: resolved.shot, editBaseMediaId: base?.keyframe?.mediaId, setMediaId: shot.set?.status === "done" ? shot.set.mediaId : undefined, extraRefs: resolved.extraRefs, unresolvedMentions: resolved.unresolved };
 }
 
 /** A mention that points at nothing would reach the model as a stray word. */
@@ -52,6 +52,17 @@ export function compileShotImage(ctx: PromptContext, modelId = ctx.project.setti
   const issues = [
     ...mentionIssues(ctx),
     ...lintShot(ctx.shot, ctx.project, ctx.assets, "image"),
+    ...lintPrompt({ prompt, kind: "image", skill: "scenecraft", names: namesOf(ctx), refCount: refs.length, imageModel: model }),
+  ];
+  return { kind: "image", model: modelId, skill: "scenecraft", prompt, refs, refAudios: [], refVideos: [], issues, chars: prompt.length };
+}
+
+/** Compile the empty set of a shot: its location plate rephotographed from the shot's camera. */
+export function compileShotSetImage(ctx: PromptContext, modelId = ctx.project.settings.imageModel): Compiled {
+  const model = imageModel(modelId);
+  const { prompt, refs } = compileShotSet(ctx);
+  const issues: Issue[] = [
+    ...(refs.length ? [] : [{ rule: "set-without-plate", severity: "warning" as const, message: "El lugar de este plano no tiene plancha: el decorado se inventará desde el texto. Genera antes la plancha.", source: "biblia §3" }]),
     ...lintPrompt({ prompt, kind: "image", skill: "scenecraft", names: namesOf(ctx), refCount: refs.length, imageModel: model }),
   ];
   return { kind: "image", model: modelId, skill: "scenecraft", prompt, refs, refAudios: [], refVideos: [], issues, chars: prompt.length };

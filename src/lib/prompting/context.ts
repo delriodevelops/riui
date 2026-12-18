@@ -13,6 +13,8 @@ export interface PromptContext {
   shot: Shot;
   /** Keyframe media id of the shot this one edits, when shot.editOf is set. */
   editBaseMediaId?: string;
+  /** The shot's approved empty set (shot.set), when it is done: the keyframe adds the cast to it. */
+  setMediaId?: string;
   /** References brought in by @mentions of other shots or loose resources (see mentions.ts). */
   extraRefs?: RefSlot[];
   /** @mentions that point at nothing in the project. */
@@ -22,7 +24,7 @@ export interface PromptContext {
 /** One attached image, in the order the prompt refers to it. */
 export interface RefSlot {
   mediaId: string;
-  role: AssetRef["role"] | "edit-base" | "extra";
+  role: AssetRef["role"] | "edit-base" | "set" | "extra";
   assetId?: string;
   /** Shown in the interface for references with no asset ("@plano-2"). */
   label?: string;
@@ -59,6 +61,14 @@ export function shotRefs(ctx: PromptContext): RefSlot[] {
       scope: "the base frame to edit: everything in it stays identical except what CHANGE describes",
     });
   }
+  const onSet = !slots.length && !!ctx.setMediaId;
+  if (onSet) {
+    slots.push({
+      mediaId: ctx.setMediaId!,
+      role: "set",
+      scope: "the set of this shot, already framed by the camera: keep it exactly — the place, every object in it, the camera position, the lens, the framing, the light and the grade; only the people and objects described are added",
+    });
+  }
   const add = (a: Asset, ref: AssetRef, scope: string) => slots.push({ mediaId: ref.mediaId, role: ref.role, assetId: a.id, scope });
   for (const a of byKind(ctx, "character")) {
     const sheet = a.refs.find((r) => r.role === "sheet");
@@ -71,7 +81,7 @@ export function shotRefs(ctx: PromptContext): RefSlot[] {
     if (face) add(a, face, `${handleOf(a)} — only the face, bone structure, skin and hair. Not used: the clothing, the backdrop and the lighting of this image`);
     if (outfit) add(a, outfit, `${handleOf(a)} — only the outfit, garment for garment. Not used: the face, the backdrop and the lighting of this image`);
   }
-  for (const a of byKind(ctx, "location")) {
+  for (const a of onSet ? [] : byKind(ctx, "location")) {
     const wanted = ctx.shot.view === "reverse" ? "reverse" : "plate";
     const ref = a.refs.find((r) => r.role === wanted) ?? a.refs.find((r) => r.role === "plate");
     if (ref) add(a, ref, `${handleOf(a)}, ${ref.role === "reverse" ? "reverse view" : "master view"} — geography, materials, colours and light direction only. Its camera position and framing are never reproduced, and its emptiness is not inherited: people and objects of this shot are placed as described`);

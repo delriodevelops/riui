@@ -220,3 +220,21 @@ test("the reverse plate spells out the mirror: sides swap and the far end goes b
   const master = compileLocationPlate(anden, bible, "master");
   assert.doesNotMatch(master, /REVERSE VIEW/);
 });
+
+test("the set is the plate seen from the shot's camera, empty; the keyframe then adds the cast to it", async () => {
+  const { compileShotSetImage } = await import("@/lib/prompting");
+  const s = shot({ assetIds: ["a_elena", "a_tomas", "a_anden"], camera: "Low angle from 1 m, 2 m left of the axis.", action: "@tomas steps down; @elena turns toward him." });
+  const set = compileShotSetImage(ctx(s));
+  assert.deepEqual(set.refs.map((r) => r.mediaId), ["m_plate"]);
+  assert.match(set.prompt, /CAMERA: Low angle from 1 m/);
+  assert.match(set.prompt, /THE SET IS EMPTY/);
+  assert.doesNotMatch(set.prompt, /steps down/);
+
+  const withSet = { ...s, set: { id: "g1", kind: "image", provider: "mock", model: "m", prompt: "", refs: [], params: {}, status: "done", mediaId: "m_set", createdAt: "" } } as typeof s;
+  const k = compileShotImage(ctx(withSet));
+  assert.equal(k.refs[0].mediaId, "m_set");
+  assert.ok(!k.refs.some((r) => r.mediaId === "m_plate"), "the plate is already inside the set");
+  assert.match(k.prompt, /^Edit the first attached image\. It is the set of this shot/);
+  assert.match(k.prompt, /PROTECTED: the place/);
+  assert.match(k.prompt, /steps down/);
+});

@@ -77,11 +77,11 @@ const GEN_TOOLS = [
   {
     name: "quote_generation",
     description:
-      "Step 1 of 2 to generate. Compiles the prompt with RIUI's engine, lints it and estimates the cost. Spends nothing. target: keyframe | video (shotId), asset_ref (assetId + role face/outfit/sheet/plate/reverse/object/style), sweep (assetId of a location: one 360° pan of the empty place starting on its plate, production bible §9), voice (assetId: character reference clip, voicesheet), line (shotId + index: one dialogue line). model: catalog id (list_models), default the project's. prompt: optional override of the compiled prompt (discouraged). Returns a quoteId to pass to generate after the user agrees.",
+      "Step 1 of 2 to generate. Compiles the prompt with RIUI's engine, lints it and estimates the cost. Spends nothing. target: set (shotId: the empty set from the shot's camera, made from the location plate; approve it, then the keyframe adds the cast onto it so the place and framing stay fixed) | keyframe | video (shotId), asset_ref (assetId + role face/outfit/sheet/plate/reverse/object/style), sweep (assetId of a location: one 360° pan of the empty place starting on its plate, production bible §9), voice (assetId: character reference clip, voicesheet), line (shotId + index: one dialogue line). model: catalog id (list_models), default the project's. prompt: optional override of the compiled prompt (discouraged). Returns a quoteId to pass to generate after the user agrees.",
     inputSchema: withProject({
       required: ["target"],
       properties: {
-        target: { type: "string", enum: ["keyframe", "video", "asset_ref", "sweep", "voice", "line"] },
+        target: { type: "string", enum: ["set", "keyframe", "video", "asset_ref", "sweep", "voice", "line"] },
         shotId: { type: "string", description: "Shot id or @slug" },
         assetId: { type: "string", description: "Asset id or @slug" },
         role: { type: "string", enum: ["face", "outfit", "sheet", "plate", "reverse", "object", "style"] },
