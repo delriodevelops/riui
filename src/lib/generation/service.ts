@@ -6,6 +6,7 @@ import { estimateImageCost, estimateVideoCost, imageModel, videoModel } from "@/
 import { getProvider } from "@/lib/providers/registry";
 import type { InputImage } from "@/lib/providers/types";
 import { blockingIssues, buildContext, compileShotImage, compileShotVideo } from "@/lib/prompting";
+import { compileSweep } from "@/lib/prompting/sweep";
 import {
   BadRequest,
   DATA_DIR,
@@ -44,6 +45,11 @@ async function readAll(): Promise<Record<string, Record_>> {
     return {};
   }
 }
+/** Every generation RIUI has launched (for what was spent and when). */
+export async function allGenerations(): Promise<Generation[]> {
+  return Object.values(await readAll()).map((r) => r.generation);
+}
+
 let chain: Promise<unknown> = Promise.resolve();
 function writeRecord(id: string, rec: Record_ | null) {
   chain = chain.then(async () => {
@@ -179,6 +185,59 @@ export async function startAssetGeneration(input: {
     createdAt: now(),
   };
   await writeRecord(generation.id, { generation, target: { type: "asset", assetId: input.assetId, role: input.role, view: input.view } });
+  return generation;
+}
+
+/* ---------- location sweep (360°) ---------- */
+
+/**
+ * One continuous 360° pan of an empty location, starting on its master plate
+ * (production bible §9). The clip is stored on the asset as its "sweep"
+ * reference; angle plates are taken from it in ./sweep.ts.
+ */
+export async function startSweepGeneration(input: { assetId: string; projectId?: string; model?: string; prompt?: string }): Promise<Generation> {
+  const lib = await getLibrary();
+  const asset = lib.assets.find((a) => a.id === input.assetId);
+  if (!asset || asset.kind !== "location") throw new BadRequest("Solo las localizaciones tienen barrido 360°");
+  const project = input.projectId ? await getProject(input.projectId) : null;
+  const vm = videoModel(input.model ?? project?.settings.videoModel ?? "");
+  if (!vm) throw new BadRequest(`Modelo de vídeo desconocido: ${input.model ?? ""}`);
+  const compiled = compileSweep(asset, vm, project?.bible);
+  const provider = getProvider(vm.provider);
+  if (!provider.available()) throw new BadRequest(`${provider.label} no está configurado: añade su clave en Ajustes`);
+  const prompt = input.prompt?.trim() || compiled.prompt;
+  const startFrame = compiled.startFrame ? await inputImage(compiled.startFrame, provider.id) : undefined;
+  const aspect = project?.settings.aspect ?? "16:9";
+  const resolution = project?.settings.videoResolution ?? vm.resolutions[0];
+  const submitted = await provider.submitVideo({
+    model: vm.id,
+    prompt,
+    startFrame,
+    refs: [],
+    refAudios: [],
+    refVideos: [],
+    duration: compiled.duration,
+    aspect,
+    resolution,
+    draft: project?.settings.draft ?? false,
+    audio: false,
+  });
+  await cacheUploads(provider.id, submitted.uploaded);
+  const generation: Generation = {
+    id: newId("gen"),
+    kind: "video",
+    provider: provider.id,
+    model: vm.id,
+    prompt,
+    refs: [],
+    startFrame: compiled.startFrame,
+    params: { role: "sweep", assetId: asset.id, duration: compiled.duration, resolution },
+    status: "queued",
+    jobId: submitted.jobId,
+    cost: estimateVideoCost(vm, compiled.duration),
+    createdAt: now(),
+  };
+  await writeRecord(generation.id, { generation, target: { type: "asset", assetId: asset.id, role: "sweep", view: "360" } });
   return generation;
 }
 

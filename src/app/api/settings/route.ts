@@ -7,6 +7,7 @@ import { LLM_PROVIDERS, connectionReady } from "@/lib/llm/providers";
 import { LLM_PRESETS, llmPreset, maskKey } from "@/lib/llm/presets";
 import { SECRET_NAMES, llmConnection, readSettings, secret, secretSource, writeSettings } from "@/lib/settings/settings";
 import { BadRequest } from "@/lib/store/store";
+import { getBalances } from "@/lib/generation/budget";
 
 /** What is configured. Never returns keys: only whether each one is present and its last four characters. */
 export async function GET() {
@@ -37,6 +38,7 @@ export async function GET() {
         };
       }),
       models: { image: IMAGE_MODELS, video: VIDEO_MODELS, voice: VOICE_MODELS },
+      balances: await getBalances(),
     };
   });
 }
@@ -54,7 +56,9 @@ const Body = z.object({
     .optional(),
   activeLlm: z.string().optional(),
   /** Generation keys. null removes. */
-  secrets: z.record(z.enum(SECRET_NAMES), z.string().max(500).nullable()).optional(),
+  secrets: z.partialRecord(z.enum(SECRET_NAMES), z.string().max(500).nullable()).optional(),
+  /** Balance entered by hand for providers with no balance API (USD). null removes. */
+  budgets: z.partialRecord(z.enum(["krea"]), z.number().min(0).max(100000).nullable()).optional(),
 });
 
 export async function PUT(req: Request) {
@@ -84,6 +88,11 @@ export async function PUT(req: Request) {
         if (remove && s.activeLlm === id) delete s.activeLlm;
       }
       if (body.activeLlm !== undefined) s.activeLlm = body.activeLlm || undefined;
+      for (const [id, amount] of Object.entries(body.budgets ?? {})) {
+        s.budgets ??= {};
+        if (amount === null || amount === undefined) delete s.budgets[id];
+        else s.budgets[id] = { amount, setAt: new Date().toISOString() };
+      }
       for (const [name, value] of Object.entries(body.secrets ?? {})) {
         if (value?.trim()) s.secrets[name] = value.trim();
         else delete s.secrets[name];

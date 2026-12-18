@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import type { Asset, AssetKind, RefRole } from "@/lib/domain/types";
+import type { Asset, AssetKind, RefRole, Resource } from "@/lib/domain/types";
 import { REF_ROLES_BY_KIND } from "@/lib/domain/types";
-import { IMAGE_MODELS, estimateImageCost, imageModel, VOICE_MODELS } from "@/lib/providers/catalog";
+import { IMAGE_MODELS, estimateImageCost, imageModel, VIDEO_MODELS, videoModel, VOICE_MODELS } from "@/lib/providers/catalog";
+import type { SweepCompiled } from "@/lib/prompting/sweep";
 import type { AssetCompiled } from "@/lib/prompting/assets";
 import type { Generation } from "@/lib/domain/types";
 import { api, mediaUrl, money, uploadFile } from "./api";
@@ -21,6 +22,7 @@ const ROLE: Record<RefRole, { label: string; help: string }> = {
   reverse: { label: "Contraplano", help: "El mismo lugar visto desde el lado contrario." },
   object: { label: "Objeto", help: "El objeto sobre gris; la escala va en texto." },
   style: { label: "Estilo", help: "Solo color y grano. Se sube, no se genera." },
+  sweep: { label: "Barrido 360°", help: "Un giro completo por el lugar vacío. De él salen las planchas de cada ángulo." },
 };
 
 /**
@@ -37,6 +39,7 @@ export function AssetEditor({
   pending = [],
   onRemove,
   removeLabel = "Quitar del proyecto",
+  sweep,
 }: {
   asset: Asset;
   onPatch: (patch: Omit<Partial<Asset>, "voice"> & { voice?: Asset["voice"] | null }) => Promise<void> | void;
@@ -46,6 +49,8 @@ export function AssetEditor({
   pending?: Generation[];
   onRemove?: () => void;
   removeLabel?: string;
+  /** Locations inside a project: the 360° sweep and the angle plates taken from it. */
+  sweep?: { videoModel: string; angles: Resource[]; reload: () => Promise<void> };
 }) {
   const toast = useToast();
   const [genRole, setGenRole] = useState<RefRole | null>(null);
@@ -98,6 +103,9 @@ export function AssetEditor({
           </div>
           <span className="hint">{asset.kind === "character" ? "En orden: cara, vestuario y hoja. Los planos usan la hoja." : asset.kind === "location" ? "La plancha fija el lugar; el contraplano, el lado contrario." : "Sobre gris neutro; la escala va en texto."}</span>
         </div>
+        {asset.kind === "location" && projectId && sweep && (
+          <SweepCard asset={asset} projectId={projectId} {...sweep} busy={pending.some((g) => (g.params as { role?: string }).role === "sweep")} onStarted={onGenerated} onPatch={onPatch} />
+        )}
         <Field label="Cómo es" hint="En inglés. Lo visible, igual en todos los planos. Sin nombres ni edades.">
           <TextArea value={asset.description} onCommit={(description) => onPatch({ description })} rows={4} />
         </Field>
@@ -175,6 +183,220 @@ function Slot({ role, mediaId, busy, canGenerate, onUpload, onGenerate, onClear 
   );
 }
 
+/**
+ * The 360° sweep (production bible §9): one pan around the empty place,
+ * starting on its plate. Its frames become angle plates with their own @slug,
+ * and the 180° one can be the reverse plate.
+ */
+function SweepCard({
+  asset,
+  projectId,
+  videoModel: defaultModel,
+  angles,
+  reload,
+  busy,
+  onStarted,
+  onPatch,
+}: {
+  asset: Asset;
+  projectId: string;
+  videoModel: string;
+  angles: Resource[];
+  reload: () => Promise<void>;
+  busy: boolean;
+  onStarted: (g: Generation) => void;
+  onPatch: (patch: Partial<Asset>) => Promise<void> | void;
+}) {
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [working, setWorking] = useState(false);
+  const sweepRef = asset.refs.find((r) => r.role === "sweep");
+  const plate = asset.refs.find((r) => r.role === "plate");
+  const reverse = asset.refs.find((r) => r.role === "reverse");
+
+  const takeAngles = async () => {
+    setWorking(true);
+    try {
+      const r = await api<{ resources: Resource[] }>(`/api/library/${asset.id}/sweep/angles`, { body: { projectId } });
+      await reload();
+      toast(`${r.resources.length} ángulos guardados con su @`, "ok");
+    } catch (e) {
+      toast((e as Error).message, "err");
+    } finally {
+      setWorking(false);
+    }
+  };
+  const asReverse = async (mediaId: string) => {
+    await onPatch({ refs: [{ role: "reverse", mediaId, view: "reverse" }, ...asset.refs.filter((r) => r.role !== "reverse")] });
+    toast("Contraplano actualizado", "ok");
+  };
+
+  const fileRef = useRef<HTMLInputElement>(null);
+  const upload = async (file: File) => {
+    setWorking(true);
+    try {
+      const m = await uploadFile(file);
+      if (!m.mime.startsWith("video/")) throw new Error("Sube un vídeo (mp4, mov, webm)");
+      await onPatch({ refs: [{ role: "sweep", mediaId: m.id, view: "360" }, ...asset.refs.filter((r) => r.role !== "sweep")] });
+      toast("Barrido subido. Saca los ángulos.", "ok");
+    } catch (e) {
+      toast((e as Error).message, "err");
+    } finally {
+      setWorking(false);
+    }
+  };
+  const uploadButton = (
+    <button className="btn btn--ghost btn--sm" onClick={() => fileRef.current?.click()} disabled={working} title="Vídeo hecho fuera, por ejemplo en ElevenLabs con el prompt del barrido y la plancha como primer fotograma">
+      <Icon name="upload" size={13} /> Subir vídeo
+    </button>
+  );
+
+  const sorted = [...angles].sort((a, b) => (a.sweep?.angle ?? 0) - (b.sweep?.angle ?? 0));
+  return (
+    <div className="field sweep">
+      <input
+        ref={fileRef}
+        type="file"
+        accept="video/*"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) upload(f);
+        }}
+      />
+      <span className="label">
+        Barrido 360°
+        {sweepRef && !busy && (
+          <span className="row" style={{ gap: 2 }}>
+            {uploadButton}
+            <button className="btn btn--ghost btn--sm" onClick={() => setOpen(true)}>
+              Repetir
+            </button>
+          </span>
+        )}
+      </span>
+      {busy ? (
+        <div className="sweep__empty row muted">
+          <span className="spinner" /> Generando el barrido…
+        </div>
+      ) : sweepRef ? (
+        <>
+          <video className="sweep__video" src={mediaUrl(sweepRef.mediaId)} controls muted loop playsInline preload="metadata" />
+          {sorted.length ? (
+            <div className="sweep__angles">
+              {sorted.map((r) => (
+                <figure key={r.id} className={reverse?.mediaId === r.mediaId ? "is-reverse" : ""}>
+                  <img src={mediaUrl(r.mediaId)} alt={r.name} />
+                  <figcaption>
+                    <code className="mono">@{r.slug}</code>
+                    {reverse?.mediaId === r.mediaId ? (
+                      <span className="hint">contraplano</span>
+                    ) : (
+                      <button className="btn btn--ghost btn--sm" onClick={() => asReverse(r.mediaId)} title="Usar como contraplano del lugar">
+                        Contraplano
+                      </button>
+                    )}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          ) : null}
+          <div className="row">
+            <button className="btn btn--sm" onClick={takeAngles} disabled={working}>
+              {working ? <span className="spinner" /> : null} {sorted.length ? "Volver a sacar los ángulos" : "Sacar 8 ángulos"}
+            </button>
+            <span className="hint">Gratis. Cada ángulo queda con su @ para usarlo en cualquier plano.</span>
+          </div>
+        </>
+      ) : (
+        <div className="sweep__empty">
+          <p className="hint" style={{ margin: 0 }}>
+            Un giro completo por el lugar vacío, en un solo vídeo. De él salen las planchas de cada ángulo: así el contraplano y los planos laterales son el mismo sitio, no uno parecido.
+          </p>
+          <div className="row">
+            <button className="btn btn--sm" onClick={() => setOpen(true)} disabled={!plate} title={plate ? "" : "Primero la plancha"}>
+              <Icon name="sparkle" size={13} /> Generar barrido
+            </button>
+            {uploadButton}
+          </div>
+          {!plate && <span className="hint">Primero la plancha: el giro empieza en ella.</span>}
+        </div>
+      )}
+      {open && <GenerateSweep asset={asset} projectId={projectId} defaultModel={defaultModel} onClose={() => setOpen(false)} onStarted={(g) => { onStarted(g); setOpen(false); }} />}
+    </div>
+  );
+}
+
+function GenerateSweep({ asset, projectId, defaultModel, onClose, onStarted }: { asset: Asset; projectId: string; defaultModel: string; onClose: () => void; onStarted: (g: Generation) => void }) {
+  const toast = useToast();
+  const [model, setModel] = useState(defaultModel);
+  const [compiled, setCompiled] = useState<(SweepCompiled & { cost: number | null }) | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    setCompiled(null);
+    api<SweepCompiled & { cost: number | null }>(`/api/library/${asset.id}/sweep`, { body: { projectId, model, preview: true } })
+      .then(setCompiled)
+      .catch((e) => toast((e as Error).message, "err"));
+  }, [asset.id, projectId, model]); // eslint-disable-line react-hooks/exhaustive-deps
+  const m = videoModel(model);
+  const go = async () => {
+    setBusy(true);
+    try {
+      const g = await api<Generation>(`/api/library/${asset.id}/sweep`, { body: { projectId, model } });
+      toast("Barrido en cola");
+      onStarted(g);
+    } catch (e) {
+      toast((e as Error).message, "err");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      open
+      title={`Barrido 360° · ${asset.name}`}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn btn--ghost" onClick={onClose}>
+            Cancelar
+          </button>
+          <button className="btn btn--primary" onClick={go} disabled={busy || !compiled}>
+            {busy ? <span className="spinner" /> : <Icon name="sparkle" size={14} />} Generar <span className="cost">{money(compiled?.cost ?? null)}</span>
+          </button>
+        </>
+      }
+    >
+      <Field label="Modelo de vídeo" hint={m?.bestFor}>
+        <select className="select" value={model} onChange={(e) => setModel(e.target.value)}>
+          {VIDEO_MODELS.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.label}
+            </option>
+          ))}
+        </select>
+      </Field>
+      {!compiled ? (
+        <div className="row muted">
+          <span className="spinner" /> Compilando…
+        </div>
+      ) : (
+        <>
+          <div className="row">
+            <span className="badge badge--accent">{compiled.duration} s · empieza en la plancha</span>
+            <span className="spacer" />
+            <Copy text={compiled.prompt} />
+          </div>
+          <Issues issues={compiled.issues} />
+          <textarea className="textarea textarea--mono" rows={10} value={compiled.prompt} readOnly />
+          <ElsewhereHint items={compiled.startFrame ? [{ id: compiled.startFrame, label: "primer fotograma" }] : []} what="la plancha como primer fotograma" upload="«Subir vídeo» en Barrido 360°" />
+        </>
+      )}
+    </Modal>
+  );
+}
+
 function GenerateRef({ asset, role, projectId, defaultModel, onClose, onStarted }: { asset: Asset; role: RefRole; projectId?: string; defaultModel: string; onClose: () => void; onStarted: (g: Generation) => void }) {
   const toast = useToast();
   const [model, setModel] = useState(defaultModel);
@@ -242,20 +464,9 @@ function GenerateRef({ asset, role, projectId, defaultModel, onClose, onStarted 
             <span className="spacer" />
             <Copy text={prompt} />
           </div>
-          {compiled.refs.length > 0 && (
-            <div className="refs">
-              {compiled.refs.map((id, i) => (
-                <div className="ref" key={id}>
-                  <div className="ref__img">
-                    <Thumb id={id} />
-                  </div>
-                  <span>imagen {i + 1}</span>
-                </div>
-              ))}
-            </div>
-          )}
           <Issues issues={compiled.issues} />
           <textarea className="textarea textarea--mono" rows={10} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+          <ElsewhereHint items={compiled.refs.map((id, i) => ({ id, label: `imagen ${i + 1}` }))} what={compiled.refs.length ? "estas imágenes en este orden" : "nada más (va solo con texto)"} upload="el botón de subir de esta referencia" />
         </>
       )}
     </Modal>
@@ -267,11 +478,13 @@ function VoiceCard({ asset, onPatch }: { asset: Asset; onPatch: (patch: { voice?
   const [busy, setBusy] = useState(false);
   const v = asset.voice ?? { provider: "elevenlabs", design: "", sample: "" };
   const set = (patch: Partial<NonNullable<Asset["voice"]>>) => onPatch({ voice: { ...v, ...patch } });
-  const generate = async () => {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const generate = async (file?: File) => {
     setBusy(true);
     try {
-      await api(`/api/library/${asset.id}/voice`, { body: {} });
-      toast("Voz y vídeo de voz listos", "ok");
+      const body = file ? { mediaId: (await uploadFile(file)).id } : {};
+      await api(`/api/library/${asset.id}/voice`, { body });
+      toast(file ? "Clip subido y vídeo de voz listo" : "Voz y vídeo de voz listos", "ok");
       window.location.reload();
     } catch (e) {
       toast((e as Error).message, "err");
@@ -298,11 +511,16 @@ function VoiceCard({ asset, onPatch }: { asset: Asset; onPatch: (patch: { voice?
             {v.videoMediaId && <span className="hint">Vídeo de voz listo (fondo negro, segundos enteros): se adjunta como @video en los planos con diálogo.</span>}
           </div>
         )}
-        <div>
-          <button className="btn" onClick={generate} disabled={busy || !v.sample.trim()}>
+        <div className="row">
+          <button className="btn" onClick={() => generate()} disabled={busy || !v.sample.trim()}>
             {busy ? <span className="spinner" /> : <Icon name="mic" size={14} />} {v.clipMediaId ? "Regenerar voz" : "Generar voz"}
           </button>
+          <button className="btn btn--ghost" onClick={() => fileRef.current?.click()} disabled={busy} title="Clip hecho fuera, por ejemplo en la web de ElevenLabs con la voz diseñada y la frase de muestra">
+            <Icon name="upload" size={14} /> Subir clip
+          </button>
+          <input ref={fileRef} type="file" accept="audio/*" hidden onChange={(e) => e.target.files?.[0] && generate(e.target.files[0])} />
         </div>
+        <span className="hint">¿Sin API? Diseña la voz en ElevenLabs con el texto de arriba, haz que lea la frase de muestra y sube el mp3: RIUI hace el vídeo de voz.</span>
       </div>
     </>
   );
@@ -348,3 +566,28 @@ export function AssetCard({ asset, selected, onClick }: { asset: Asset; selected
   );
 }
 
+
+/**
+ * For people who generate in another app (e.g. ElevenLabs on the web, no API):
+ * the compiled prompt is copied above; this lists the reference files to attach
+ * there, downloadable, and where to bring the result back.
+ */
+export function ElsewhereHint({ items, what, upload }: { items: { id: string; label: string }[]; what: string; upload: string }) {
+  return (
+    <div className="elsewhere">
+      <span className="hint">
+        <b>¿Lo generas fuera (por ejemplo, en ElevenLabs)?</b> Copia el prompt, adjunta {what} y trae el resultado con {upload}.
+      </span>
+      {items.length > 0 && (
+        <div className="elsewhere__refs">
+          {items.map(({ id, label }) => (
+            <a key={id} href={mediaUrl(id)} download className="elsewhere__ref" title="Descargar">
+              <img src={mediaUrl(id)} alt="" />
+              <span className="mono">{label}</span>
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

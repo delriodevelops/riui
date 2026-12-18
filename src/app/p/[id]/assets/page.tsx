@@ -14,7 +14,7 @@ import { ResourceEditor } from "@/components/resource-editor";
 import { Dropzone, stageText, useIntake } from "@/components/intake";
 
 const KINDS: AssetKind[] = ["character", "location", "prop", "style"];
-const ROLE_LABEL: Record<RefRole, string> = { face: "cara", outfit: "vestuario", sheet: "hoja", plate: "plancha", reverse: "contraplano", object: "objeto", style: "estilo" };
+const ROLE_LABEL: Record<RefRole, string> = { face: "cara", outfit: "vestuario", sheet: "hoja", plate: "plancha", reverse: "contraplano", object: "objeto", style: "estilo", sweep: "barrido 360°" };
 
 type Tab = "cast" | "gallery";
 type Filter = "all" | "loose" | "cast" | "shots";
@@ -82,7 +82,7 @@ export default function ResourcesPage() {
     for (const r of project.resources)
       out.push({ key: r.id, mediaId: r.mediaId, type: r.type, slug: r.slug, title: r.name, sub: r.note ? "Material" : "Material · sin describir", filter: "loose", open: { resource: r.id } });
     for (const x of projectAssets) {
-      for (const ref of x.refs) out.push({ key: `${x.id}-${ref.role}`, mediaId: ref.mediaId, type: "image", slug: x.slug, title: x.name, sub: `${KIND_LABEL[x.kind]} · ${ROLE_LABEL[ref.role]}`, filter: "cast", open: { asset: x.id } });
+      for (const ref of x.refs) out.push({ key: `${x.id}-${ref.role}`, mediaId: ref.mediaId, type: ref.role === "sweep" ? "video" : "image", slug: x.slug, title: x.name, sub: `${KIND_LABEL[x.kind]} · ${ROLE_LABEL[ref.role]}`, filter: "cast", open: { asset: x.id } });
       if (x.voice?.clipMediaId) out.push({ key: `${x.id}-voice`, mediaId: x.voice.clipMediaId, type: "audio", slug: x.slug, title: x.name, sub: "Voz", filter: "cast", open: { asset: x.id } });
     }
     project.shots.forEach((s, i) => {
@@ -244,6 +244,7 @@ export default function ResourcesPage() {
             onPatch={(p) => patchAsset(current.id, p)}
             onGenerated={trackAssetGeneration}
             pending={pendingAssetGens[current.id]}
+            sweep={{ videoModel: project.settings.videoModel, angles: project.resources.filter((r) => r.sweep?.assetId === current.id), reload: ctx.reload }}
             onRemove={() => {
               patchProject({ assetIds: project.assetIds.filter((x) => x !== current.id) });
               setSelected(null);

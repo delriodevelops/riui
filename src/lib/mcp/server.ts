@@ -9,6 +9,9 @@ import { runIntake } from "@/lib/intake/intake";
 import { createProject, getLibrary, getProject, listProjects, saveMedia } from "@/lib/store/store";
 import { SKILLS, productionBible, promptGuide, readSkill } from "@/lib/assistant/knowledge";
 import { generate, generationStatus, quoteGeneration } from "./generate";
+import { extractSweepAngles, useAngleAsReverse } from "@/lib/generation/sweep";
+import { projectEstimate } from "@/lib/generation/project-estimate";
+import { resolveIds } from "@/lib/assistant/assistant";
 
 /**
  * RIUI as an MCP server (Streamable HTTP, JSON responses). Any MCP client —
@@ -30,7 +33,7 @@ const INSTRUCTIONS = `RIUI turns an idea or a script into a coherent storyboard 
 Start with list_projects, then get_project. get_todo says what is missing, in order. add_files drops local files into a project and lets RIUI's language model sort them.
 Text that goes to image/video models (asset descriptions, action, camera, bible) is written in English, with no character names or ages. Dialogue stays in its original language.
 Craft: read the resources riui://bible (production bible: what makes shots coherent) and riui://skills/<id> before writing prompts or descriptions, and riui://prompt-guide before improving a prompt. Prompts are always compiled by RIUI from the data: improve the data (action, camera, bible, asset descriptions), not the compiled text.
-Generating costs the user money. Always two steps: quote_generation (compiles, lints and prices; nothing is spent) → show the user what, the prompt and the estimated cost and ask → only after an explicit yes, generate with the quoteId → generation_status until done. Never chain quote and generate without the user's answer in between. Recommended order (law 6): character face → outfit → sheet; location plate; voice for characters who speak; then each shot's keyframe, the user approves it in the app, then its video.`;
+Generating costs the user money. Always two steps: quote_generation (compiles, lints and prices; nothing is spent) → show the user what, the prompt and the estimated cost and ask → only after an explicit yes, generate with the quoteId → generation_status until done. Never chain quote and generate without the user's answer in between. estimate_project gives the whole remaining cost and what each account's balance covers: check it before a batch and adapt (cheaper model, key shots first) when it does not fit. Recommended order (law 6): character face → outfit → sheet; location plate, then its 360° sweep (target sweep) and take_sweep_angles so every axis is the same place; voice for characters who speak; then each shot's keyframe, the user approves it in the app, then its video.`;
 
 const str = { type: "string" };
 const withProject = (schema: Record<string, unknown>) => {
@@ -74,11 +77,11 @@ const GEN_TOOLS = [
   {
     name: "quote_generation",
     description:
-      "Step 1 of 2 to generate. Compiles the prompt with RIUI's engine, lints it and estimates the cost. Spends nothing. target: keyframe | video (shotId), asset_ref (assetId + role face/outfit/sheet/plate/reverse/object/style), voice (assetId: character reference clip, voicesheet), line (shotId + index: one dialogue line). model: catalog id (list_models), default the project's. prompt: optional override of the compiled prompt (discouraged). Returns a quoteId to pass to generate after the user agrees.",
+      "Step 1 of 2 to generate. Compiles the prompt with RIUI's engine, lints it and estimates the cost. Spends nothing. target: keyframe | video (shotId), asset_ref (assetId + role face/outfit/sheet/plate/reverse/object/style), sweep (assetId of a location: one 360° pan of the empty place starting on its plate, production bible §9), voice (assetId: character reference clip, voicesheet), line (shotId + index: one dialogue line). model: catalog id (list_models), default the project's. prompt: optional override of the compiled prompt (discouraged). Returns a quoteId to pass to generate after the user agrees.",
     inputSchema: withProject({
       required: ["target"],
       properties: {
-        target: { type: "string", enum: ["keyframe", "video", "asset_ref", "voice", "line"] },
+        target: { type: "string", enum: ["keyframe", "video", "asset_ref", "sweep", "voice", "line"] },
         shotId: { type: "string", description: "Shot id or @slug" },
         assetId: { type: "string", description: "Asset id or @slug" },
         role: { type: "string", enum: ["face", "outfit", "sheet", "plate", "reverse", "object", "style"] },
@@ -92,6 +95,16 @@ const GEN_TOOLS = [
     name: "generate",
     description: "Step 2 of 2. Spends money: call it ONLY after showing the user the quote (what, prompt, estimated cost) and getting an explicit yes. Takes the quoteId from quote_generation (valid 15 minutes, single use; refused if the project changed since).",
     inputSchema: { type: "object", required: ["quoteId"], properties: { quoteId: str } },
+  },
+  {
+    name: "estimate_project",
+    description: "Free, spends nothing. Everything still to generate in the project (missing refs, sweeps, keyframes, videos, voices and lines) with its estimated cost from the catalogue, the balance left in each account (ElevenLabs read live; Krea as entered in Ajustes minus what RIUI launched since) and, per provider, whether it fits, what it covers in production order and what would make the rest fit. Use it to plan before quoting, and to choose cheaper models or key shots when the balance is short.",
+    inputSchema: withProject({}),
+  },
+  {
+    name: "take_sweep_angles",
+    description: "Free (ffmpeg). From a location's finished 360° sweep, save 8 angle plates (every 45°, clockwise from the master view) as project resources with their own @slug (e.g. @paseo-del-canal-180). Mention one in a shot's action or camera to give that shot the exact axis of the same place. use_as_reverse: angle to set as the location's reverse plate (usually 180).",
+    inputSchema: withProject({ required: ["assetId"], properties: { assetId: { type: "string", description: "Location id or @slug" }, use_as_reverse: { type: "number" } } }),
   },
   {
     name: "generation_status",
@@ -177,6 +190,17 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<un
   switch (name) {
     case "quote_generation":
       return quoteGeneration(args);
+    case "estimate_project": {
+      const e = await projectEstimate(projectId);
+      return { totals: e.totals, lines: e.lines, balances: e.balances, plans: e.plans };
+    }
+    case "take_sweep_angles": {
+      const a = z.object({ assetId: z.string(), use_as_reverse: z.number().optional() }).parse(await resolveIds(projectId, args));
+      const resources = await extractSweepAngles(projectId, a.assetId);
+      const rev = a.use_as_reverse !== undefined ? resources.find((r) => r.sweep?.angle === a.use_as_reverse) : undefined;
+      if (rev) await useAngleAsReverse(a.assetId, rev.mediaId);
+      return { angles: resources.map((r) => ({ slug: `@${r.slug}`, angle: r.sweep?.angle, name: r.name })), reverse: rev ? `@${rev.slug}` : undefined };
+    }
     case "get_todo": {
       const lib = await getLibrary();
       return todos(project, Object.fromEntries(lib.assets.map((a) => [a.id, a]))).map(({ title, why, section, assetId, shotId }) => ({ title, why, section, assetId, shotId }));

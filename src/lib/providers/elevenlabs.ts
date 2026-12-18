@@ -24,4 +24,20 @@ export const elevenlabsVoice: VoiceProvider = {
     if (!res.ok) throw new Error(`ElevenLabs ${res.status}: ${(await res.text()).slice(0, 300)}`);
     return { bytes: Buffer.from(await res.arrayBuffer()), mime: "audio/mpeg" };
   },
+  /** GET /v1/user/subscription: credits left this period and when they renew. Read-only, free. */
+  async balance() {
+    const res = await fetch("https://api.elevenlabs.io/v1/user/subscription", { headers: { "xi-api-key": key() }, cache: "no-store" });
+    if (!res.ok) throw new Error(`ElevenLabs ${res.status}`);
+    const s = (await res.json()) as { tier?: string; character_count: number; character_limit: number; next_character_count_reset_unix?: number; pending_change?: { kind?: string; timestamp_seconds?: number } | null };
+    const notes = [s.tier ? `plan ${s.tier}` : ""];
+    if (s.pending_change?.kind === "cancellation" && s.pending_change.timestamp_seconds)
+      notes.push(`cancelación programada el ${new Date(s.pending_change.timestamp_seconds * 1000).toLocaleDateString("es")}`);
+    return {
+      unit: "credits" as const,
+      remaining: Math.max(0, s.character_limit - s.character_count),
+      limit: s.character_limit,
+      resetsAt: s.next_character_count_reset_unix ? new Date(s.next_character_count_reset_unix * 1000).toISOString() : undefined,
+      note: notes.filter(Boolean).join(" · "),
+    };
+  },
 };

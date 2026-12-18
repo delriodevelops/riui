@@ -30,6 +30,79 @@ interface S {
   llms: Llm[];
   activeLlm: string | null;
   models: { image: { id: string; label: string; provider: string; bestFor: string }[]; video: { id: string; label: string; provider: string; bestFor: string; skill: string }[] };
+  balances: Balance[];
+}
+interface Balance {
+  provider: string;
+  label: string;
+  unit: "usd" | "credits";
+  remaining: number | null;
+  limit?: number;
+  resetsAt?: string;
+  source: "live" | "manual" | "none";
+  spent?: number;
+  note?: string;
+}
+
+const PROVIDER_OF: Record<string, string> = { KREA_API_KEY: "krea", ELEVENLABS_API_KEY: "elevenlabs" };
+const fmt = (b: Balance, n: number) => (b.unit === "usd" ? `$${n.toLocaleString("es", { maximumFractionDigits: 2 })}` : `${n.toLocaleString("es")} créditos`);
+
+/** What is left in the account: live from the provider, or entered here and counted down by RIUI. */
+function BalanceLine({ b, onSaved }: { b: Balance; onSaved: () => void }) {
+  const toast = useToast();
+  const [amount, setAmount] = useState("");
+  const manual = b.provider === "krea";
+  const valid = amount.trim() !== "" && Number(amount) >= 0;
+  const save = async (v: number | null) => {
+    try {
+      await api("/api/settings", { method: "PUT", body: { budgets: { [b.provider]: v } } });
+      setAmount("");
+      onSaved();
+      toast(v === null ? "Saldo borrado" : "Saldo apuntado");
+    } catch (e) {
+      toast((e as Error).message, "err");
+    }
+  };
+  return (
+    <div className="balance">
+      <div className="row">
+        <span className="label" style={{ margin: 0 }}>Saldo</span>
+        {b.remaining !== null ? (
+          <b className="mono">
+            {fmt(b, b.remaining)}
+            {b.limit ? <span className="hint"> de {fmt(b, b.limit)}</span> : null}
+          </b>
+        ) : (
+          <span className="hint">desconocido</span>
+        )}
+        <span className="spacer" />
+        {b.source === "live" && <span className="badge">en vivo</span>}
+        {b.source === "manual" && <span className="badge">apuntado</span>}
+      </div>
+      {b.note && (
+        <span className="hint">
+          {b.note}
+          {b.resetsAt ? ` · se renueva el ${new Date(b.resetsAt).toLocaleDateString("es")}` : ""}
+        </span>
+      )}
+      {manual && (
+        <div className="row">
+          <input
+            className="input mono"
+            inputMode="decimal"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value.replace(",", "."))}
+            placeholder={b.source === "manual" ? "Escribe el saldo actual para corregirlo" : "Saldo de la API en dólares (krea.ai/app/api)"}
+            aria-label={`Saldo de ${b.label} en dólares`}
+            onKeyDown={(e) => e.key === "Enter" && valid && save(Number(amount))}
+          />
+          <button className="btn btn--sm" onClick={() => save(Number(amount))} disabled={!valid}>
+            Apuntar
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 const SECRET_INFO: Record<string, { label: string; what: string; url: string }> = {
@@ -174,7 +247,7 @@ function LlmEditor({ llm, active, onSaved }: { llm: Llm; active: boolean; onSave
   );
 }
 
-function SecretRow({ s, onSaved }: { s: S["secrets"][number]; onSaved: () => void }) {
+function SecretRow({ s, balance, onSaved }: { s: S["secrets"][number]; balance?: Balance; onSaved: () => void }) {
   const toast = useToast();
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
@@ -225,6 +298,7 @@ function SecretRow({ s, onSaved }: { s: S["secrets"][number]; onSaved: () => voi
           </button>
         )}
       </div>
+      {s.hasKey && balance && <BalanceLine b={balance} onSaved={onSaved} />}
     </div>
   );
 }
@@ -306,7 +380,7 @@ export default function SettingsPage() {
               <div className="card">
                 <div className="card__head"><h3>Imagen, vídeo y voz</h3></div>
                 <div className="card__body stack" style={{ paddingTop: 0 }}>
-                  {s.secrets.map((x) => <SecretRow key={x.name} s={x} onSaved={load} />)}
+                  {s.secrets.map((x) => <SecretRow key={x.name} s={x} balance={s.balances.find((b) => b.provider === PROVIDER_OF[x.name])} onSaved={load} />)}
                   <span className="hint">Sin claves funciona el proveedor de prueba (imágenes de muestra, gratis) para enseñar el flujo.</span>
                 </div>
               </div>

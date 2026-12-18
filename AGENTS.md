@@ -57,6 +57,9 @@ src/
                           reparte con UNA llamada al LLM en assets, recursos, biblia, guion y planos.
     generation/           Orquestación: compilar → subir referencias → lanzar → sondear → guardar.
                           voice.ts: voz del personaje y frases de diálogo (voicesheet).
+                          sweep.ts: barrido 360° de un lugar → 8 ángulos como recursos con su @.
+                          estimate.ts + budget.ts: lo que falta por generar y su coste frente al saldo
+                          de cada cuenta (en vivo si el proveedor lo da; si no, apuntado en Ajustes).
 skills/                   Skills copiadas tal cual.
 docs/                     Visión, biblia de producción, decisiones.
 seed/                     Proyecto de ejemplo EL ANDÉN (datos + referencias).

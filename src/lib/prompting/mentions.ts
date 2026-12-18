@@ -50,8 +50,11 @@ export function resolveShotMentions(project: Project, assets: Record<string, Ass
     } else {
       const r = hit.resource;
       const what = r.note.trim().replace(/\.$/, "") || "the element shown in the extra reference";
-      if (r.type === "image" && !extraRefs.some((x) => x.mediaId === r.mediaId))
-        extraRefs.push({ mediaId: r.mediaId, role: "extra", label: `@${slug}`, scope: `${what} — use what it shows; not its backdrop, framing or lighting` });
+      // An angle plate from a 360° sweep is a place: it gives geography, like a plate, never its framing.
+      const scope = r.sweep
+        ? `${what} — geography, materials, colours and light direction for this axis only. Its framing is never reproduced and its emptiness is not inherited: people and objects of this shot are placed as described`
+        : `${what} — use what it shows; not its backdrop, framing or lighting`;
+      if (r.type === "image" && !extraRefs.some((x) => x.mediaId === r.mediaId)) extraRefs.push({ mediaId: r.mediaId, role: "extra", label: `@${slug}`, scope });
       text.set(slug, what);
     }
   }

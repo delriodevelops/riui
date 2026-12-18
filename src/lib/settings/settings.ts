@@ -23,6 +23,11 @@ export interface Settings {
   llms: Record<string, LLMConnection>;
   /** Language model provider the assistant and the intake use by default. */
   activeLlm?: string;
+  /**
+   * Balances entered by hand for providers with no balance API (Krea): the
+   * amount and when it was entered. RIUI subtracts what it spent since.
+   */
+  budgets?: Record<string, { amount: number; setAt: string }>;
 }
 
 /** Secrets that can be set from Ajustes, besides the language models. */
@@ -45,7 +50,7 @@ export function readSettings(): Settings {
   if (cache?.mtime === mtime) return cache.value;
   try {
     const raw = JSON.parse(readFileSync(FILE, "utf8")) as Partial<Settings>;
-    const value: Settings = { secrets: raw.secrets ?? {}, llms: raw.llms ?? {}, activeLlm: raw.activeLlm };
+    const value: Settings = { secrets: raw.secrets ?? {}, llms: raw.llms ?? {}, activeLlm: raw.activeLlm, budgets: raw.budgets };
     cache = { mtime, value };
     return value;
   } catch {

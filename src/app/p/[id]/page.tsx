@@ -11,6 +11,7 @@ import { useToast } from "@/components/toast";
 import { Dropzone, IntakeCard, stageText, useIntake } from "@/components/intake";
 import { TODO_GROUPS, todos, type Todo, type TodoGroup } from "@/lib/domain/todo";
 import { pipeline } from "@/components/pipeline";
+import { BudgetCard, useEstimate } from "@/components/budget-card";
 import { estimateImageCost, estimateVideoCost, imageModel, videoModel } from "@/lib/providers/catalog";
 
 const ASK: Record<string, string> = {
@@ -35,6 +36,7 @@ export default function FlowPage() {
   const toast = useToast();
   const intake = useIntake();
   const pending = todos(project, ctx.assetMap);
+  const estimate = useEstimate(project.id, project.updatedAt);
   const hrefOf = (t: Todo) => `/p/${project.id}/${t.section}${t.assetId ? `?asset=${t.assetId}` : t.shotId ? `?shot=${t.shotId}` : t.id === "resources" ? "?tab=galeria" : ""}`;
   const drop = async (files: File[]) => {
     try {
@@ -60,6 +62,11 @@ export default function FlowPage() {
     setBusy(false);
     setConfirm(null);
   };
+
+  const batchCost = confirm === "frames" ? frameCost : videoCost;
+  const batchProvider = (confirm === "frames" ? im : vm)?.provider;
+  const left = estimate.data?.balances.find((b) => b.provider === batchProvider && b.unit === "usd");
+  const overBudget = batchCost && left?.remaining != null && batchCost > left.remaining ? left : null;
 
   const batch = next?.key === "frames" && noFrame.length ? "frames" : next?.key === "videos" && toFilm.length ? "videos" : null;
   return (
@@ -109,6 +116,8 @@ export default function FlowPage() {
               </Link>
             </div>
           )}
+
+          <BudgetCard data={estimate.data} error={estimate.error} />
 
           {project.lastIntake && (
             <IntakeCard
@@ -194,6 +203,15 @@ export default function FlowPage() {
         <p className="muted" style={{ margin: 0 }}>
           Se lanzarán con <b>{confirm === "frames" ? im?.label : vm?.label}</b>. Los prompts se compilan con las skills y la biblia; los planos con errores del linter se saltan y te avisaré.
         </p>
+        {overBudget && (
+          <div className="issue">
+            <span className="dot dot--warn" />
+            <div>
+              Cuesta {money(batchCost)} y en {overBudget.label} quedan ~${overBudget.remaining}
+              {overBudget.source === "manual" ? " según el saldo apuntado" : ""}. Lo que no quepa fallará con «sin saldo»: lanza menos planos o recarga.
+            </div>
+          </div>
+        )}
         <ul style={{ margin: 0, paddingLeft: 18, fontSize: "var(--fs-s)" }}>
           {(confirm === "frames" ? noFrame : toFilm).map((s) => (
             <li key={s.id}>

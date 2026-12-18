@@ -52,7 +52,8 @@ Reforzar el texto arregló unas cosas y estropeó otras. Con un fotograma por pl
 | `outfit` | Vestuario prenda a prenda | Cara (se corrige con la hoja), luz | **Seedream 5 Pro / 5.5** [vídeo, skill] |
 | `sheet` (hoja de 3 paneles) | Cara + vestuario juntos: frente sin cabeza, espalda y cara | Panel ni fondo gris (no se copian a la escena) | **Nano Banana Pro** [skill] |
 | `plate` (plancha maestra) | Arquitectura, materiales, paleta, dirección de la luz | Personas | **Seedream** (admite colores HEX) o Nano Banana Pro [skill] |
-| `reverse` (contraplano) | El mismo lugar desde el otro lado | — | Edición de la plancha maestra adjuntándola [skill] |
+| `reverse` (contraplano) | El mismo lugar desde el otro lado | — | Edición de la plancha maestra adjuntándola [skill], o un ángulo del barrido |
+| `sweep` (barrido 360°) | El lugar entero: qué hay a cada lado del eje | Su encuadre y su vacío (cada ángulo solo aporta geografía, materiales y luz) | **Seedance 2.5** desde la plancha como primer fotograma: un solo giro de 360° en **5 s** a velocidad constante (72° por segundo), cámara fija a 160 cm, sin personas [vídeo]. RIUI saca 8 fotogramas (cada 45°) y cada uno queda como recurso con su @ (`@lugar-180`) |
 | `object` (atrezo) | Diseño del objeto | **Tamaño**: va en texto, con medidas | Seedream sobre gris [skill] |
 
 **Reglas de las referencias:**
@@ -212,9 +213,10 @@ Son cinco vídeos: tres de JOEY (Voicesheet, guía de flujo cinemático, HappyWa
 **Flujo de trabajo:**
 - Borradores a 480p, finales a 1080p (o 720p y reescalado).
 - Tener capturas de los Elements para conocer sus handles exactos.
+- **Generar fuera sin API** (por ejemplo, con créditos de la web de ElevenLabs): RIUI sigue compilando el prompt. Se copia, se adjuntan las referencias en el orden que marca RIUI (se descargan con un clic: @image1, @audio1…) y el resultado se sube a su sitio: referencia, fotograma, vídeo, barrido, clip de voz o audio de la frase. Lo que se sube pasa por el mismo camino que lo generado (el clip de voz también se convierte en vídeo de voz).
 
 **Geometría y continuidad:**
-- Se puede sacar un contraplano con un barrido de 360° de la localización en Seedance.
+- Se puede sacar un contraplano con un barrido de 360° de la localización en Seedance. **En RIUI:** ficha del lugar → «Barrido 360°» (`src/lib/prompting/sweep.ts`). El giro a velocidad constante permite saber en qué segundo está cada ángulo: t = ángulo / 360 × duración.
 - Para continuar un plano: captura del último fotograma + extend.
 
 **Voz** (solo si hay diálogo, skill voicesheet):

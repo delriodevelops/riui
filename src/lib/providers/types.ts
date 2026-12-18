@@ -58,11 +58,21 @@ export interface SpeechResult {
 }
 
 /** Text-to-speech provider (character voices, dialogue lines). Synchronous. */
+export interface ProviderBalance {
+  unit: "usd" | "credits";
+  remaining: number;
+  limit?: number;
+  resetsAt?: string;
+  note?: string;
+}
+
 export interface VoiceProvider {
   id: string;
   label: string;
   available(): boolean;
   speak(req: SpeechRequest): Promise<SpeechResult>;
+  /** What is left in the account, if the provider exposes it. Read-only and free. */
+  balance?(): Promise<ProviderBalance>;
 }
 
 export interface SubmitResult {
@@ -80,4 +90,6 @@ export interface GenerationProvider {
   submitVideo(req: VideoRequest): Promise<SubmitResult>;
   poll(jobId: string): Promise<JobState>;
   cancel?(jobId: string): Promise<void>;
+  /** What is left in the account, if the provider exposes it. Read-only and free. */
+  balance?(): Promise<ProviderBalance>;
 }

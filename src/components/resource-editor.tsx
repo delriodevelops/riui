@@ -8,7 +8,7 @@ import { useProject } from "./project-context";
 import { Field, TextArea } from "./ui";
 import { KIND_LABEL, SlugInput } from "./asset-editor";
 
-const ROLE_LABEL: Record<RefRole, string> = { face: "Cara", outfit: "Vestuario", sheet: "Hoja", plate: "Plancha", reverse: "Contraplano", object: "Objeto", style: "Estilo" };
+const ROLE_LABEL: Record<RefRole, string> = { face: "Cara", outfit: "Vestuario", sheet: "Hoja", plate: "Plancha", reverse: "Contraplano", object: "Objeto", style: "Estilo", sweep: "Barrido 360°" };
 const KINDS: AssetKind[] = ["character", "location", "prop", "style"];
 
 /**

@@ -84,7 +84,12 @@ export function todos(project: Project, assets: Record<string, Asset>): Todo[] {
     if (a.kind === "location") {
       if (!has(a, "plate")) out.push({ ...base, id: `plate-${a.id}`, title: `${a.name}: falta la plancha`, why: "El lugar vacío en su vista principal fija la geografía de todos los planos." });
       else if (!has(a, "reverse") && project.shots.some((s) => s.view === "reverse" && s.assetIds.includes(a.id)))
-        out.push({ ...base, id: `reverse-${a.id}`, title: `${a.name}: falta el contraplano`, why: "Hay planos en contraplano. Sin esa vista, el modelo se inventa el otro lado." });
+        out.push({
+          ...base,
+          id: `reverse-${a.id}`,
+          title: `${a.name}: falta el contraplano`,
+          why: "Hay planos en contraplano. Sin esa vista, el modelo se inventa el otro lado. Con un barrido 360° salen el contraplano y los laterales del mismo sitio.",
+        });
     }
     if (a.kind === "prop") {
       if (!has(a, "object")) out.push({ ...base, id: `object-${a.id}`, title: `${a.name}: falta la imagen del objeto`, why: "El objeto sobre gris fija su diseño en todos los planos." });

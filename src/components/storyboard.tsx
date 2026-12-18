@@ -417,10 +417,13 @@ function Dialogue({ shot, speakers, set }: { shot: Shot; speakers: Asset[]; set:
   const toast = useToast();
   const [busy, setBusy] = useState<number | null>(null);
   const setLine = (i: number, patch: Partial<Shot["dialogue"][number]>) => set({ dialogue: shot.dialogue.map((d, k) => (k === i ? { ...d, ...patch, ...(patch.line !== undefined ? { audioMediaId: undefined } : {}) } : d)) });
-  const read = async (i: number) => {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const pending = useRef(0);
+  const read = async (i: number, file?: File) => {
     setBusy(i);
     try {
-      await api(`/api/projects/${project.id}/shots/${shot.id}/line`, { body: { index: i } });
+      const extra = file ? { mediaId: (await uploadFile(file)).id } : {};
+      await api(`/api/projects/${project.id}/shots/${shot.id}/line`, { body: { index: i, ...extra } });
       await reload();
     } catch (e) {
       toast((e as Error).message, "err");
@@ -444,6 +447,18 @@ function Dialogue({ shot, speakers, set }: { shot: Shot; speakers: Asset[]; set:
             <button className="btn btn--sm" onClick={() => read(i)} disabled={!d.line.trim() || busy !== null} title="Leer con la voz del personaje">
               {busy === i ? <span className="spinner" /> : <Icon name="mic" size={13} />} {d.audioMediaId ? "Repetir voz" : "Voz"}
             </button>
+            <button
+              className="btn btn--ghost btn--icon btn--sm"
+              onClick={() => {
+                pending.current = i;
+                fileRef.current?.click();
+              }}
+              disabled={busy !== null}
+              aria-label="Subir el audio de la frase"
+              title="Audio hecho fuera, por ejemplo en ElevenLabs con la voz del personaje"
+            >
+              <Icon name="upload" size={13} />
+            </button>
             <button className="btn btn--ghost btn--icon btn--sm" onClick={() => set({ dialogue: shot.dialogue.filter((_, k) => k !== i) })} aria-label="Quitar frase">
               <Icon name="trash" size={13} />
             </button>
@@ -453,6 +468,17 @@ function Dialogue({ shot, speakers, set }: { shot: Shot; speakers: Asset[]; set:
           {d.audioMediaId && <audio src={mediaUrl(d.audioMediaId)} controls style={{ width: "100%", height: 32 }} />}
         </div>
       ))}
+      <input
+        ref={fileRef}
+        type="file"
+        accept="audio/*"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) read(pending.current, f);
+        }}
+      />
       {speakers.length ? (
         <button className="btn btn--sm" style={{ justifySelf: "start" }} onClick={() => set({ dialogue: [...shot.dialogue, { assetId: speakers[0].id, line: "" }] })}>
           <Icon name="plus" size={13} /> Añadir frase
@@ -483,38 +509,38 @@ function PromptDetail({ compiled, shot, view, model, override, setOverride }: { 
   return (
     <>
       <Issues issues={compiled.issues} />
-      <div className="refs">
+      <div className="refs" title="Clic para descargar: sirve para generar fuera (ElevenLabs…) con el prompt copiado">
         {view === "video" && (
-          <div className="ref" title="Fotograma de inicio">
+          <a className="ref" title="Fotograma de inicio" href={mediaUrl(shot.keyframe?.mediaId)} download>
             <div className="ref__img">
               <Thumb id={shot.keyframe?.mediaId} fallback="—" />
             </div>
             <span>inicio</span>
-          </div>
+          </a>
         )}
         {compiled.refs.map((r, i) => (
-          <div className="ref" key={r.mediaId + i} title={r.scope}>
+          <a className="ref" key={r.mediaId + i} title={`@image${i + 1} · ${r.scope}`} href={mediaUrl(r.mediaId)} download>
             <div className="ref__img">
               <Thumb id={r.mediaId} />
             </div>
             <span>{r.assetId ? assetMap[r.assetId]?.name : r.label ?? "base"}</span>
-          </div>
+          </a>
         ))}
-        {compiled.refAudios.map((id) => (
-          <div className="ref" key={id}>
+        {compiled.refAudios.map((id, i) => (
+          <a className="ref" key={id} href={mediaUrl(id)} download title={`@audio${i + 1}`}>
             <div className="ref__img">
               <Icon name="mic" />
             </div>
-            <span>audio</span>
-          </div>
+            <span>@audio{i + 1}</span>
+          </a>
         ))}
-        {compiled.refVideos.map((id) => (
-          <div className="ref" key={id}>
+        {compiled.refVideos.map((id, i) => (
+          <a className="ref" key={id} href={mediaUrl(id)} download title={`@video${i + 1}: vídeo de voz`}>
             <div className="ref__img">
               <Icon name="video" />
             </div>
-            <span>voz</span>
-          </div>
+            <span>@video{i + 1}</span>
+          </a>
         ))}
       </div>
       <div className="stack-s">

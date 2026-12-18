@@ -15,7 +15,8 @@ export type RefRole =
   | "plate" // empty location, master view (scenecraft plate A)
   | "reverse" // same location, reverse angle (scenecraft plate C)
   | "object" // a prop on flat 18% grey
-  | "style"; // look / grade reference
+  | "style" // look / grade reference
+  | "sweep"; // locations: one continuous 360° pan of the empty place (video); angle plates come from it
 
 export const REF_ROLES_BY_KIND: Record<AssetKind, RefRole[]> = {
   character: ["sheet", "face", "outfit"],
@@ -208,6 +209,8 @@ export interface Resource {
   note: string;
   /** Original file name, when it came from an upload. */
   file?: string;
+  /** An angle plate taken from a location's 360° sweep (degrees clockwise from the master view). */
+  sweep?: { assetId: string; angle: number };
   createdAt: string;
 }
 

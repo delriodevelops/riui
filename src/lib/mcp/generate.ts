@@ -2,10 +2,12 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import type { RefRole } from "@/lib/domain/types";
-import { pollGeneration, startAssetGeneration, startShotGeneration } from "@/lib/generation/service";
+import { pollGeneration, startAssetGeneration, startShotGeneration, startSweepGeneration } from "@/lib/generation/service";
+import { compileSweep } from "@/lib/prompting/sweep";
 import { generateCharacterVoice, generateLine, pickModel } from "@/lib/generation/voice";
 import { blockingIssues, buildContext, compileShotImage, compileShotVideo } from "@/lib/prompting";
 import { compileAssetRef } from "@/lib/prompting/assets";
+import { budgetWarning } from "@/lib/generation/budget";
 import { estimateImageCost, estimateVideoCost, imageModel, IMAGE_MODELS, videoModel } from "@/lib/providers/catalog";
 import { getProvider } from "@/lib/providers/registry";
 import { getLibrary, getProject } from "@/lib/store/store";
@@ -27,7 +29,7 @@ const ROLES = ["face", "outfit", "sheet", "plate", "reverse", "object", "style"]
 
 export const QuoteInput = z.object({
   projectId: z.string(),
-  target: z.enum(["keyframe", "video", "asset_ref", "voice", "line"]),
+  target: z.enum(["keyframe", "video", "asset_ref", "sweep", "voice", "line"]),
   shotId: z.string().optional(),
   assetId: z.string().optional(),
   role: z.enum(ROLES).optional(),
@@ -127,6 +129,27 @@ async function price(input: QuoteInput): Promise<Priced> {
     };
   }
 
+  if (input.target === "sweep") {
+    const asset = findAsset();
+    if (asset.kind !== "location") throw new Error("Solo las localizaciones tienen barrido 360°");
+    const vm = videoModel(input.model ?? project.settings.videoModel);
+    if (!vm) throw new Error(`Modelo de vídeo desconocido: ${input.model}. Usa list_models.`);
+    const c = compileSweep(asset, vm, project.bible);
+    const provider = getProvider(vm.provider);
+    input.model = vm.id;
+    return {
+      what: `360° sweep of @${asset.slug} (${c.duration}s, ${c.startFrame ? "starting on its master plate" : "WITHOUT a plate: generate the plate first"}) with ${vm.label}. Then take_sweep_angles extracts 8 angle plates for free.`,
+      model: vm.id,
+      provider: provider.label,
+      providerReady: provider.available(),
+      cost: estimateVideoCost(vm, c.duration),
+      prompt: input.prompt?.trim() || c.prompt,
+      refs: c.startFrame ? 1 : 0,
+      issues: c.issues.map((i) => ({ severity: i.severity, message: i.message })),
+      blocking: [],
+    };
+  }
+
   // Voice: character reference clip (voicesheet) or one dialogue line.
   let text = "";
   let what = "";
@@ -163,6 +186,8 @@ export async function quoteGeneration(raw: Record<string, unknown>) {
   const input = QuoteInput.parse(await resolveIds(projectId, raw));
   const p = await price(input);
   const canGenerate = p.providerReady && !p.blocking.length;
+  const providerId = (imageModel(p.model) ?? videoModel(p.model))?.provider;
+  const budget = providerId ? await budgetWarning(providerId, p.cost) : null;
   const id = canGenerate ? `q_${randomBytes(6).toString("hex")}` : null;
   if (id) {
     for (const [k, q] of quotes) if (q.expires < Date.now()) quotes.delete(k);
@@ -178,6 +203,7 @@ export async function quoteGeneration(raw: Record<string, unknown>) {
     prompt: p.prompt,
     referenceImages: p.refs,
     lint: p.issues,
+    ...(budget ? { budgetWarning: `${budget} The provider will refuse it with «no balance»: tell the user before asking.` } : {}),
     ...(p.blocking.length ? { blocked: p.blocking } : {}),
     ...(!p.providerReady ? { blocked: [`${p.provider}: no configurado. El usuario añade la clave en http://localhost:3210/ajustes`] } : {}),
     next: id
@@ -220,6 +246,10 @@ export async function generate(raw: unknown) {
       view: i.role === "reverse" ? "reverse" : i.role === "plate" ? "master" : undefined,
     });
     return { generationId: gen.id, status: gen.status, estimatedCost: money(gen.cost ?? null), next: "Call generation_status with generationId until it is done.", open: url(`/p/${i.projectId}/assets?asset=${asset.id}`) };
+  }
+  if (i.target === "sweep") {
+    const gen = await startSweepGeneration({ assetId: i.assetId!, projectId: i.projectId, model: i.model, prompt: i.prompt });
+    return { generationId: gen.id, status: gen.status, estimatedCost: money(gen.cost ?? null), next: "Call generation_status until done, then take_sweep_angles.", open: url(`/p/${i.projectId}/assets?asset=${i.assetId}`) };
   }
   if (i.target === "voice") {
     const r = await generateCharacterVoice(i.assetId!, i.model);
