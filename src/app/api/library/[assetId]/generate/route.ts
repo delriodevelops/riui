@@ -25,7 +25,7 @@ export async function POST(req: Request, { params }: Ctx<P>) {
     const asset = lib.assets.find((a) => a.id === assetId);
     if (!asset) throw new NotFound("Asset no encontrado");
     const project = body.projectId ? await getProject(body.projectId) : null;
-    const compiled = compileAssetRef(asset, body.role, project?.bible, body.light, body.from);
+    const compiled = compileAssetRef(asset, body.role, project?.bible, body.light, body.from, lib.assets.filter((a) => a.id !== asset.id && (!project || project.assetIds.includes(a.id))));
     // The first light state is the base plate itself: a relight into it replaces the base.
     const first = project?.bible.lightStates?.[0]?.name.toLowerCase();
     const light = body.light && body.light.trim().toLowerCase() !== first ? body.light : undefined;

@@ -347,3 +347,18 @@ test("a light plate can relight another light's variant instead of the base", as
   assert.deepEqual(compileAssetRef(place as any, "reverse", bible as any, "on", "off").refs, ["m_off"]);
   assert.deepEqual(compileAssetRef(place as any, "reverse", bible as any, "off").refs, ["m_base"]);
 });
+
+test("a carried prop links the character's outfit and the prop image both ways", async () => {
+  const { compileAssetRef, carries } = await import("@/lib/prompting/assets");
+  const base = ASSETS[0];
+  const woman = { ...base, id: "c1", kind: "character" as const, slug: "ana", description: "A woman. A cream instant camera hangs at her chest.", locks: [], refs: [{ role: "face" as const, mediaId: "m_face" }, { role: "outfit" as const, mediaId: "m_outfit" }] };
+  const camera = { ...base, id: "p1", kind: "prop" as const, slug: "camara", handle: "the cream instant camera", description: "A camera.", locks: [], refs: [{ role: "object" as const, mediaId: "m_cam" }] };
+  assert.ok(carries(woman as any, camera as any));
+  const outfit = compileAssetRef(woman as any, "outfit", undefined, undefined, undefined, [camera as any]);
+  assert.deepEqual(outfit.refs, ["m_face", "m_cam"]);
+  assert.match(outfit.prompt, /The cream instant camera is exactly the object in its attached image/);
+  const prop = compileAssetRef(camera as any, "object", undefined, undefined, undefined, [woman as any]);
+  assert.deepEqual(prop.refs, ["m_outfit"]);
+  assert.match(prop.prompt, /^Copy the cream instant camera exactly as the person carries it/);
+  assert.deepEqual(compileAssetRef(camera as any, "object").refs, [], "with no carrier it is drawn from text");
+});

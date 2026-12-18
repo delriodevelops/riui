@@ -130,7 +130,7 @@ async function price(input: QuoteInput): Promise<Priced> {
   if (input.target === "asset_ref") {
     const asset = findAsset();
     const role = (input.role ?? (asset.kind === "character" ? "face" : asset.kind === "location" ? "plate" : asset.kind === "prop" ? "object" : "style")) as RefRole;
-    const c = compileAssetRef(asset, role, project.bible, input.light);
+    const c = compileAssetRef(asset, role, project.bible, input.light, undefined, lib.assets.filter((a) => a.id !== asset.id && project.assetIds.includes(a.id)));
     const modelId = input.model ?? project.settings.imageModel ?? IMAGE_MODELS[0].id;
     const m = imageModel(modelId);
     if (!m) throw new Error(`Modelo de imagen desconocido: ${modelId}. Usa list_models.`);
@@ -256,7 +256,7 @@ export async function generate(raw: unknown) {
     const lib = await getLibrary();
     const asset = lib.assets.find((a) => a.id === i.assetId)!;
     const project = await getProject(i.projectId);
-    const c = compileAssetRef(asset, i.role as RefRole, project?.bible, i.light);
+    const c = compileAssetRef(asset, i.role as RefRole, project?.bible, i.light, undefined, lib.assets.filter((a) => a.id !== asset.id && (!project || project.assetIds.includes(a.id))));
     const gen = await startAssetGeneration({
       assetId: asset.id,
       role: i.role as RefRole,

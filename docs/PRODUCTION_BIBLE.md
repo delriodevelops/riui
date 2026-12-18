@@ -227,6 +227,7 @@ Sirven de casos de prueba del linter y del detector de continuidad.
 | Los farolillos volvían a encenderse en los planos de después del apagón | Solo había una plancha, con los farolillos encendidos | Una variante de la plancha por estado de luz (`AssetRef.light`), hecha como edición de la plancha base; los planos de «lanterns off» la usan |
 | La plancha con los farolillos apagados añadió un zorro en el paseo, y la inversa un torii al fondo | La luz del estado hablaba de caras, de los amigos y de «los ojos del zorro cuando sale en cuadro», y nombraba el torii, que en la inversa queda detrás de cámara | La edición de luz quita las frases de personas o «en cuadro» (`placeOnly`); PROTECTED prohíbe animales, figuras o edificios nuevos, y una fuente de luz que la imagen no enseña queda fuera de cuadro |
 | La inversa con los farolillos apagados volvió a poner una puerta al fondo | La luz de la biblia sitúa la luna y las farolas «detrás del torii» y «más allá del torii»: eso describe la vista master | En la inversa, la edición de luz quita las frases ancladas a un hito (`reverseOnly`) y dice que lo que está delante en la master queda detrás de cámara |
+| La cámara de atrezo y la que lleva Lucía en su hoja eran dos cámaras distintas | El vestuario se generó solo con la cara y el texto: nunca vio la imagen del objeto | Si un personaje nombra un objeto del proyecto (@slug o su apodo), el vestuario y la hoja adjuntan la imagen del objeto; y si el objeto se genera después, copia el que lleva el personaje (`carries`) |
 
 ---
 

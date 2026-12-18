@@ -2,6 +2,8 @@ import type { Asset, Bible, RefRole } from "@/lib/domain/types";
 import { baseRef, EMPTY_BIBLE } from "@/lib/domain/types";
 import { NO_TEXT_IMAGE } from "./blocks";
 import { joinParas, sentence } from "./context";
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 import { compileFaceLock, compileOutfit, compileSheet } from "./castkit";
 import { compileLocationPlate, compilePropPlate } from "./scenecraft";
 import { lintPrompt, type Issue } from "./lint";
@@ -67,7 +69,19 @@ export function compileLightPlate(asset: Asset, role: "plate" | "reverse", bible
   return { prompt, refs: base ? [base] : [], aspect: "16:9", skill: "scenecraft", issues };
 }
 
-export function compileAssetRef(asset: Asset, role: RefRole, bible: Bible = EMPTY_BIBLE, light?: string, from?: string): AssetCompiled {
+/**
+ * Whether a character carries a prop: its description or locks name the prop by @slug or by its
+ * visual handle. HANAMI: the outfit was drawn from text alone and its camera came out unlike the
+ * camera prop, so the clips got two different cameras.
+ */
+export function carries(character: Asset, prop: Asset): boolean {
+  if (character.kind !== "character" || prop.kind !== "prop") return false;
+  const text = [character.description, ...character.locks].join(" ").toLowerCase();
+  const handle = prop.handle.toLowerCase().replace(/^(the|a|an) /, "").trim();
+  return text.includes(`@${prop.slug.toLowerCase()}`) || (handle.length > 3 && text.includes(handle));
+}
+
+export function compileAssetRef(asset: Asset, role: RefRole, bible: Bible = EMPTY_BIBLE, light?: string, from?: string, others: Asset[] = []): AssetCompiled {
   if (light && (role === "plate" || role === "reverse")) return compileLightPlate(asset, role, bible, light, from);
   let prompt: string;
   let refs: (string | undefined)[] = [];
@@ -79,14 +93,16 @@ export function compileAssetRef(asset: Asset, role: RefRole, bible: Bible = EMPT
       aspect = "3:4";
       break;
     case "outfit":
-      prompt = compileOutfit(asset);
-      refs = [refOf(asset, "face")];
-      aspect = "3:4";
+    case "sheet": {
+      // Whatever the character carries comes from its prop image, so every shot sees one object.
+      const props = others.filter((o) => carries(asset, o) && refOf(o, "object"));
+      prompt = role === "outfit" ? compileOutfit(asset) : compileSheet(asset);
+      if (props.length)
+        prompt = joinParas(prompt, ...props.map((o) => `${cap(o.handle)} is exactly the object in its attached image — shape, proportions, colour and every detail; only the object is taken from that image.`));
+      refs = [refOf(asset, "face"), ...(role === "sheet" ? [refOf(asset, "outfit")] : []), ...props.map((o) => refOf(o, "object"))];
+      if (role === "outfit") aspect = "3:4";
       break;
-    case "sheet":
-      prompt = compileSheet(asset);
-      refs = [refOf(asset, "face"), refOf(asset, "outfit")];
-      break;
+    }
     case "plate":
       prompt = compileLocationPlate(asset, bible, "master");
       skill = "scenecraft";
@@ -96,10 +112,17 @@ export function compileAssetRef(asset: Asset, role: RefRole, bible: Bible = EMPT
       refs = [refOf(asset, "plate")];
       skill = "scenecraft";
       break;
-    case "object":
+    case "object": {
+      // A prop a character already wears on its sheet is copied from it, not redrawn from text.
+      const carrier = others.find((o) => carries(o, asset) && (refOf(o, "outfit") || refOf(o, "sheet")));
       prompt = compilePropPlate(asset);
+      if (carrier) {
+        prompt = joinParas(`Copy ${asset.handle} exactly as the person carries it in the attached image — shape, proportions, colour, lens, strap and every detail. Only the object is used: the person, the outfit and the background are not.`, prompt);
+        refs = [refOf(carrier, "outfit") ?? refOf(carrier, "sheet")];
+      }
       skill = "scenecraft";
       break;
+    }
     default:
       throw new Error("Las referencias de estilo se suben, no se generan");
   }
