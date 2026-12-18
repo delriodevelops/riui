@@ -42,6 +42,22 @@ export interface AssetRef {
   mediaId: string;
   /** For locations: which view this plate shows ("master", "reverse"...). */
   view?: string;
+  /**
+   * For location plates: the bible light state this variant shows ("lanterns off"). Empty = the base
+   * plate, in the first light state. A variant is an edit of the base: same place, only the light.
+   */
+  light?: string;
+}
+
+/** The base reference of a role: never a light variant. */
+export const baseRef = (a: Pick<Asset, "refs">, role: RefRole) => a.refs.find((r) => r.role === role && !r.light);
+
+/** The plate for a view and a light state: the variant for that light when there is one, else the base. */
+export function plateFor(a: Pick<Asset, "refs">, view: "master" | "reverse", light?: string): AssetRef | undefined {
+  const role: RefRole = view === "reverse" ? "reverse" : "plate";
+  const want = light?.trim().toLowerCase();
+  const variant = want ? a.refs.find((r) => r.role === role && r.light?.toLowerCase() === want) : undefined;
+  return variant ?? baseRef(a, role) ?? (view === "reverse" ? plateFor(a, "master", light) : undefined);
 }
 
 export interface Asset {

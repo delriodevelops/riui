@@ -1,4 +1,4 @@
-import type { Asset, AssetRef, Project, Shot } from "@/lib/domain/types";
+import { plateFor, type Asset, type AssetRef, type Project, type Shot } from "@/lib/domain/types";
 import { SHOT_SIZES } from "@/lib/domain/types";
 
 /**
@@ -82,8 +82,7 @@ export function shotRefs(ctx: PromptContext): RefSlot[] {
     if (outfit) add(a, outfit, `${handleOf(a)} — only the outfit, garment for garment. Not used: the face, the backdrop and the lighting of this image`);
   }
   for (const a of onSet ? [] : byKind(ctx, "location")) {
-    const wanted = ctx.shot.view === "reverse" ? "reverse" : "plate";
-    const ref = a.refs.find((r) => r.role === wanted) ?? a.refs.find((r) => r.role === "plate");
+    const ref = plateFor(a, ctx.shot.view === "reverse" ? "reverse" : "master", ctx.shot.lightState);
     if (ref) add(a, ref, `${handleOf(a)}, ${ref.role === "reverse" ? "reverse view" : "master view"} — geography, materials, colours and light direction only. Its camera position and framing are never reproduced, and its emptiness is not inherited: people and objects of this shot are placed as described`);
   }
   for (const a of byKind(ctx, "prop")) {

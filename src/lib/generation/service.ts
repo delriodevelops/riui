@@ -30,7 +30,7 @@ import {
 
 export type Target =
   | { type: "shot"; projectId: string; shotId: string; slot: "set" | "keyframe" | "video" }
-  | { type: "asset"; assetId: string; role: RefRole; view?: string };
+  | { type: "asset"; assetId: string; role: RefRole; view?: string; light?: string };
 
 interface Record_ {
   generation: Generation;
@@ -166,6 +166,7 @@ export async function startAssetGeneration(input: {
   prompt: string;
   refMediaIds: string[];
   aspect: string;
+  light?: string;
 }): Promise<Generation> {
   const model = imageModel(input.model);
   if (!model) throw new BadRequest(`Modelo desconocido: ${input.model}`);
@@ -181,13 +182,13 @@ export async function startAssetGeneration(input: {
     model: model.id,
     prompt: input.prompt,
     refs: input.refMediaIds,
-    params: { role: input.role, aspect: input.aspect, assetId: input.assetId },
+    params: { role: input.role, aspect: input.aspect, assetId: input.assetId, ...(input.light ? { light: input.light } : {}) },
     status: "queued",
     jobId: submitted.jobId,
     cost: estimateImageCost(model),
     createdAt: now(),
   };
-  await writeRecord(generation.id, { generation, target: { type: "asset", assetId: input.assetId, role: input.role, view: input.view } });
+  await writeRecord(generation.id, { generation, target: { type: "asset", assetId: input.assetId, role: input.role, view: input.view, light: input.light || undefined } });
   return generation;
 }
 
@@ -303,8 +304,9 @@ async function attach({ generation: g, target }: Record_) {
     await updateLibrary((lib) => {
       const a = lib.assets.find((x) => x.id === target.assetId);
       if (!a) return;
-      const ref: AssetRef = { role: target.role, mediaId: g.mediaId!, view: target.view };
-      a.refs = [ref, ...a.refs.filter((r) => !(r.role === target.role && (r.view ?? "") === (target.view ?? "")))];
+      const ref: AssetRef = { role: target.role, mediaId: g.mediaId!, view: target.view, ...(target.light ? { light: target.light } : {}) };
+      const same = (r: AssetRef) => r.role === target.role && (r.view ?? "") === (target.view ?? "") && (r.light ?? "").toLowerCase() === (target.light ?? "").toLowerCase();
+      a.refs = [ref, ...a.refs.filter((r) => !same(r))];
       a.updatedAt = now();
     });
   }

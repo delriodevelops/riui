@@ -40,7 +40,10 @@ export function AssetEditor({
   onRemove,
   removeLabel = "Quitar del proyecto",
   sweep,
+  lightStates = [],
 }: {
+  /** The project's light states; a location can have a plate variant for each one after the first. */
+  lightStates?: string[];
   asset: Asset;
   onPatch: (patch: Omit<Partial<Asset>, "voice"> & { voice?: Asset["voice"] | null }) => Promise<void> | void;
   projectId?: string;
@@ -54,12 +57,13 @@ export function AssetEditor({
 }) {
   const toast = useToast();
   const [genRole, setGenRole] = useState<RefRole | null>(null);
+  const [genLight, setGenLight] = useState<string | undefined>(undefined);
   const roles = REF_ROLES_BY_KIND[asset.kind];
 
   const attach = async (role: RefRole, file: File) => {
     try {
       const m = await uploadFile(file);
-      await onPatch({ refs: [{ role, mediaId: m.id, view: role === "reverse" ? "reverse" : role === "plate" ? "master" : undefined }, ...asset.refs.filter((r) => r.role !== role)] });
+      await onPatch({ refs: [{ role, mediaId: m.id, view: role === "reverse" ? "reverse" : role === "plate" ? "master" : undefined }, ...asset.refs.filter((r) => r.role !== role || !!r.light)] });
     } catch (e) {
       toast((e as Error).message, "err");
     }
@@ -85,7 +89,7 @@ export function AssetEditor({
           <span className="label">Referencias</span>
           <div className="slots">
             {roles.map((role) => {
-              const ref = asset.refs.find((r) => r.role === role);
+              const ref = asset.refs.find((r) => r.role === role && !r.light);
               const busy = pending.some((g) => (g.params as { role?: string }).role === role);
               return (
                 <Slot
@@ -95,14 +99,48 @@ export function AssetEditor({
                   busy={busy}
                   canGenerate={role !== "style"}
                   onUpload={(f) => attach(role, f)}
-                  onGenerate={() => setGenRole(role)}
-                  onClear={() => onPatch({ refs: asset.refs.filter((r) => r.role !== role) })}
+                  onGenerate={() => {
+                    setGenLight(undefined);
+                    setGenRole(role);
+                  }}
+                  onClear={() => onPatch({ refs: asset.refs.filter((r) => r.role !== role || !!r.light) })}
                 />
               );
             })}
           </div>
           <span className="hint">{asset.kind === "character" ? "En orden: cara, vestuario y hoja. Los planos usan la hoja." : asset.kind === "location" ? "La plancha fija el lugar; el contraplano, el lado contrario." : "Sobre gris neutro; la escala va en texto."}</span>
         </div>
+        {asset.kind === "location" && lightStates.length > 1 && (
+          <div className="field">
+            <span className="label">Plancha con otra luz</span>
+            <div className="slots">
+              {lightStates.slice(1).map((light) => {
+                const ref = asset.refs.find((r) => r.role === "plate" && r.light?.toLowerCase() === light.toLowerCase());
+                return (
+                  <div key={light} className="stack-s">
+                    <Slot
+                      role="plate"
+                      label={`Luz: ${light}`}
+                      mediaId={ref?.mediaId}
+                      busy={pending.some((g) => (g.params as { role?: string; light?: string }).role === "plate" && (g.params as { light?: string }).light === light)}
+                      canGenerate={!!asset.refs.find((r) => r.role === "plate" && !r.light)}
+                      onUpload={async (file) => {
+                        const m = await uploadFile(file);
+                        await onPatch({ refs: [{ role: "plate", mediaId: m.id, view: "master", light }, ...asset.refs.filter((r) => !(r.role === "plate" && r.light === light))] });
+                      }}
+                      onGenerate={() => {
+                        setGenLight(light);
+                        setGenRole("plate");
+                      }}
+                      onClear={() => onPatch({ refs: asset.refs.filter((r) => !(r.role === "plate" && r.light === light)) })}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            <span className="hint">La misma plancha con la luz de ese estado (una edición: el lugar no cambia). Los planos con esa luz la usan.</span>
+          </div>
+        )}
         {asset.kind === "location" && projectId && sweep && (
           <SweepCard asset={asset} projectId={projectId} {...sweep} busy={pending.some((g) => (g.params as { role?: string }).role === "sweep")} onStarted={onGenerated} onPatch={onPatch} />
         )}
@@ -133,6 +171,7 @@ export function AssetEditor({
         <GenerateRef
           asset={asset}
           role={genRole}
+          light={genLight}
           projectId={projectId}
           defaultModel={defaultModel}
           onClose={() => setGenRole(null)}
@@ -146,7 +185,7 @@ export function AssetEditor({
   );
 }
 
-function Slot({ role, mediaId, busy, canGenerate, onUpload, onGenerate, onClear }: { role: RefRole; mediaId?: string; busy: boolean; canGenerate: boolean; onUpload: (f: File) => void; onGenerate: () => void; onClear: () => void }) {
+function Slot({ role, label, mediaId, busy, canGenerate, onUpload, onGenerate, onClear }: { role: RefRole; label?: string; mediaId?: string; busy: boolean; canGenerate: boolean; onUpload: (f: File) => void; onGenerate: () => void; onClear: () => void }) {
   const file = useRef<HTMLInputElement>(null);
   return (
     <div className="slot">
@@ -161,7 +200,7 @@ function Slot({ role, mediaId, busy, canGenerate, onUpload, onGenerate, onClear 
         )}
       </button>
       <div className="slot__row">
-        <span className="label">{ROLE[role].label}</span>
+        <span className="label">{label ?? ROLE[role].label}</span>
         <div className="row" style={{ gap: 0 }}>
           {canGenerate && (
             <button className="btn btn--ghost btn--icon btn--sm" onClick={onGenerate} title="Generar con la skill" disabled={busy}>
@@ -397,7 +436,7 @@ function GenerateSweep({ asset, projectId, defaultModel, onClose, onStarted }: {
   );
 }
 
-function GenerateRef({ asset, role, projectId, defaultModel, onClose, onStarted }: { asset: Asset; role: RefRole; projectId?: string; defaultModel: string; onClose: () => void; onStarted: (g: Generation) => void }) {
+function GenerateRef({ asset, role, light, projectId, defaultModel, onClose, onStarted }: { asset: Asset; role: RefRole; light?: string; projectId?: string; defaultModel: string; onClose: () => void; onStarted: (g: Generation) => void }) {
   const toast = useToast();
   const [model, setModel] = useState(defaultModel);
   const [compiled, setCompiled] = useState<AssetCompiled | null>(null);
@@ -405,19 +444,19 @@ function GenerateRef({ asset, role, projectId, defaultModel, onClose, onStarted 
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api<AssetCompiled>(`/api/library/${asset.id}/generate`, { body: { role, model, projectId, preview: true } })
+    api<AssetCompiled>(`/api/library/${asset.id}/generate`, { body: { role, light, model, projectId, preview: true } })
       .then((c) => {
         setCompiled(c);
         setPrompt(c.prompt);
       })
       .catch((e) => toast((e as Error).message, "err"));
-  }, [asset.id, role, projectId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [asset.id, role, light, projectId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const m = imageModel(model);
   const go = async () => {
     setBusy(true);
     try {
-      const g = await api<Generation>(`/api/library/${asset.id}/generate`, { body: { role, model, projectId, prompt: prompt === compiled?.prompt ? undefined : prompt } });
+      const g = await api<Generation>(`/api/library/${asset.id}/generate`, { body: { role, light, model, projectId, prompt: prompt === compiled?.prompt ? undefined : prompt } });
       toast(`${ROLE[role].label} en cola`);
       onStarted(g);
     } catch (e) {

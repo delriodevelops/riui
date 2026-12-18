@@ -33,6 +33,8 @@ export const QuoteInput = z.object({
   shotId: z.string().optional(),
   assetId: z.string().optional(),
   role: z.enum(ROLES).optional(),
+  /** For a location plate or reverse: the bible light state of this variant (an edit of the base plate). */
+  light: z.string().optional(),
   index: z.number().int().min(0).optional(),
   model: z.string().optional(),
   prompt: z.string().optional(),
@@ -128,7 +130,7 @@ async function price(input: QuoteInput): Promise<Priced> {
   if (input.target === "asset_ref") {
     const asset = findAsset();
     const role = (input.role ?? (asset.kind === "character" ? "face" : asset.kind === "location" ? "plate" : asset.kind === "prop" ? "object" : "style")) as RefRole;
-    const c = compileAssetRef(asset, role, project.bible);
+    const c = compileAssetRef(asset, role, project.bible, input.light);
     const modelId = input.model ?? project.settings.imageModel ?? IMAGE_MODELS[0].id;
     const m = imageModel(modelId);
     if (!m) throw new Error(`Modelo de imagen desconocido: ${modelId}. Usa list_models.`);
@@ -136,7 +138,7 @@ async function price(input: QuoteInput): Promise<Priced> {
     input.role = role as QuoteInput["role"];
     input.model = m.id;
     return {
-      what: `Reference image "${role}" for @${asset.slug} with ${m.label}`,
+      what: `Reference image "${role}"${input.light ? ` (light: ${input.light}, an edit of the base plate)` : ""} for @${asset.slug} with ${m.label}`,
       model: m.id,
       provider: provider.label,
       providerReady: provider.available(),
@@ -254,7 +256,7 @@ export async function generate(raw: unknown) {
     const lib = await getLibrary();
     const asset = lib.assets.find((a) => a.id === i.assetId)!;
     const project = await getProject(i.projectId);
-    const c = compileAssetRef(asset, i.role as RefRole, project?.bible);
+    const c = compileAssetRef(asset, i.role as RefRole, project?.bible, i.light);
     const gen = await startAssetGeneration({
       assetId: asset.id,
       role: i.role as RefRole,
@@ -263,6 +265,7 @@ export async function generate(raw: unknown) {
       refMediaIds: c.refs,
       aspect: c.aspect,
       view: i.role === "reverse" ? "reverse" : i.role === "plate" ? "master" : undefined,
+      light: i.light,
     });
     return { generationId: gen.id, status: gen.status, estimatedCost: money(gen.cost ?? null), next: "Call generation_status with generationId until it is done.", open: url(`/p/${i.projectId}/assets?asset=${asset.id}`) };
   }

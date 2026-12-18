@@ -85,6 +85,7 @@ const GEN_TOOLS = [
         shotId: { type: "string", description: "Shot id or @slug" },
         assetId: { type: "string", description: "Asset id or @slug" },
         role: { type: "string", enum: ["face", "outfit", "sheet", "plate", "reverse", "object", "style"] },
+        light: { type: "string", description: "asset_ref plate/reverse only: the bible light state this variant shows (e.g. 'lanterns off'). It is an edit of the base plate, so the place stays identical; shots with that lightState use it." },
         index: { type: "number", description: "Dialogue line index, from 0" },
         model: str,
         prompt: str,

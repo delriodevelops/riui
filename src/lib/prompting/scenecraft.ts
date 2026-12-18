@@ -1,4 +1,4 @@
-import type { Asset, Bible, Shot } from "@/lib/domain/types";
+import { plateFor, type Asset, type Bible, type Shot } from "@/lib/domain/types";
 import { lightFor, lightIsFixed } from "./light";
 import { COMPOSITION, COMPOSITION_CAST, DEFAULT_FINISH, NO_TEXT_IMAGE, SET_COMPOSITION } from "./blocks";
 import {
@@ -132,8 +132,7 @@ export function compileShotSet(ctx: PromptContext): { prompt: string; refs: RefS
   const bible = project.bible;
   const refs: RefSlot[] = [];
   const loc = byKind(ctx, "location")[0];
-  const wanted = shot.view === "reverse" ? "reverse" : "plate";
-  const plate = loc?.refs.find((r) => r.role === wanted) ?? loc?.refs.find((r) => r.role === "plate");
+  const plate = loc ? plateFor(loc, shot.view === "reverse" ? "reverse" : "master", shot.lightState) : undefined;
   if (loc && plate)
     refs.push({ mediaId: plate.mediaId, role: plate.role, assetId: loc.id, scope: `${loc.handle || "the location"}, ${plate.role === "reverse" ? "reverse view" : "master view"} — the real place: its architecture, materials, trees, lights and colours are kept exactly; only the camera moves` });
   const light = lightFor(bible, shot);

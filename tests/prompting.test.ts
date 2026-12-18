@@ -271,3 +271,22 @@ test("shot calling: a clip with cuts gets a timed header, a lens and camera per 
   assert.match(still, /walk and laugh/);
   assert.doesNotMatch(still, /over her shoulder/);
 });
+
+test("a plate can have a light-state variant: it is an edit of the base, and shots in that light use it", async () => {
+  const { compileAssetRef } = await import("@/lib/prompting/assets");
+  const { anden } = await import("./fixtures.ts");
+  const bible = { ...project().bible, lightStates: [{ name: "on", light: "Lamps on." }, { name: "off", light: "Every lamp is dark." }] };
+  const v = compileAssetRef(anden, "plate", bible, "off");
+  assert.deepEqual(v.refs, ["m_plate"]);
+  assert.match(v.prompt, /CHANGE: only the light — Every lamp is dark/);
+  assert.match(v.prompt, /PROTECTED: the place itself/);
+  const lit = { ...anden, refs: [{ role: "plate" as const, mediaId: "m_off", view: "master", light: "off" }, ...anden.refs] };
+  const assets = { ...ASSETS, [anden.id]: lit };
+  const p = { ...project([]), bible };
+  const dark = shot({ lightState: "off", fromKeyframe: false });
+  const on = shot({ lightState: "on", fromKeyframe: false });
+  const refsOf = (s: ReturnType<typeof shot>) => compileShotVideo(buildContext({ ...p, shots: [s] }, assets, s)).refs.map((r) => r.mediaId);
+  assert.ok(refsOf(dark).includes("m_off") && !refsOf(dark).includes("m_plate"));
+  assert.ok(refsOf(on).includes("m_plate") && !refsOf(on).includes("m_off"));
+  assert.equal(compileAssetRef(lit, "reverse", bible).refs[0], "m_plate", "the reverse is built from the base plate, not the variant");
+});

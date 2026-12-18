@@ -244,6 +244,7 @@ export default function ResourcesPage() {
             onPatch={(p) => patchAsset(current.id, p)}
             onGenerated={trackAssetGeneration}
             pending={pendingAssetGens[current.id]}
+            lightStates={(project.bible.lightStates ?? []).map((l) => l.name)}
             sweep={{ videoModel: project.settings.videoModel, angles: project.resources.filter((r) => r.sweep?.assetId === current.id), reload: ctx.reload }}
             onRemove={() => {
               patchProject({ assetIds: project.assetIds.filter((x) => x !== current.id) });

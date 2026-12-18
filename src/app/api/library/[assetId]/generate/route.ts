@@ -11,6 +11,7 @@ const Body = z.object({
   projectId: z.string().optional(),
   prompt: z.string().optional(),
   preview: z.boolean().optional(),
+  light: z.string().optional(),
 });
 
 /** Compile (preview: true) or generate a reference image for an asset with castkit / scenecraft. */
@@ -22,7 +23,7 @@ export async function POST(req: Request, { params }: Ctx<P>) {
     const asset = lib.assets.find((a) => a.id === assetId);
     if (!asset) throw new NotFound("Asset no encontrado");
     const project = body.projectId ? await getProject(body.projectId) : null;
-    const compiled = compileAssetRef(asset, body.role, project?.bible);
+    const compiled = compileAssetRef(asset, body.role, project?.bible, body.light);
     if (body.preview) return compiled;
     return startAssetGeneration({
       assetId,
@@ -32,6 +33,7 @@ export async function POST(req: Request, { params }: Ctx<P>) {
       refMediaIds: compiled.refs,
       aspect: compiled.aspect,
       view: body.role === "reverse" ? "reverse" : body.role === "plate" ? "master" : undefined,
+      light: body.light,
     });
   });
 }

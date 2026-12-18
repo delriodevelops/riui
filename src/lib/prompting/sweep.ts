@@ -1,6 +1,6 @@
 import type { Asset, Bible } from "@/lib/domain/types";
 import { lightFor } from "./light";
-import { EMPTY_BIBLE } from "@/lib/domain/types";
+import { baseRef, EMPTY_BIBLE } from "@/lib/domain/types";
 import type { VideoModel } from "@/lib/providers/catalog";
 import { IF_ANY, MUSIC_TAIL, NO_TEXT_SHORT, NO_TEXT_VIDEO } from "./blocks";
 import { joinParas, sentence } from "./context";
@@ -44,7 +44,7 @@ export const secondForAngle = (angle: number, duration: number) => +(((angle % 3
 
 export function compileSweep(asset: Asset, model: VideoModel, bible: Bible = EMPTY_BIBLE): SweepCompiled {
   const duration = sweepDuration(model);
-  const plate = asset.refs.find((r) => r.role === "plate")?.mediaId;
+  const plate = baseRef(asset, "plate")?.mediaId;
   const perSecond = Math.round(360 / duration);
   const place = asset.handle || "the location";
   const happy = model.skill === "happydirector";
