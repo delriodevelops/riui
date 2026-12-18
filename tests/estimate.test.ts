@@ -61,3 +61,8 @@ test("a model without a published price is flagged, with a priced alternative", 
   const [plan] = planBudget(e, [], { ...p, settings: { ...p.settings, imageModel: "openai/gpt-image-2.5-sunburst" } });
   assert.ok(plan.suggestions.some((s) => /Nano Banana 3/.test(s)), JSON.stringify(plan.suggestions));
 });
+
+test("a shot animated without its keyframe does not count a keyframe", () => {
+  const p = priced(makeProject([makeShot({ keyframe: undefined, approved: false }), makeShot({ id: "s2", keyframe: undefined, fromKeyframe: false })]));
+  assert.equal(estimateProject(p, assets).units.filter((u) => u.group === "keyframes").length, 1);
+});
