@@ -27,7 +27,18 @@ async function duration(file: string): Promise<number> {
 
 const ANGLE_NAME: Record<number, string> = { 0: "frente (plancha)", 45: "45°", 90: "derecha", 135: "135°", 180: "contraplano", 225: "225°", 270: "izquierda", 315: "315°" };
 
-export async function extractSweepAngles(projectId: string, assetId: string, angles: number[] = SWEEP_ANGLES): Promise<Resource[]> {
+/** Where an angle really falls in the clip, measured by eye when the pan was not constant. */
+export interface SweepMark {
+  angle: number;
+  second: number;
+}
+
+/**
+ * `marks` overrides the constant-speed timing: models often turn unevenly or
+ * stop short of 360° (HANAMI: ~180° then confused), so the angles that were
+ * really filmed are taken at the seconds where they appear, and only those.
+ */
+export async function extractSweepAngles(projectId: string, assetId: string, angles: number[] = SWEEP_ANGLES, marks?: SweepMark[]): Promise<Resource[]> {
   const lib = await getLibrary();
   const asset = lib.assets.find((a) => a.id === assetId);
   if (!asset) throw new BadRequest("Asset no encontrado");
@@ -45,9 +56,10 @@ export async function extractSweepAngles(projectId: string, assetId: string, ang
   if (!seconds) throw new BadRequest("El vídeo del barrido está vacío");
 
   const frames: { angle: number; mediaId: string }[] = [];
-  for (const angle of angles) {
+  const plan = marks?.length ? marks : angles.map((angle) => ({ angle, second: secondForAngle(angle, seconds) }));
+  for (const { angle, second } of plan) {
     // The last frame of a full turn is the opening view again: stay just inside the clip.
-    const t = Math.min(secondForAngle(angle, seconds), Math.max(0, seconds - 0.05));
+    const t = Math.min(Math.max(0, second), Math.max(0, seconds - 0.05));
     const out = path.join(os.tmpdir(), `riui-sweep-${randomUUID()}.png`);
     await run("ffmpeg", ["-v", "error", "-y", "-ss", String(t), "-i", file, "-frames:v", "1", out]);
     const saved = await saveMedia(await fs.readFile(out), "image/png");

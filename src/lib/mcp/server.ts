@@ -103,8 +103,19 @@ const GEN_TOOLS = [
   },
   {
     name: "take_sweep_angles",
-    description: "Free (ffmpeg). From a location's finished 360° sweep, save 8 angle plates (every 45°, clockwise from the master view) as project resources with their own @slug (e.g. @paseo-del-canal-180). Mention one in a shot's action or camera to give that shot the exact axis of the same place. use_as_reverse: angle to set as the location's reverse plate (usually 180).",
-    inputSchema: withProject({ required: ["assetId"], properties: { assetId: { type: "string", description: "Location id or @slug" }, use_as_reverse: { type: "number" } } }),
+    description: "Free (ffmpeg). From a location's finished 360° sweep, save 8 angle plates (every 45°, clockwise from the master view) as project resources with their own @slug (e.g. @paseo-del-canal-180). Mention one in a shot's action or camera to give that shot the exact axis of the same place. use_as_reverse: angle to set as the location's reverse plate (usually 180). Check the sweep first: models often turn unevenly or stop short of 360°. Then pass marks — the second where each angle that was really filmed appears — and only those angles are saved.",
+    inputSchema: withProject({
+      required: ["assetId"],
+      properties: {
+        assetId: { type: "string", description: "Location id or @slug" },
+        use_as_reverse: { type: "number" },
+        marks: {
+          type: "array",
+          description: "Optional: [{angle, second}] measured on the clip, clockwise from the master view (a turn to the left gives 315, 270, 225…)",
+          items: { type: "object", required: ["angle", "second"], properties: { angle: { type: "number" }, second: { type: "number" } } },
+        },
+      },
+    }),
   },
   {
     name: "generation_status",
@@ -195,8 +206,14 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<un
       return { totals: e.totals, lines: e.lines, balances: e.balances, plans: e.plans };
     }
     case "take_sweep_angles": {
-      const a = z.object({ assetId: z.string(), use_as_reverse: z.number().optional() }).parse(await resolveIds(projectId, args));
-      const resources = await extractSweepAngles(projectId, a.assetId);
+      const a = z
+        .object({
+          assetId: z.string(),
+          use_as_reverse: z.number().optional(),
+          marks: z.array(z.object({ angle: z.number().min(0).max(359), second: z.number().min(0).max(60) })).max(24).optional(),
+        })
+        .parse(await resolveIds(projectId, args));
+      const resources = await extractSweepAngles(projectId, a.assetId, undefined, a.marks);
       const rev = a.use_as_reverse !== undefined ? resources.find((r) => r.sweep?.angle === a.use_as_reverse) : undefined;
       if (rev) await useAngleAsReverse(a.assetId, rev.mediaId);
       return { angles: resources.map((r) => ({ slug: `@${r.slug}`, angle: r.sweep?.angle, name: r.name })), reverse: rev ? `@${rev.slug}` : undefined };
