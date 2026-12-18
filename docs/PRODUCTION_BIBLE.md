@@ -219,6 +219,10 @@ Sirven de casos de prueba del linter y del detector de continuidad.
 | De espaldas, el personaje perdió el pelo (la melena negra a lo garçon salió castaña y larga); de frente, la cara se respetó | Sin cara a la vista, el modelo no sacaba la identidad de la hoja | La referencia de la hoja dice que, de espaldas, manda el panel trasero: mismo color, largo y corte de pelo |
 | Reglas de sonido («audio diegético, sin música») dentro de un prompt de imagen | La biblia entra entera en cada prompt | Los fotogramas quitan las reglas de sonido: una imagen no suena |
 | La referencia del objeto salió con los ojos ya encendidos | La descripción contaba un estado posterior | Pendiente: no describir el cambio en el objeto; aceptado en HANAMI porque el plano lo controla |
+| Clips de un solo plano, sin actuación ni découpage: nadie habla, nadie reacciona y la cámara no se mueve (Seedance, HANAMI) | Cada plano era un clip aislado desde su fotograma | Clips multiplano (`shot.cuts`, shotcaller): de 2 a 4 planos por clip con corte seco, cada uno con su tamaño, lente, cámara y acción, diálogo natural y la reacción de todos. Con las referencias del reparto y del lugar funciona mejor que un clip por plano desde su fotograma |
+| Trípodes en el plano y cámaras fijas en todo el corto | El look decía «still and patient» y la cámara estática se escribía «on a tripod»; el look de la biblia no llegaba al prompt de Seedance | El bloque `LOOK:` entra en shotcaller; el look de HANAMI pide cámara en mano. Las cámaras se describen por lo que hace el encuadre, nunca con «tripod» |
+| «Cada persona mantiene su lado del encuadre» en un clip con contraplano | La regla de posiciones era de un solo plano | Con cortes, el lado se mantiene dentro de cada plano; entre cortes manda la geografía del lugar |
+| Los farolillos volvían a encenderse en los planos de después del apagón | Solo había una plancha, con los farolillos encendidos | Una variante de la plancha por estado de luz (`AssetRef.light`), hecha como edición de la plancha base; los planos de «lanterns off» la usan |
 
 ---
 

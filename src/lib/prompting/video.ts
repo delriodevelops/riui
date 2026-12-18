@@ -85,7 +85,7 @@ function speech(ctx: PromptContext, model: VideoModel, refs: RefSlot[]): { lines
   });
   const speakers = new Set(ctx.shot.dialogue.map((d) => d.assetId));
   const quiet = byKind(ctx, "character").filter((c) => !speakers.has(c.id));
-  if (quiet.length) lines.push(`${quiet.map((c) => tag(refs, c.id) ?? cap(c.handle)).join(" and ")} ${quiet.length === 1 ? "keeps" : "keep"} the mouth closed and says nothing.`);
+  if (quiet.length) lines.push(`${quiet.map((c) => tag(refs, c.id) ?? cap(c.handle)).join(" and ")} ${quiet.length === 1 ? "keeps the mouth closed and says" : "keep their mouths closed and say"} nothing.`);
   lines.push(SCRIPT_RULE, EYELINES, "No other voice, no voice off-frame.");
   if (sp.audios.length) lines.push("Every closed consonant lands as a complete, visible lip seal; the speaking mouth stays visible and readable, hands below the collarbone.");
   return { lines, silent: false };
@@ -105,8 +105,16 @@ const governs = (refs: RefSlot[], assetId: string) => {
 };
 
 /** Screen-side lock when two or more people share the frame. */
+// HANAMI: in a multi-shot clip the camera changes side between cuts, so a frame-side lock would
+// fight the découpage; the sides are anchored to the place instead.
 const screenLock = (ctx: PromptContext) =>
-  byKind(ctx, "character").length < 2 ? "" : hasStart(ctx) ? SCREEN_POSITIONS : SCREEN_POSITIONS.replace("they hold in the start frame", "they take in the first frame");
+  byKind(ctx, "character").length < 2
+    ? ""
+    : ctx.shot.cuts?.length
+      ? "SCREEN POSITIONS: within each shot every person keeps their side of the frame; nobody swaps sides and the frame never mirrors or flips. Across cuts, where each person stands follows the geography of the place, never the previous frame."
+      : hasStart(ctx)
+        ? SCREEN_POSITIONS
+        : SCREEN_POSITIONS.replace("they hold in the start frame", "they take in the first frame");
 
 const isStatic = (camera: string) => !camera || /\b(locked|static|fixed|tripod|fija|fijo)\b/i.test(camera);
 
@@ -185,6 +193,8 @@ export function compileShotcaller(ctx: PromptContext, model: VideoModel): string
   return joinParas(
     header,
     STYLE_PREFIX,
+    // HANAMI: without this the bible's look (handheld, the film rendition) never reached the clip.
+    project.bible.look && `LOOK: ${sentence(project.bible.look)}`,
     NO_TEXT_VIDEO,
     critical.slice(0, 4).join("\n\n"),
     assets && `ASSETS:\n${assets}`,

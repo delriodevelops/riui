@@ -120,3 +120,25 @@ Prompt de la cara de Marta tras el arreglo:
 - **Decisión del usuario:** probar a generar los clips directamente, sin fotograma de inicio, solo con referencias y texto. La ley 6 lo permite con aviso.
 - **En la app:** un selector por plano en la vista Vídeo, «Animar desde el fotograma / sin fotograma, solo con referencias» (captura 17). Antes, un plano con fotograma lo usaba siempre como inicio.
 - **En el motor:** el prompt de Seedance llevaba el mapa del lugar dos veces; ahora va una.
+
+## Día 1, bloque 7: el découpage, de nuevo
+
+- **La crítica del usuario a los clips de prueba:** no había découpage ni actuación. Los amigos no hablaban ni se reían. El flash no tenía reacción. Marta miraba hacia arriba en vez de hacia atrás. El ciervo aparecía «de forma horrible». Las luces se volvían a encender. Salían trípodes y cámaras fijas. Y el zorro aparecía de la nada sobre un torii que ya se veía.
+- **El modelo:** Seedance 2.6. Admite de 4 a 30 s, hasta 30 imágenes de referencia, y no tiene 480p, así que el proyecto pasa a 720p.
+- **Ocho clips multiplano, 88 s, sin fotograma** (solo referencias):
+  1. **El paseo:** charlan y se ríen. «¡Esperad, que os hago una foto!».
+  2. **El flash:** posan; el flash los ciega. «¡Ay, joder, que me he quedado ciego!» / «¡Avisa, tía!».
+  3. **La foto:** Lucía la agita para revelarla. Inserto con el ciervo. Marta mira hacia atrás: no hay nada.
+  4. **Como en Nara:** el ciervo ya está en el paseo, torpe e inofensivo. «¡Ay, qué mono!». Reverencia y mano tendida.
+  5. **Las cuchillas:** la cara se abre (doce cuchillas curvas de cromo) y todos los farolillos se apagan a la vez. «¡Corred!».
+  6. **Corred:** en contraplano salen más ciervos de detrás de los puestos, entre los troncos y desde el canal. Siete.
+  7. **El zorro:** salta del bosque de cedros junto al torii, plano detalle del aterrizaje, nueve colas, ojos rojos.
+  8. **Dispara:** «No mires. Dispara.». Blanco.
+- **En la biblia:** cámara en mano en todo el corto, un bosque de cedros en la geografía, farolillos «todos o ninguno», reglas que ya no dependen del número de plano, y nada de trípodes ni de equipo de rodaje.
+- **En el motor**, al leer los prompts compilados:
+  - el look de la biblia no llegaba a Seedance;
+  - la regla de posiciones chocaba con los cortes;
+  - la luz que se apaga se trataba como fija.
+  Ya están arreglados y el arreglo tiene test.
+- **Exportado** en `demo/hanami/clips/` (prompts y referencias). El editor de planos del clip, en la captura 18.
+- **Pendiente:** la plancha con los farolillos apagados (principal y contraplano), las voces de los tres y un primer clip de prueba. Todo con presupuesto antes.

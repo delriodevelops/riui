@@ -266,6 +266,12 @@ test("shot calling: a clip with cuts gets a timed header, a lens and camera per 
   assert.match(v, /CAMERA SHOT 2: Locked-off camera/);
   assert.match(v, /4\.0s HARD CUT/);
   assert.doesNotMatch(v, /tripod/);
+  // The sides follow the place across cuts, not the first frame; the bible's look reaches the clip.
+  assert.match(v, /within each shot every person keeps their side of the frame/);
+  assert.doesNotMatch(v, /side of the frame they take in the first frame/);
+  const p = project([s]);
+  p.bible.look = "Shot handheld throughout.";
+  assert.match(compileShotVideo(buildContext(p, ASSETS, s)).prompt, /\nLOOK: Shot handheld throughout\./);
   assert.ok(!compileShotVideo(ctx(s)).issues.some((i) => i.rule.startsWith("multishot")), JSON.stringify(compileShotVideo(ctx(s)).issues));
   const still = compileShotImage(ctx(s)).prompt;
   assert.match(still, /walk and laugh/);
