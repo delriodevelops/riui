@@ -171,7 +171,7 @@ export async function startAssetGeneration(input: {
     model: model.id,
     prompt: input.prompt,
     refs: input.refMediaIds,
-    params: { role: input.role, aspect: input.aspect },
+    params: { role: input.role, aspect: input.aspect, assetId: input.assetId },
     status: "queued",
     jobId: submitted.jobId,
     cost: estimateImageCost(model),

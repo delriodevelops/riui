@@ -1,0 +1,192 @@
+{
+  "name": "EL ANDÉN",
+  "script": "EL ANDÉN\n\nEXT. ANDÉN DE ESTACIÓN — AMANECER\n\nUna estación de vapor antes de que salga el sol. El aire frío pesa. Bajo el gran reloj del andén, ELENA espera inmóvil, con un abrigo granate y guantes de piel. A sus pies, una maleta de cuero. Entre las manos, un sobre color crema contra el pecho.\n\nDoce metros más allá, la puerta abierta de un vagón.\n\nContraplano: Elena mira hacia esa puerta. Traga saliva. Aprieta el sobre. No llora.\n\nEn la puerta del vagón, TOMÁS, con el abrigo abierto, se detiene en el estribo antes de subir. Se gira una sola vez hacia ella. Aprieta la mandíbula.\n\nInserto: las manos enguantadas de Elena guardan el sobre en el bolsillo delantero de la maleta y cierran la solapa.\n\nEl tren arranca y se aleja hacia la luz del amanecer, envuelto en vapor. La puerta de Tomás ya está cerrada. Elena se queda bajo el reloj, sola, exactamente donde estaba.\n\nFUNDIDO A NEGRO.",
+  "bible": {
+    "logline": "Una despedida sin palabras en un andén de vapor al amanecer: ella se queda, él se va, y una carta nunca entregada.",
+    "look": "Intimate period drama, still and observational. Captured with a wide-latitude cinema look — soft frame-edge falloff, natural bloom at the bright open end of the platform. Color-negative motion-picture film rendition, heavy fine grain heaviest in the lifted shadows. Low macro contrast with lifted cool blacks and highlights rolling off softly; high micro contrast with razor texture in wool, leather, stone, painted iron and soot. A real photographic frame from a real camera on a real location — no CGI, no rendered look, no plastic surfaces, no glossy AI sheen, no HDR overprocessing.",
+    "light": "Dawn before sunrise, the sun below the horizon: one soft cold gold-white glow from the bright open end of the platform. In the master view it backlights everything — rim light on coats and shoulders, every column edged in pale gold, faces in soft cool shadow. In the reverse view it comes from behind camera and slightly right and falls softly across her face. No sun disk, no warm sunbeams, no lit lamps, no lit windows. Colour: about 70% cold slate blue-grey stone, iron and train; 20% pale cold gold from the dawn glow and backlit steam; 10% deep garnet from her coat, the only warm colour.",
+    "geography": "One platform with fixed distances, measured along it from the woman. Looking down the platform toward the bright open end (master view), the rails and the train run along the LEFT half of the frame; the platform, its row of green-black iron columns and the brick wall with benches run along the RIGHT. The woman stands at 0 m, directly beneath the hanging clock, and never leaves that spot. The door of the man's coach is 12 m beyond her, on the platform side of the third coach. The tender begins at 30 m; the front of the locomotive is at 45 m, facing the bright open end. When the train moves it travels AWAY from camera toward the light. In the reverse view everything mirrors: platform, columns and wall on the LEFT, train on the RIGHT.",
+    "rules": [
+      "Exactly one brown leather suitcase exists; it stands upright on the stone between the woman and the platform edge, front pocket facing the rails, and nobody lifts or moves it",
+      "Exactly one blank cream envelope exists",
+      "The woman and the man never share a shot",
+      "The train is full-size: coach windows begin at her shoulder height, coach roofs rise to almost twice her height, the locomotive's driving wheels are as tall as she is",
+      "The clock's hands stay at five minutes to seven"
+    ],
+    "forbidden": [
+      "a second suitcase or any bag appears",
+      "the train looks small, toy-like or model-like",
+      "the man appears on the platform or walks toward her",
+      "the woman walks or takes a step",
+      "anyone speaks or a word is readable anywhere in frame",
+      "porters, guards, passengers or any other person appear"
+    ]
+  },
+  "settings": { "imageModel": "google/nano-banana-pro", "videoModel": "bytedance/seedance-2-5", "aspect": "16:9", "videoResolution": "720p", "draft": true },
+  "assets": [
+    {
+      "key": "elena",
+      "kind": "character",
+      "name": "Elena",
+      "handle": "the woman in the garnet coat",
+      "description": "A slender woman, 168 cm tall, light olive skin with a warm undertone and a matte finish. Oval face, high soft cheekbones, almond deep-brown eyes with slightly downturned outer corners. Dark chestnut-brown hair drawn back into a low loose chignon at the nape, two fine strands falling in front of each ear. No makeup, no jewellery. A long mid-calf garnet wine-red (#5C1A2B) matte boiled-wool coat, buttoned closed with dark horn buttons, no belt; a charcoal roll-neck rising above the lapels; charcoal trousers; dark brown leather ankle boots; thin dark brown leather gloves on both hands.",
+      "scale": "168 cm tall",
+      "locks": ["The low chignon is present in every frame", "The coat stays buttoned", "Gloves on both hands in every shot, never bare hands"],
+      "refs": [
+        { "role": "sheet", "file": "elena_sheet-01.jpg" },
+        { "role": "face", "file": "elena_lock-01.jpg" },
+        { "role": "outfit", "file": "elena_outfit-01.webp" }
+      ]
+    },
+    {
+      "key": "tomas",
+      "kind": "character",
+      "name": "Tomás",
+      "handle": "the man in the open charcoal overcoat",
+      "description": "A lean, wiry man, 182 cm tall, broad squared shoulders, warm light-to-medium skin. Rectangular face, angular jaw with short dark well-kept stubble, deep-set grey-green eyes, thick straight dark brows, short dark brown hair combed loosely back. A knee-length dark charcoal (#3A3D40) wool overcoat worn unbuttoned and hanging open, a mid-grey crew-neck sweater over an off-white shirt collar, charcoal trousers, dark brown lace-up boots, bare hands, nothing carried.",
+      "scale": "182 cm tall",
+      "locks": ["The overcoat hangs open", "Nothing in his hands"],
+      "refs": [
+        { "role": "sheet", "file": "tomas_sheet-01.jpg" },
+        { "role": "face", "file": "tomas_lock-01.jpg" },
+        { "role": "outfit", "file": "tomas_outfit-01.webp" }
+      ]
+    },
+    {
+      "key": "anden",
+      "kind": "location",
+      "name": "El andén",
+      "handle": "the steam-era station platform",
+      "description": "A long steam-era station platform at dawn: damp grey stone flags, a row of green-black cast-iron columns, a grimed glazed iron canopy, a brick wall with arched windows and wooden benches, a full-size train of dark graphite-green coaches standing at the platform, a soot-black steam locomotive at the far end breathing steam toward the bright open end.",
+      "scale": "the platform stands about 90 cm above the rails; coach roofs rise to almost twice a person's height above it; the locomotive's chimney reaches twice a person's height",
+      "locks": ["The coach windows and the locomotive cab read dark and empty"],
+      "refs": [
+        { "role": "plate", "file": "anden_master-01.webp", "view": "master" },
+        { "role": "reverse", "file": "anden_reverse-01.webp", "view": "reverse" }
+      ]
+    },
+    {
+      "key": "maleta",
+      "kind": "prop",
+      "name": "Maleta",
+      "handle": "the brown leather suitcase",
+      "description": "One vintage hard-sided suitcase in worn mid-brown leather with darker corner caps, two vertical straps with dull brass buckles, a carry handle on top, and on the front panel a flat leather pocket under a stiff leather flap that closes with a hidden press stud. No labels, no monogram.",
+      "scale": "about 60 cm wide and 42 cm tall, reaching just below her knee",
+      "locks": ["Its straps and buckles are never touched"],
+      "refs": [{ "role": "object", "file": "prop_maleta-01.webp" }]
+    },
+    {
+      "key": "carta",
+      "kind": "prop",
+      "name": "La carta",
+      "handle": "the cream envelope",
+      "description": "One closed letter envelope of matte cream laid paper, completely blank on both sides: no address, no handwriting, no stamp, no seal.",
+      "scale": "about 16 cm by 11 cm, the size of her open gloved hand",
+      "locks": [],
+      "refs": [{ "role": "object", "file": "prop_carta-01.webp" }]
+    },
+    {
+      "key": "reloj",
+      "kind": "prop",
+      "name": "El reloj",
+      "handle": "the station clock",
+      "description": "One large round double-faced station clock in a dark iron drum case hanging from the canopy on a black iron rod; ivory dials with twelve short black bar markers and two black hands, no numerals, no words.",
+      "scale": "about 90 cm across, hanging about 1 m above her head",
+      "locks": ["The hands stay at five minutes to seven"],
+      "refs": [{ "role": "object", "file": "prop_reloj-01.webp" }]
+    },
+    {
+      "key": "tren",
+      "kind": "prop",
+      "name": "El tren",
+      "handle": "the steam locomotive",
+      "description": "A steam locomotive and its tender, matte soot-black, long boiler, tall plain chimney, steam dome, closed cab, large spoked driving wheels with coupling rods, every surface plain and unprinted.",
+      "scale": "full-size main-line locomotive: the boiler top stands well above a person's head, the chimney reaches twice a person's height above the platform, the driving wheels are as tall as a person",
+      "locks": ["No numbers, no plates, no lettering"],
+      "refs": [{ "role": "object", "file": "prop_tren-01.webp" }]
+    }
+  ],
+  "shots": [
+    {
+      "title": "Bajo el reloj",
+      "size": "GPG",
+      "description": "Elena espera inmóvil bajo el reloj; la puerta del vagón abierta doce metros más allá.",
+      "action": "The woman stands perfectly still at 0 m directly beneath the clock, small in frame, back three-quarters to camera, both gloved hands holding the envelope at her chest out of sight. Steam rolls low along the platform edge, lit gold from behind; the chimney gives one heavier chuff and the white column swells under the canopy. Her head lowers a few degrees, then lifts again toward the open coach door 12 m down the platform.",
+      "camera": "Locked-off at eye level, 8 m behind her on the platform, looking down the platform toward the bright open end",
+      "lens": "84° (22mm)",
+      "duration": 6,
+      "assets": ["elena", "anden", "maleta", "reloj", "tren"],
+      "view": "master",
+      "states": {
+        "maleta": "standing upright on the stone between her and the platform edge, front pocket facing the rails",
+        "reloj": "hanging directly above her head",
+        "tren": "standing at rest along the left half of the frame, locomotive at 45 m, breathing steam",
+        "tomas": "inside his coach, unseen; the coach door 12 m beyond her is open with a dark, empty doorway"
+      }
+    },
+    {
+      "title": "Contraplano",
+      "size": "PM",
+      "description": "Elena mira hacia la puerta del vagón. Traga saliva, aprieta el sobre. No llora.",
+      "action": "The woman faces camera in the left-centre of the frame, the envelope pressed flat against her chest in both gloved hands, her eyes just past the lens to camera-right, on the open coach door down the platform. Her lower lids tighten; one slow swallow moves her throat above the roll-neck; her gloved fingers press the envelope a little flatter; one thin pale thread of breath leaves her closed lips. Eyes glistening, no tear falling.",
+      "camera": "Locked-off at her eye level, 2.5 m in front of her, reverse view from the locomotive side",
+      "lens": "47° (50mm)",
+      "duration": 5,
+      "assets": ["elena", "anden", "carta"],
+      "view": "reverse",
+      "states": {
+        "carta": "pressed flat against her chest in both gloved hands",
+        "tomas": "inside his coach, unseen"
+      }
+    },
+    {
+      "title": "Tomás se gira",
+      "size": "PM",
+      "description": "Tomás, en el estribo del vagón, se gira una sola vez hacia ella.",
+      "action": "The man stands in the open doorway of the full-size dark graphite-green coach, one boot on the iron step and one on the coach floor, raised half a metre above the platform, his left side to camera, right hand gripping the vertical grab rail, overcoat hanging open. He holds still, then turns his head and shoulders back toward camera, toward where she stands behind the camera; his hand stays on the rail, his boots stay on the step. His jaw sets; one slow blink.",
+      "camera": "Locked-off at his eye height on the platform, 3 m from his coach door on her side of it, looking down the platform toward the dawn",
+      "lens": "47° (50mm)",
+      "duration": 4,
+      "assets": ["tomas", "anden", "tren"],
+      "view": "master",
+      "states": {
+        "tren": "the side of the coach fills frame-left, its door swung flat back against the coach side",
+        "elena": "beneath the clock 12 m behind the camera, unseen"
+      }
+    },
+    {
+      "title": "La carta",
+      "size": "INSERTO",
+      "description": "Las manos enguantadas de Elena guardan el sobre en el bolsillo de la maleta y cierran la solapa.",
+      "action": "Her left gloved hand already holds the pocket flap lifted open. Her right gloved hand lowers the envelope into the pocket until it disappears and comes out empty. The stiff flap falls shut under its own weight; her right thumb presses once, firmly, on the centre of the flap, closing the hidden press stud. Both hands come to rest flat on the top edge of the suitcase.",
+      "camera": "Locked-off high angle, 70 cm above the suitcase and slightly in front, looking steeply down at its front panel; the hem of the garnet coat and the toe of her boot at the top edge",
+      "lens": "29° (85mm)",
+      "duration": 4,
+      "assets": ["elena", "maleta", "carta", "anden"],
+      "view": "master",
+      "states": {
+        "maleta": "standing upright on the stone, front pocket centred in frame",
+        "carta": "in her right gloved hand, then inside the pocket, never seen again",
+        "tomas": "inside his coach, unseen"
+      },
+      "notes": "Only her gloved hands, the coat hem and the boot toe are visible; her face is out of frame."
+    },
+    {
+      "title": "El tren se va",
+      "size": "GPG",
+      "description": "El tren arranca y se aleja hacia el amanecer. Elena se queda sola bajo el reloj.",
+      "action": "The woman stands small beneath the clock in the right-centre, back three-quarters to camera, hands empty at her sides. The train starts to roll forward, away from camera toward the light, two thick white jets bursting sideways from the cylinders and flooding low across the rails to her boots. The steam rises around the columns and past the clock, softening her figure but never hiding the garnet coat; the coaches pass and pull away until the train dissolves into the dawn glow. She stays exactly where she has stood all along.",
+      "camera": "Locked-off at hip height, 12 m behind her toward the near end of the platform, more canopy and sky in frame",
+      "lens": "107° (16mm)",
+      "duration": 7,
+      "assets": ["elena", "anden", "maleta", "reloj", "tren"],
+      "view": "master",
+      "states": {
+        "maleta": "standing upright on the stone between her and the platform edge, pocket closed",
+        "reloj": "hanging directly above her head",
+        "tren": "rolling away from camera toward the bright open end, never toward camera",
+        "tomas": "inside his coach; the coach door is now closed, nobody at it"
+      }
+    }
+  ]
+}

@@ -286,6 +286,7 @@ export function compileMotion(ctx: PromptContext, model: VideoModel): string {
     !talk.silent && `Dialogue: ${talk.lines.join(" ")}`,
     talk.silent ? "Audio: only the sounds of this place and the action, no music, no voices." : "Audio: the sounds of this place and the action and the dialogue, no music.",
     `${project.bible.light ? `${sentence(project.bible.light)} ` : ""}Light never changes. Muted colour-negative film look, real-time natural motion, one continuous shot, no cuts, no text.`,
+    NO_TEXT_SHORT,
   );
 }
 

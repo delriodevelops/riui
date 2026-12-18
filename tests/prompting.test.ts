@@ -43,6 +43,7 @@ test("each video model gets its own skill", () => {
   assert.doesNotMatch(magi.prompt, /\bgrain\b/i);
   assert.ok(magi.chars < 15000);
   assert.match(kling.prompt, /What never happens:.*a second suitcase appears/);
+  assert.match(kling.prompt, /NO ON-SCREEN TEXT/);
   for (const c of [seed, wan, magi, kling]) {
     assert.doesNotMatch(c.prompt, /Elena|Tomás/, c.model);
     assert.match(c.prompt, /Locked-off camera/, c.model);
