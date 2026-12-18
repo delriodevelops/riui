@@ -15,6 +15,7 @@ export async function POST(req: Request, { params }: Ctx<{ id: string }>) {
       created = newShot({
         ...(src ? { ...src, keyframe: undefined, video: undefined, keyframeVersions: [], videoVersions: [], approved: false, title: `${src.title} (copia)` } : {}),
         ...rest,
+        slug: "", // a copy gets its own @slug on save
         ...(editOf ? { editOf } : {}),
         id: created.id,
       });

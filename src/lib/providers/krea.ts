@@ -1,6 +1,7 @@
 import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { secret } from "@/lib/settings/settings";
 import { imageModel, pixelsFor, videoModel } from "./catalog";
 import type { GenerationProvider, ImageRequest, InputImage, JobState, SpeechRequest, SpeechResult, SubmitResult, VideoRequest, VoiceProvider } from "./types";
 
@@ -13,7 +14,7 @@ import type { GenerationProvider, ImageRequest, InputImage, JobState, SpeechRequ
  */
 
 const BASE = "https://api.krea.ai";
-const key = () => process.env.KREA_API_KEY?.trim() ?? "";
+const key = () => secret("KREA_API_KEY");
 
 async function api<T>(pathname: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${BASE}${pathname}`, {

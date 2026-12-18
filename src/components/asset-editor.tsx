@@ -75,6 +75,7 @@ export function AssetEditor({
           )}
         </div>
         <input className="title-input" defaultValue={asset.name} key={asset.name} aria-label="Nombre" onBlur={(e) => e.target.value.trim() && e.target.value !== asset.name && onPatch({ name: e.target.value })} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
+        <SlugInput value={asset.slug} onCommit={(slug) => onPatch({ slug })} />
         <div className="field">
           <span className="label">Referencias</span>
           <div className="slots">
@@ -307,6 +308,28 @@ function VoiceCard({ asset, onPatch }: { asset: Asset; onPatch: (patch: { voice?
   );
 }
 
+/**
+ * The @slug of an asset, shot or resource: how it is called from any text
+ * field. Lower-case, digits and hyphens; the server checks it is unique.
+ */
+export function SlugInput({ value, onCommit }: { value: string; onCommit: (slug: string) => void }) {
+  const [v, setV] = useState(value);
+  useEffect(() => setV(value), [value]);
+  const clean = (s: string) => s.toLowerCase().replace(/^@/, "").replace(/[^a-z0-9-]/g, "-").replace(/-{2,}/g, "-");
+  const commit = () => {
+    const next = clean(v).replace(/^-+|-+$/g, "");
+    if (next && next !== value) onCommit(next);
+    else setV(value);
+  };
+  return (
+    <label className="slug-input" title="Escribe @ en cualquier campo para llamarlo">
+      <Icon name="at" size={13} />
+      <input value={v} onChange={(e) => setV(clean(e.target.value))} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} aria-label="Identificador para mencionar con @" spellCheck={false} maxLength={32} />
+      <Copy text={`@${value}`} />
+    </label>
+  );
+}
+
 /** Card used in asset grids (project and library). */
 export function AssetCard({ asset, selected, onClick }: { asset: Asset; selected?: boolean; onClick: () => void }) {
   const cover = asset.refs.find((r) => r.role === "sheet" || r.role === "plate" || r.role === "object") ?? asset.refs[0];
@@ -317,7 +340,9 @@ export function AssetCard({ asset, selected, onClick }: { asset: Asset; selected
       </div>
       <div className="asset-card__meta">
         <b>{asset.name}</b>
-        <span>{asset.refs.length ? `${asset.refs.length} referencia${asset.refs.length > 1 ? "s" : ""}` : "Sin referencias"}</span>
+        <span>
+          <span className="mono">@{asset.slug}</span> · {asset.refs.length ? `${asset.refs.length} ref.` : "sin referencias"}
+        </span>
       </div>
     </button>
   );

@@ -7,7 +7,7 @@ const Msg = z.union([
   z.object({
     role: z.literal("assistant"),
     content: z.string(),
-    toolCalls: z.array(z.object({ id: z.string(), name: z.string(), arguments: z.record(z.string(), z.unknown()) })).optional(),
+    toolCalls: z.array(z.object({ id: z.string(), name: z.string(), arguments: z.record(z.string(), z.unknown()), signature: z.string().optional() })).optional(),
   }),
   z.object({ role: z.literal("tool"), toolCallId: z.string(), name: z.string(), content: z.string() }),
 ]);

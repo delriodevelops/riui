@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import type { Asset, Generation, Project, Shot } from "@/lib/domain/types";
+import type { Asset, AssetKind, Generation, Project, RefRole, Resource, Shot } from "@/lib/domain/types";
+import { mentionables, type Mentionable } from "@/lib/domain/mentions";
 import { api } from "./api";
 import { useToast } from "./toast";
 
@@ -28,6 +29,11 @@ interface Ctx {
   pendingAssetGens: Record<string, Generation[]>;
   selectedShotId: string | null;
   selectShot: (id: string | null) => void;
+  /** Everything that can be called with @slug in this project. */
+  mentionables: Mentionable[];
+  patchResource: (id: string, patch: Partial<Pick<Resource, "name" | "slug" | "note">>) => Promise<boolean>;
+  deleteResource: (id: string) => Promise<void>;
+  promoteResource: (id: string, body: { kind?: AssetKind; assetId?: string; role?: RefRole }) => Promise<Asset | undefined>;
 }
 
 const ProjectCtx = createContext<Ctx | null>(null);
@@ -103,6 +109,7 @@ export function ProjectProvider({ id, children }: { id: string; children: React.
       assets,
       assetMap,
       projectAssets: project.assetIds.map((a) => assetMap[a]).filter(Boolean),
+      mentionables: mentionables(project, assetMap),
       reload,
       selectedShotId: selectedShotId && project.shots.some((s) => s.id === selectedShotId) ? selectedShotId : project.shots[0]?.id ?? null,
       selectShot: setSelected,
@@ -172,6 +179,32 @@ export function ProjectProvider({ id, children }: { id: string; children: React.
           await api(`/api/projects/${project.id}/shots/${shotId}/generate`, { body: { slot, ...opts } });
           toast(slot === "video" ? "Vídeo en cola" : "Fotograma en cola");
           await reload();
+        } catch (e) {
+          fail(e);
+        }
+      },
+      async patchResource(rid, patch) {
+        try {
+          setProject(await api<Project>(`/api/projects/${project.id}/resources/${rid}`, { method: "PATCH", body: patch }));
+          return true;
+        } catch (e) {
+          fail(e);
+          return false;
+        }
+      },
+      async deleteResource(rid) {
+        setProject({ ...project, resources: project.resources.filter((r) => r.id !== rid) });
+        try {
+          setProject(await api<Project>(`/api/projects/${project.id}/resources/${rid}`, { method: "DELETE" }));
+        } catch (e) {
+          fail(e);
+        }
+      },
+      async promoteResource(rid, body) {
+        try {
+          const asset = await api<Asset>(`/api/projects/${project.id}/resources/${rid}/promote`, { body });
+          await reload();
+          return asset;
         } catch (e) {
           fail(e);
         }

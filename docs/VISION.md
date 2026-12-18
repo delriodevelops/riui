@@ -36,12 +36,15 @@ Ordenados: si chocan, gana el de arriba.
 | **Plano** | Una unidad de la timeline: tamaño, descripción, acción visible, cámara, lente, duración, qué assets salen, en qué estado está cada objeto, notas. Tiene un fotograma y un vídeo, cada uno con su historial de versiones. |
 | **Timeline** | Los planos en orden, con su duración. Se puede añadir, insertar, duplicar, reordenar y eliminar. Lo que se ve es lo que se exporta. |
 | **Workflow** | El recorrido guiado: guion → biblia → referencias → fotogramas → QC → vídeo → montaje. Enseña qué está hecho, qué falta y cuál es el siguiente paso. |
-| **Asistente** | Un copiloto que conoce la biblia de producción y las skills. Analiza el guion, propone planos, redacta descripciones, revisa continuidad y explica por qué. Funciona con cualquier modelo de lenguaje: Claude, OpenAI o cualquier endpoint compatible. Y al revés: un cliente MCP puede manejar RIUI desde fuera. |
+| **Asistente** | Un copiloto que conoce la biblia de producción y las skills. Analiza el guion, propone planos, redacta descripciones, revisa continuidad y explica por qué. Funciona con cualquier modelo de lenguaje y con la clave de cada uno: Claude, OpenAI, Gemini, OpenRouter, Ollama o cualquier endpoint compatible, eligiendo el modelo de la lista del propio proveedor. Y al revés: un cliente MCP (Claude, ChatGPT, Cursor…) puede manejar RIUI desde fuera con su propio modelo y las skills de RIUI. |
+| **Recurso** | Material suelto del proyecto (moodboard, vídeo de referencia, sonido, boceto) que aún no es referencia de un asset. Se puede convertir en asset. |
+| **Mención (@slug)** | Cada asset, plano y recurso tiene un identificador único. Escribir `@elena` en cualquier campo lo usa sin seleccionarlo; el motor lo traduce al apodo visual o a una referencia. |
+| **Ingesta** | Soltar lo que se tenga, ordenado o no. Una sola llamada al modelo de lenguaje lo reparte en personajes, lugares, objetos, material, biblia, borrador de guion y planos, y la app enseña lo que falta. No genera nada. |
 | **Generación** | Una llamada a un modelo: proveedor, modelo, prompt final, referencias en orden, semilla, coste y resultado. Se guarda todo para poder repetirla. |
 
 ## Recorrido principal
 
-1. **Crear un proyecto** y pegar el guion.
+1. **Crear un proyecto** y soltar lo que haya: una idea, el guion, fotos, voces, vídeos. La IA lo ordena y la app lista lo que falta.
 2. **Analizar:** el asistente extrae personajes, localización, atrezo, luz y planos. El usuario corrige.
 3. **Referencias:** para cada asset, la app propone las referencias que dicta la biblia de producción (cara → vestuario → hoja; plancha → contraplano; objetos sobre gris). Se generan o se suben. Los assets ya existentes en la biblioteca se reutilizan.
 4. **Fotogramas:** cada plano compone su prompt con las referencias en orden. El linter avisa antes de generar (nombres, direcciones relativas, gestos finos, escala sin medir…). Se genera, se compara con las versiones anteriores y se aprueba.
@@ -84,11 +87,12 @@ Son los criterios de la prueba de Pryxon, que son también los del producto:
 - asistente con LLM intercambiable;
 - exportación del storyboard;
 - voz por personaje y diálogo por plano con ElevenLabs (directo o vía Krea), siguiendo voicesheet;
-- proyecto de ejemplo «EL ANDÉN».
+- proyecto de ejemplo «EL ANDÉN»;
+- servidor MCP (`/api/mcp`): un cliente externo lee y edita proyectos, busca @menciones, consulta lo que falta, suelta archivos, lee las skills y la biblia de producción y genera en dos pasos (cotizar → confirmar);
+- claves propias de cualquier proveedor en Ajustes, con elección de modelo.
 
 **Después:**
 - detector de continuidad con modelo de visión;
 - propagación automática de cambios de referencia;
-- servidor MCP completo;
 - ComfyUI local como proveedor;
 - colaboración.

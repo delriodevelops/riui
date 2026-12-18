@@ -92,7 +92,7 @@ export async function startShotGeneration(input: {
   const model = isImage ? imageModel(compiled.model) : videoModel(compiled.model);
   if (!model) throw new BadRequest(`Modelo desconocido: ${compiled.model}`);
   const provider = getProvider(model.provider);
-  if (!provider.available()) throw new BadRequest(`${provider.label} no está configurado: falta su clave en .env`);
+  if (!provider.available()) throw new BadRequest(`${provider.label} no está configurado: añade su clave en Ajustes`);
 
   const refs = await Promise.all(compiled.refs.map((r) => inputImage(r.mediaId, provider.id)));
   const generation: Generation = {
@@ -161,7 +161,7 @@ export async function startAssetGeneration(input: {
   const model = imageModel(input.model);
   if (!model) throw new BadRequest(`Modelo desconocido: ${input.model}`);
   const provider = getProvider(model.provider);
-  if (!provider.available()) throw new BadRequest(`${provider.label} no está configurado: falta su clave en .env`);
+  if (!provider.available()) throw new BadRequest(`${provider.label} no está configurado: añade su clave en Ajustes`);
   const refs = await Promise.all(input.refMediaIds.map((id) => inputImage(id, provider.id)));
   const submitted = await provider.submitImage({ model: model.id, prompt: input.prompt, refs, aspect: input.aspect });
   await cacheUploads(provider.id, submitted.uploaded);

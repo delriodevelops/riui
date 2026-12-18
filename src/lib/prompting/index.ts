@@ -4,6 +4,7 @@ import { compileKeyframe } from "./scenecraft";
 import { compileHappydirector, compileMagicut, compileMotion, compileShotcaller, speechRefs, videoRefs } from "./video";
 import { lintPrompt, lintShot, type Issue } from "./lint";
 import type { PromptContext, RefSlot } from "./context";
+import { resolveShotMentions } from "./mentions";
 
 export type { Issue } from "./lint";
 export type { RefSlot, PromptContext } from "./context";
@@ -27,7 +28,19 @@ export interface Compiled {
 export function buildContext(project: Project, assets: Asset[] | Record<string, Asset>, shot: Shot): PromptContext {
   const map = Array.isArray(assets) ? Object.fromEntries(assets.map((a) => [a.id, a])) : assets;
   const base = shot.editOf ? project.shots.find((s) => s.id === shot.editOf) : undefined;
-  return { project, assets: map, shot, editBaseMediaId: base?.keyframe?.mediaId };
+  const resolved = resolveShotMentions(project, map, shot);
+  return { project, assets: map, shot: resolved.shot, editBaseMediaId: base?.keyframe?.mediaId, extraRefs: resolved.extraRefs, unresolvedMentions: resolved.unresolved };
+}
+
+/** A mention that points at nothing would reach the model as a stray word. */
+function mentionIssues(ctx: PromptContext): Issue[] {
+  return (ctx.unresolvedMentions ?? []).map((slug) => ({
+    rule: "unknown-mention",
+    severity: "warning" as const,
+    message: `@${slug} no existe en el proyecto: se enviará como texto normal. Revisa el nombre o créalo en Recursos.`,
+    source: "RIUI (menciones con @)",
+    match: `@${slug}`,
+  }));
 }
 
 const namesOf = (ctx: PromptContext) => Object.values(ctx.assets).filter((a) => a.kind === "character").map((a) => a.name);
@@ -37,6 +50,7 @@ export function compileShotImage(ctx: PromptContext, modelId = ctx.project.setti
   const model = imageModel(modelId);
   const { prompt, refs } = compileKeyframe(ctx);
   const issues = [
+    ...mentionIssues(ctx),
     ...lintShot(ctx.shot, ctx.project, ctx.assets, "image"),
     ...lintPrompt({ prompt, kind: "image", skill: "scenecraft", names: namesOf(ctx), refCount: refs.length, imageModel: model }),
   ];
@@ -58,6 +72,7 @@ export function compileShotVideo(ctx: PromptContext, modelId = ctx.project.setti
   const refs = videoRefs(ctx, model);
   const sp = speechRefs(ctx, model);
   const issues = [
+    ...mentionIssues(ctx),
     ...lintShot(ctx.shot, ctx.project, ctx.assets, "video"),
     ...lintPrompt({ prompt, kind: "video", skill: model.skill, names: namesOf(ctx), refCount: refs.length, videoModel: model, duration: ctx.shot.duration }),
   ];
@@ -78,4 +93,5 @@ export function compileShotVideo(ctx: PromptContext, modelId = ctx.project.setti
 export { compileFaceLock, compileOutfit, compileSheet } from "./castkit";
 export { compileLocationPlate, compilePropPlate } from "./scenecraft";
 export { lintPrompt, lintShot };
+export { resolveShotMentions } from "./mentions";
 export { blockingIssues, HARD_RULES } from "./lint";

@@ -6,6 +6,9 @@ import { buildContext, compileShotImage, compileShotVideo } from "@/lib/promptin
 import { getLLM } from "@/lib/llm/providers";
 import type { ChatMessage, ToolSpec } from "@/lib/llm/types";
 import { getLibrary, getProject, newAsset, newShot, now, updateLibrary, updateProject } from "@/lib/store/store";
+import { resolveSlug } from "@/lib/domain/mentions";
+import { todos } from "@/lib/domain/todo";
+import { promoteResource } from "@/lib/intake/resources";
 import { productionBible, promptGuide, readSkill, SKILLS } from "./knowledge";
 
 /**
@@ -24,7 +27,7 @@ const shotFields = {
   camera: { type: "string", description: "Posición, altura, distancia y movimiento de cámara (en inglés)" },
   lens: { type: "string", description: "Campo de visión, p. ej. '47° (50mm)'" },
   duration: { type: "number" },
-  assetIds: { ...strArr, description: "Ids de los assets que salen en el plano" },
+  assetIds: { ...strArr, description: "Ids o @slugs de los assets que salen en el plano" },
   view: { type: "string", enum: ["master", "reverse"] },
   propStates: { type: "object", additionalProperties: { type: "string" }, description: "assetId → estado en este plano (en inglés). Para un personaje ausente: dónde está." },
   dialogue: {
@@ -36,7 +39,31 @@ const shotFields = {
 };
 
 export const TOOLS: ToolSpec[] = [
-  { name: "get_project", description: "Lee el proyecto: guion, biblia, assets y planos.", parameters: { type: "object", properties: {} } },
+  { name: "get_project", description: "Lee el proyecto: guion, biblia, assets, planos, material suelto (resources) y lo que falta (todo). Cada cosa tiene un @slug único.", parameters: { type: "object", properties: {} } },
+  {
+    name: "update_script",
+    description: "Sustituye el guion del proyecto (en el idioma del usuario). Úsalo para escribir un borrador desde una idea o para aplicar cambios que el usuario pida.",
+    parameters: { type: "object", required: ["script"], properties: { script: str } },
+  },
+  {
+    name: "update_resource",
+    description: "Renombra o describe un recurso suelto (nota en inglés de lo que muestra, que es lo que entra al prompt cuando se le menciona).",
+    parameters: { type: "object", required: ["id"], properties: { id: { type: "string", description: "Id o @slug del recurso" }, name: str, note: str } },
+  },
+  {
+    name: "promote_resource",
+    description: "Convierte un recurso suelto en un asset nuevo (kind) o en una referencia de un asset existente (assetId, role). Un audio solo puede ser la voz de un personaje existente.",
+    parameters: {
+      type: "object",
+      required: ["id"],
+      properties: {
+        id: { type: "string", description: "Id o @slug del recurso" },
+        kind: { type: "string", enum: ["character", "location", "prop", "style"] },
+        assetId: { type: "string", description: "Id o @slug del asset al que se añade" },
+        role: { type: "string", enum: ["face", "outfit", "sheet", "plate", "reverse", "object", "style"] },
+      },
+    },
+  },
   {
     name: "update_bible",
     description: "Actualiza la biblia (look, luz, mapa del lugar con distancias fijas, reglas, lo que nunca debe pasar). Textos en inglés salvo la logline.",
@@ -48,7 +75,7 @@ export const TOOLS: ToolSpec[] = [
     parameters: {
       type: "object",
       required: ["kind", "name", "handle", "description"],
-      properties: { kind: { type: "string", enum: ["character", "location", "prop", "style"] }, name: str, handle: str, description: str, locks: strArr, scale: str },
+      properties: { kind: { type: "string", enum: ["character", "location", "prop", "style"] }, name: str, slug: { type: "string", description: "Para @menciones: minúsculas y guiones" }, handle: str, description: str, locks: strArr, scale: str },
     },
   },
   {
@@ -101,15 +128,19 @@ const ShotInput = z
 
 function summary(p: Project, assets: Awaited<ReturnType<typeof getLibrary>>["assets"]) {
   const used = assets.filter((a) => p.assetIds.includes(a.id));
+  const map = Object.fromEntries(assets.map((a) => [a.id, a]));
   return {
+    todo: todos(p, map).map((t) => t.title),
+    resources: p.resources.map((r) => ({ id: r.id, slug: r.slug, name: r.name, type: r.type, note: r.note, file: r.file })),
     name: p.name,
     script: p.script,
     bible: p.bible,
     settings: p.settings,
-    assets: used.map((a) => ({ id: a.id, kind: a.kind, name: a.name, handle: a.handle, description: a.description, locks: a.locks, scale: a.scale, refs: a.refs.map((r) => r.role), voice: a.voice ? { design: a.voice.design, hasClip: !!a.voice.clipMediaId } : undefined })),
+    assets: used.map((a) => ({ id: a.id, slug: a.slug, kind: a.kind, name: a.name, tags: a.tags, handle: a.handle, description: a.description, locks: a.locks, scale: a.scale, refs: a.refs.map((r) => r.role), voice: a.voice ? { design: a.voice.design, hasClip: !!a.voice.clipMediaId } : undefined })),
     shots: p.shots.map((s, i) => ({
       index: i,
       id: s.id,
+      slug: s.slug,
       title: s.title,
       size: s.size,
       description: s.description,
@@ -129,8 +160,50 @@ function summary(p: Project, assets: Awaited<ReturnType<typeof getLibrary>>["ass
   };
 }
 
-async function runTool(projectId: string, name: string, args: Record<string, unknown>): Promise<{ result: unknown; changed?: string }> {
+/** Tools accept ids or @slugs for assets and resources. */
+export async function resolveIds(projectId: string, args: Record<string, unknown>) {
+  const [p, lib] = await Promise.all([getProject(projectId), getLibrary()]);
+  if (!p) return args;
+  const map = Object.fromEntries(lib.assets.map((a) => [a.id, a]));
+  const one = (v: unknown) => {
+    if (typeof v !== "string") return v;
+    const slug = v.replace(/^@/, "").toLowerCase();
+    if (map[v] || p.resources.some((r) => r.id === v) || p.shots.some((s) => s.id === v)) return v;
+    const hit = resolveSlug(slug, p, map);
+    return hit ? (hit.type === "asset" ? hit.asset.id : hit.type === "shot" ? hit.shot.id : hit.resource.id) : v;
+  };
+  const out = { ...args };
+  for (const k of ["id", "assetId", "shotId", "afterShotId"]) if (k in out) out[k] = one(out[k]);
+  if (Array.isArray(out.assetIds)) out.assetIds = out.assetIds.map(one);
+  if (Array.isArray(out.dialogue)) out.dialogue = (out.dialogue as Record<string, unknown>[]).map((d) => ({ ...d, assetId: one(d.assetId) }));
+  if (out.propStates && typeof out.propStates === "object") out.propStates = Object.fromEntries(Object.entries(out.propStates as Record<string, unknown>).map(([k, v]) => [one(k) as string, v]));
+  return out;
+}
+
+/** Run one assistant tool on a project. Shared with the MCP server (src/lib/mcp). */
+export async function runTool(projectId: string, name: string, rawArgs: Record<string, unknown>): Promise<{ result: unknown; changed?: string }> {
+  const args = await resolveIds(projectId, rawArgs);
   switch (name) {
+    case "update_script": {
+      const script = z.string().parse(args.script);
+      await updateProject(projectId, (p) => void (p.script = script));
+      return { result: "ok", changed: "guion" };
+    }
+    case "update_resource": {
+      const r = z.object({ id: z.string(), name: z.string().min(1).optional(), note: z.string().optional() }).parse(args);
+      await updateProject(projectId, (p) => {
+        const t = p.resources.find((x) => x.id === r.id);
+        if (!t) throw new Error("recurso no encontrado");
+        if (r.name) t.name = r.name;
+        if (r.note !== undefined) t.note = r.note;
+      });
+      return { result: "ok", changed: "recurso" };
+    }
+    case "promote_resource": {
+      const r = z.object({ id: z.string(), kind: z.enum(["character", "location", "prop", "style"]).optional(), assetId: z.string().optional(), role: z.enum(["face", "outfit", "sheet", "plate", "reverse", "object", "style"]).optional() }).parse(args);
+      const asset = await promoteResource(projectId, r.id, r);
+      return { result: { id: asset.id, slug: asset.slug }, changed: `asset «${asset.name}»` };
+    }
     case "get_project": {
       const [p, lib] = await Promise.all([getProject(projectId), getLibrary()]);
       return { result: p ? summary(p, lib.assets) : "no encontrado" };
@@ -141,11 +214,12 @@ async function runTool(projectId: string, name: string, args: Record<string, unk
       return { result: "ok", changed: "biblia" };
     }
     case "create_asset": {
-      const a = z.object({ kind: z.enum(["character", "location", "prop", "style"]), name: z.string(), handle: z.string(), description: z.string(), locks: z.array(z.string()).optional(), scale: z.string().optional() }).parse(args);
+      const a = z.object({ kind: z.enum(["character", "location", "prop", "style"]), name: z.string(), slug: z.string().optional(), handle: z.string(), description: z.string(), locks: z.array(z.string()).optional(), scale: z.string().optional() }).parse(args);
       const asset = newAsset({ ...a, kind: a.kind as AssetKind, locks: a.locks ?? [] });
       await updateLibrary((lib) => void lib.assets.push(asset));
       await updateProject(projectId, (p) => void p.assetIds.push(asset.id));
-      return { result: { id: asset.id }, changed: `asset «${asset.name}»` };
+      const saved = (await getLibrary()).assets.find((x) => x.id === asset.id);
+      return { result: { id: asset.id, slug: saved?.slug }, changed: `asset «${asset.name}»` };
     }
     case "update_asset": {
       const a = z.object({ id: z.string(), name: z.string(), handle: z.string(), description: z.string(), locks: z.array(z.string()), scale: z.string() }).partial().required({ id: true }).parse(args);
@@ -232,6 +306,10 @@ Reglas:
 - Mejorar un prompt o diagnosticar una generación que salió mal: 1) read_prompt_guide; 2) compile_prompt con el modelo que diga el usuario; 3) recorre el checklist y, si te cuentan qué falló, la tabla síntoma → arreglo; 4) aplica cada arreglo en los DATOS (update_shot: action, camera, lens, propStates, dialogue, notes; update_bible: geography, rules, forbidden; update_asset: description, scale, locks), nunca como un prompt pegado a mano, porque el prompt se recompila desde los datos; 5) vuelve a compilar y responde con una lista corta «cambio → motivo», los supuestos que hiciste y los avisos que queden. No reescribas lo que el motor ya pone solo (NO ON-SCREEN TEXT, música, gobierno de referencias, fórmula del guion).
 - Elige el modelo de vídeo por la tarea (list_models): Seedance para diálogo, HappyWan para VFX y cámara, MAGI-2 para secuencias con cortes limpios, Kling/H3 para controlar el último fotograma.
 
+Menciones con @: cada asset, plano y recurso suelto tiene un @slug único (get_project los da). Cuando el usuario escribe «@elena» se refiere a esa cosa sin tener que seleccionarla. Tus herramientas aceptan @slugs en lugar de ids. En los campos de los planos (action, camera, notes) puedes escribir @slug: el motor lo sustituye por el apodo visual del asset (nunca su nombre), añade el asset al plano, y si es otro plano o un recurso adjunta su imagen como referencia extra.
+Material suelto (resources): lo que el usuario soltó y aún no es referencia de un asset. Si ves que un recurso es claramente un personaje, lugar u objeto, propón convertirlo (promote_resource).
+«Lo que falta» (todo en get_project): úsalo para decir cuál es el siguiente paso y no dejar nada sin hacer.
+
 Proyecto abierto: «${project.name}» (id ${project.id}).
 
 === BIBLIA DE PRODUCCIÓN (lo que funciona) ===
@@ -246,7 +324,7 @@ export interface AssistantTurn {
 
 export async function runAssistant(projectId: string, history: ChatMessage[], providerId?: string, model?: string): Promise<AssistantTurn> {
   const llm = getLLM(providerId);
-  if (!llm) throw new Error("No hay ningún modelo de lenguaje configurado. Añade ANTHROPIC_API_KEY, OPENAI_API_KEY u OPENAI_COMPAT_BASE_URL en .env.");
+  if (!llm) throw new Error("No hay ningún modelo de lenguaje configurado. Conecta uno en Ajustes (Claude, OpenAI, Gemini, OpenRouter, Ollama…).");
   const project = await getProject(projectId);
   if (!project) throw new Error("Proyecto no encontrado");
 

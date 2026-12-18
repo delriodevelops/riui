@@ -1,6 +1,6 @@
 import { handle, type Ctx } from "@/lib/http/handle";
 import { AssetPatch } from "@/lib/http/schemas";
-import { listProjects, NotFound, now, updateLibrary, updateProject } from "@/lib/store/store";
+import { assertSlugFree, listProjects, NotFound, now, updateLibrary, updateProject } from "@/lib/store/store";
 
 type P = { assetId: string };
 
@@ -8,6 +8,7 @@ export async function PATCH(req: Request, { params }: Ctx<P>) {
   return handle(async () => {
     const { assetId } = await params;
     const patch = AssetPatch.parse(await req.json());
+    if (patch.slug !== undefined) await assertSlugFree(patch.slug, { assetId });
     const lib = await updateLibrary((l) => {
       const a = l.assets.find((x) => x.id === assetId);
       if (!a) throw new NotFound("Asset no encontrado");

@@ -1,6 +1,6 @@
 import { handle, type Ctx } from "@/lib/http/handle";
 import { ShotPatch } from "@/lib/http/schemas";
-import { NotFound, updateProject } from "@/lib/store/store";
+import { assertSlugFree, NotFound, updateProject } from "@/lib/store/store";
 
 type P = { id: string; shotId: string };
 
@@ -8,6 +8,7 @@ export async function PATCH(req: Request, { params }: Ctx<P>) {
   return handle(async () => {
     const { id, shotId } = await params;
     const patch = ShotPatch.parse(await req.json());
+    if (patch.slug !== undefined) await assertSlugFree(patch.slug, { projectId: id, itemId: shotId });
     return updateProject(id, (p) => {
       const s = p.shots.find((x) => x.id === shotId);
       if (!s) throw new NotFound("Plano no encontrado");

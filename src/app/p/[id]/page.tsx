@@ -5,8 +5,11 @@ import { useProject } from "@/components/project-context";
 import { useAssistant } from "@/components/assistant";
 import { Topbar } from "@/components/topbar";
 import { Icon } from "@/components/icons";
-import { Modal } from "@/components/ui";
-import { money } from "@/components/api";
+import { Modal, Thumb } from "@/components/ui";
+import { api, money } from "@/components/api";
+import { useToast } from "@/components/toast";
+import { Dropzone, IntakeCard, stageText, useIntake } from "@/components/intake";
+import { TODO_GROUPS, todos, type Todo, type TodoGroup } from "@/lib/domain/todo";
 import { pipeline } from "@/components/pipeline";
 import { estimateImageCost, estimateVideoCost, imageModel, videoModel } from "@/lib/providers/catalog";
 
@@ -29,6 +32,19 @@ export default function FlowPage() {
   const next = steps.find((s) => !s.done);
   const [confirm, setConfirm] = useState<null | "frames" | "videos">(null);
   const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const intake = useIntake();
+  const pending = todos(project, ctx.assetMap);
+  const hrefOf = (t: Todo) => `/p/${project.id}/${t.section}${t.assetId ? `?asset=${t.assetId}` : t.shotId ? `?shot=${t.shotId}` : t.id === "resources" ? "?tab=galeria" : ""}`;
+  const drop = async (files: File[]) => {
+    try {
+      const { report, skipped } = await intake.run(project.id, files, "", { provider: a.provider || undefined });
+      if (skipped.length) toast(`No pude leer: ${skipped.join(", ")}`, "err");
+      if (report) await ctx.reload();
+    } catch (e) {
+      toast((e as Error).message, "err");
+    }
+  };
 
   const im = imageModel(project.settings.imageModel);
   const vm = videoModel(project.settings.videoModel);
@@ -94,19 +110,69 @@ export default function FlowPage() {
             </div>
           )}
 
-          <div className="checklist">
-            {steps.map((s) => (
-              <Link key={s.key} href={`/p/${project.id}/${s.section}`} className={`check${s.done ? " is-done" : ""}`}>
-                <span className="check__mark">{s.done && <Icon name="check" size={12} />}</span>
-                <b>{s.title}</b>
-                {s.progress && s.progress[1] > 0 && (
-                  <em>
-                    {s.progress[0]}/{s.progress[1]}
-                  </em>
-                )}
-              </Link>
-            ))}
-          </div>
+          {project.lastIntake && (
+            <IntakeCard
+              report={project.lastIntake}
+              onAsk={(q) => a.ask(`Sobre «${q}»: `)}
+              onDismiss={async () => {
+                await api(`/api/projects/${project.id}/intake`, { method: "DELETE" });
+                await ctx.reload();
+              }}
+            />
+          )}
+
+          <section className="todo" aria-label="Lo que falta">
+            <div className="group-head">
+              <h3>Lo que falta</h3>
+              <span className="faint mono">{pending.length}</span>
+            </div>
+            {pending.length === 0 ? (
+              <p className="muted" style={{ margin: 0 }}>Nada pendiente. Revisa el montaje o añade más material.</p>
+            ) : (
+              (Object.keys(TODO_GROUPS) as TodoGroup[])
+                .filter((g) => pending.some((t) => t.group === g))
+                .map((g) => (
+                  <div key={g} className="todo__group">
+                    <span className="label">{TODO_GROUPS[g]}</span>
+                    {pending
+                      .filter((t) => t.group === g)
+                      .map((t) => (
+                        <div key={t.id} className="todo__item">
+                          <span className="todo__thumb">
+                            <Thumb id={t.mediaId} fallback={<span className="dot" />} />
+                          </span>
+                          <Link href={hrefOf(t)} className="todo__text">
+                            <b>{t.title}</b>
+                            <span>{t.why}</span>
+                          </Link>
+                          {t.ask && (
+                            <button className="btn btn--ghost btn--sm" onClick={() => a.ask(t.ask!)} title="Pedírselo al asistente">
+                              <Icon name="sparkle" size={13} /> Asistente
+                            </button>
+                          )}
+                          <Link href={hrefOf(t)} className="btn btn--sm" aria-label={`Ir: ${t.title}`}>
+                            Ir <Icon name="chevron" size={13} />
+                          </Link>
+                        </div>
+                      ))}
+                  </div>
+                ))
+            )}
+          </section>
+
+          <Dropzone onFiles={drop} compact disabled={!!intake.stage}>
+            {intake.stage ? (
+              <>
+                <b className="row"><span className="spinner" /> {stageText(intake.stage)}</b>
+                <span>Puede tardar unos segundos.</span>
+              </>
+            ) : (
+              <>
+                <b>Añadir material</b>
+                <span>Suelta fotos, voces, vídeos o notas: la IA los coloca en su sitio.</span>
+              </>
+            )}
+          </Dropzone>
         </div>
       </div>
 

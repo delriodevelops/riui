@@ -20,7 +20,7 @@ RIUI es un harness: una forma curada de trabajar con los modelos. Recomienda con
 4. **Los modelos son intercambiables.**
    - Ningún componente ni ruta conoce un modelo concreto. Todo pasa por el catálogo (`src/lib/providers/catalog.ts`) y por las interfaces de `src/lib/providers/types.ts` y `src/lib/llm/types.ts`.
    - Un modelo nuevo = una entrada en el catálogo (y un adaptador si es de un proveedor nuevo).
-5. **Nunca se gasta sin confirmación.** Toda generación de pago muestra antes su coste estimado y la lanza el usuario. El asistente prepara y propone; no genera.
+5. **Nunca se gasta sin confirmación.** Toda generación de pago muestra antes su coste estimado y la lanza el usuario. El asistente prepara y propone; no genera. Un cliente MCP sí puede generar, pero solo en dos pasos: `quote_generation` (prompt + coste, sin gastar) y `generate` con ese código después del «sí» del usuario; el código caduca, sirve una vez y se rechaza si el plano cambió (`src/lib/mcp/generate.ts`).
 6. **Un fotograma fijo por plano, por defecto.** Lo recomendado es animar cada plano desde su fotograma aprobado: así el espacio no cambia entre planos. Quien quiera saltárselo puede: animar sin fotograma (solo con referencias y texto) o escribir una secuencia multiplano en un solo prompt, como hace Joey. La app avisa y explica el riesgo; no lo impide.
 7. **Reglas de prompt** (las vigila el linter, `src/lib/prompting/lint.ts`). El linter aconseja; solo impide generar lo que el proveedor rechazaría igualmente (duración fuera de rango, prompt por encima del límite de caracteres):
    - sin nombres de personaje ni edades dentro del prompt;
@@ -44,9 +44,17 @@ src/
     store/                Persistencia en JSON sobre disco (data/). Escrituras serializadas.
     providers/            Imagen, vídeo y voz: catálogo de modelos, interfaces y adaptadores
                           (krea, mock, elevenlabs). La voz también puede ir por Krea.
-    llm/                  Modelos de lenguaje: interfaz y adaptadores (anthropic, openai, compatible).
+    llm/                  Modelos de lenguaje: interfaz, presets (presets.ts: un proveedor = una entrada) y
+                          un adaptador por forma de API: Anthropic, OpenAI (y todo lo compatible:
+                          OpenRouter, Groq, Mistral, DeepSeek, xAI, Ollama…) y Gemini.
+    settings/             Claves y modelo elegido en Ajustes (data/settings.json). Ganan a .env.
     prompting/            EL MOTOR: un compilador por skill + bloques comunes + linter.
     assistant/            Asistente: conocimiento (skills + biblia), herramientas y bucle.
+    mcp/                  Servidor MCP (/api/mcp, HTTP): las herramientas del asistente + proyectos,
+                          menciones, lo que falta, add_files, skills y biblia como recursos, y
+                          generar en dos pasos: quote_generation → generate (ley 5).
+    intake/               Ingesta: lo que el usuario suelta (idea, notas, fotos, voces, vídeos) se
+                          reparte con UNA llamada al LLM en assets, recursos, biblia, guion y planos.
     generation/           Orquestación: compilar → subir referencias → lanzar → sondear → guardar.
                           voice.ts: voz del personaje y frases de diálogo (voicesheet).
 skills/                   Skills copiadas tal cual.
@@ -68,11 +76,16 @@ data/                     Datos locales del usuario (no se versiona).
 - Cada plano tiene `dialogue[]`. Sin diálogo, todos los compiladores escriben que nadie habla.
 - Con diálogo, la frase va en su idioma original. Si la frase tiene audio generado, se adjunta como `@audioN` en los modelos que lo admiten (Seedance, HappyWan, MAGI-2, H3) y el prompt pide sincronía de labios.
 
+**Menciones con @:**
+- Cada asset, plano y recurso suelto tiene un `slug` único (`src/lib/domain/mentions.ts`). Los de assets son únicos en toda la biblioteca; los de planos y recursos comparten espacio dentro del proyecto.
+- En los campos que van al prompt (acción, cámara, notas) `@slug` se resuelve en `src/lib/prompting/mentions.ts`: un asset entra con su apodo visual (nunca su nombre) y se suma al plano; otro plano o un recurso adjuntan su imagen como referencia extra. Un `@` que no existe pierde la arroba y el linter avisa. `@image1`, `@audio2`… quedan reservados para los modelos de vídeo.
+- **Lo que falta** (`src/lib/domain/todo.ts`) se calcula desde los datos, sin LLM: cara sin vestuario → vestuario y hoja; habla sin voz → voicesheet; lugar sin plancha…
+
 **Referencias hacia el proveedor:** los archivos locales se suben una vez al proveedor (Krea `POST /assets`) y la URL remota se guarda en `Media.remote[provider]`.
 
 ## 3. Interfaz
 
-- **Tres zonas fijas** (navegación · lienzo · inspector) **y una timeline abajo.** La navegación tiene cinco sitios: Inicio, Guion, Reparto y lugares, Planos y Montaje. El asistente es un cajón lateral en todas las pantallas. El usuario siempre sabe dónde está: la sección activa se ve en la navegación y el plano activo, en la timeline.
+- **Tres zonas fijas** (navegación · lienzo · inspector) **y una timeline abajo.** La navegación tiene cinco sitios: Inicio, Guion, Recursos (reparto y lugares + galería de todo el material con su @), Planos y Montaje. El asistente es un cajón lateral en todas las pantallas. El usuario siempre sabe dónde está: la sección activa se ve en la navegación y el plano activo, en la timeline.
 - **Sin sobrecarga.**
   - Cada pantalla tiene una acción principal.
   - Lo avanzado (cámara, posiciones, diálogo, notas, prompt compilado) va plegado, con una línea de resumen visible.
@@ -93,7 +106,7 @@ data/                     Datos locales del usuario (no se versiona).
   - `npm run typecheck`;
   - `npm test`;
   - `npm run seed` (carga EL ANDÉN en `data/`).
-- **Claves** en `.env` (ver `.env.example`). Nunca se versionan ni se escriben en el código ni en los logs.
+- **Claves:** cada uno trae las suyas y las mete en Ajustes (se guardan en `data/settings.json`) o en `.env` (ver `.env.example`). Nunca se versionan ni se escriben en el código ni en los logs, y la API nunca las devuelve al navegador (solo si hay una y sus 4 últimos caracteres).
 - **Antes de dar algo por hecho:**
   1. `npm run typecheck` sin errores.
   2. `npm test` en verde. El motor de prompts y el linter tienen tests: si cambias una regla, cambia o añade su test.

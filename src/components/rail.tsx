@@ -21,7 +21,7 @@ export function Rail({ project }: { project?: { id: string; name: string } }) {
     ? [
         { href: base, icon: "home", label: "Inicio" },
         { href: `${base}/guion`, icon: "script", label: "Guion" },
-        { href: `${base}/assets`, icon: "assets", label: "Reparto y lugares" },
+        { href: `${base}/assets`, icon: "assets", label: "Recursos" },
         { href: `${base}/storyboard`, icon: "board", label: "Planos" },
         { href: `${base}/montaje`, icon: "cut", label: "Montaje" },
       ]

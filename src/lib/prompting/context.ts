@@ -13,13 +13,19 @@ export interface PromptContext {
   shot: Shot;
   /** Keyframe media id of the shot this one edits, when shot.editOf is set. */
   editBaseMediaId?: string;
+  /** References brought in by @mentions of other shots or loose resources (see mentions.ts). */
+  extraRefs?: RefSlot[];
+  /** @mentions that point at nothing in the project. */
+  unresolvedMentions?: string[];
 }
 
 /** One attached image, in the order the prompt refers to it. */
 export interface RefSlot {
   mediaId: string;
-  role: AssetRef["role"] | "edit-base";
+  role: AssetRef["role"] | "edit-base" | "extra";
   assetId?: string;
+  /** Shown in the interface for references with no asset ("@plano-2"). */
+  label?: string;
   /** What this image contributes and what it must not contribute. */
   scope: string;
 }
@@ -78,6 +84,7 @@ export function shotRefs(ctx: PromptContext): RefSlot[] {
     const ref = a.refs.find((r) => r.role === "style");
     if (ref) add(a, ref, "look and grade only — colour, contrast, grain. Not used: its content or composition");
   }
+  for (const r of ctx.extraRefs ?? []) slots.push(r);
   return slots;
 }
 

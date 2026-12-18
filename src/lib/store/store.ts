@@ -11,6 +11,7 @@ import {
   type Project,
   type Shot,
 } from "@/lib/domain/types";
+import { ensureLibrarySlugs, ensureProjectShape, isValidSlug } from "@/lib/domain/mentions";
 
 /**
  * File store. Plain JSON on disk so a project can be read, diffed and backed up
@@ -60,15 +61,19 @@ export async function listProjects(): Promise<Project[]> {
   await fs.mkdir(PROJECTS_DIR, { recursive: true });
   const files = (await fs.readdir(PROJECTS_DIR)).filter((f) => f.endsWith(".json"));
   const projects = await Promise.all(files.map((f) => readJson<Project | null>(path.join(PROJECTS_DIR, f), null)));
+  projects.forEach((p) => p && ensureProjectShape(p));
   return projects.filter((p): p is Project => !!p).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 export async function getProject(id: string): Promise<Project | null> {
   if (!/^[\w-]+$/.test(id)) return null;
-  return readJson<Project | null>(path.join(PROJECTS_DIR, `${id}.json`), null);
+  const p = await readJson<Project | null>(path.join(PROJECTS_DIR, `${id}.json`), null);
+  if (p) ensureProjectShape(p);
+  return p;
 }
 
 export async function saveProject(project: Project): Promise<Project> {
+  ensureProjectShape(project);
   project.updatedAt = now();
   await writeJson(path.join(PROJECTS_DIR, `${project.id}.json`), project);
   return project;
@@ -92,6 +97,7 @@ export async function createProject(input: { name: string; script?: string }): P
     bible: { ...EMPTY_BIBLE, rules: [], forbidden: [] },
     assetIds: [],
     shots: [],
+    resources: [],
     settings: { ...DEFAULT_SETTINGS },
     createdAt: now(),
     updatedAt: now(),
@@ -107,6 +113,7 @@ export async function deleteProject(id: string) {
 export function newShot(partial: Partial<Shot> = {}): Shot {
   return {
     id: newId("shot"),
+    slug: "", // filled in on save (ensureProjectShape)
     title: "Plano nuevo",
     size: "PM",
     description: "",
@@ -129,13 +136,16 @@ export function newShot(partial: Partial<Shot> = {}): Shot {
 /* ---------- library ---------- */
 
 export async function getLibrary(): Promise<Library> {
-  return readJson<Library>(LIBRARY_FILE, { assets: [] });
+  const lib = await readJson<Library>(LIBRARY_FILE, { assets: [] });
+  ensureLibrarySlugs(lib);
+  return lib;
 }
 
 export function updateLibrary(mutate: (l: Library) => void | Promise<void>): Promise<Library> {
   return serial("library", async () => {
     const lib = await getLibrary();
     await mutate(lib);
+    ensureLibrarySlugs(lib);
     await writeJson(LIBRARY_FILE, lib);
     return lib;
   });
@@ -144,6 +154,7 @@ export function updateLibrary(mutate: (l: Library) => void | Promise<void>): Pro
 export function newAsset(partial: Partial<Asset> & Pick<Asset, "kind" | "name">): Asset {
   return {
     id: newId("ast"),
+    slug: "", // filled in on save (ensureLibrarySlugs)
     handle: "",
     description: "",
     locks: [],
@@ -153,6 +164,28 @@ export function newAsset(partial: Partial<Asset> & Pick<Asset, "kind" | "name">)
     updatedAt: now(),
     ...partial,
   };
+}
+
+/* ---------- slugs ---------- */
+
+/**
+ * Check that a slug typed by the user is valid and free. Asset slugs are
+ * library-wide; shot and resource slugs share one namespace per project, which
+ * also must not collide with any library asset.
+ */
+export async function assertSlugFree(slug: string, scope: { assetId?: string; projectId?: string; itemId?: string }) {
+  if (!isValidSlug(slug)) throw new BadRequest("El @ solo admite minúsculas, números y guiones (2–32 caracteres), sin espacios.");
+  const lib = await getLibrary();
+  const clash = (what: string) => new BadRequest(`@${slug} ya existe (${what}). Elige otro.`);
+  const asset = lib.assets.find((a) => a.slug === slug && a.id !== scope.assetId);
+  if (asset) throw clash(`asset «${asset.name}»`);
+  const projects = scope.projectId ? [await getProject(scope.projectId)].filter((p): p is Project => !!p) : scope.assetId ? await listProjects() : [];
+  for (const p of projects) {
+    const shot = p.shots.find((s) => s.slug === slug && s.id !== scope.itemId);
+    if (shot) throw clash(`plano «${shot.title}»`);
+    const res = p.resources.find((r) => r.slug === slug && r.id !== scope.itemId);
+    if (res) throw clash(`recurso «${res.name}»`);
+  }
 }
 
 /* ---------- media ---------- */
@@ -169,12 +202,19 @@ const EXT_BY_MIME: Record<string, string> = {
   "image/png": "png",
   "image/jpeg": "jpg",
   "image/webp": "webp",
+  "image/gif": "gif",
   "video/mp4": "mp4",
   "video/quicktime": "mov",
   "video/webm": "webm",
   "audio/mpeg": "mp3",
   "audio/wav": "wav",
   "audio/x-wav": "wav",
+  "audio/wave": "wav",
+  "audio/mp4": "m4a",
+  "audio/x-m4a": "m4a",
+  "audio/aac": "aac",
+  "audio/ogg": "ogg",
+  "audio/webm": "weba",
 };
 
 export async function saveMedia(bytes: Buffer, mime: string, extra: Partial<Media> = {}): Promise<Media> {

@@ -1,0 +1,275 @@
+import "server-only";
+import { promises as fs } from "node:fs";
+import path from "node:path";
+import { z } from "zod";
+import { TOOLS as PROJECT_TOOLS, runTool } from "@/lib/assistant/assistant";
+import { mentionables, searchMentionables } from "@/lib/domain/mentions";
+import { todos } from "@/lib/domain/todo";
+import { runIntake } from "@/lib/intake/intake";
+import { createProject, getLibrary, getProject, listProjects, saveMedia } from "@/lib/store/store";
+import { SKILLS, productionBible, promptGuide, readSkill } from "@/lib/assistant/knowledge";
+import { generate, generationStatus, quoteGeneration } from "./generate";
+
+/**
+ * RIUI as an MCP server (Streamable HTTP, JSON responses). Any MCP client —
+ * Claude Code, Claude Desktop, Cursor — can read and edit projects with the
+ * same tools the built-in assistant uses, plus project listing, @mention
+ * search, the to-do list and file intake.
+ *
+ * The client brings its own model; RIUI brings the craft: skills and the
+ * production bible are exposed as resources, and every prompt still comes
+ * from the engine (law 2). Generating is possible, but law 5 holds: first
+ * quote_generation (prompt + cost, nothing spent), then generate with that
+ * quote id after the user says yes. See ./generate.ts.
+ */
+
+const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const SERVER_INFO = { name: "riui", title: "RIUI", version: "0.1.0" };
+
+const INSTRUCTIONS = `RIUI turns an idea or a script into a coherent storyboard and video. Every project has a script, a visual bible, assets (characters, locations, props, styles), shots and loose resources. Every asset, shot and resource has a unique @slug: tools accept @slugs wherever they take an id, and @slug inside a shot's action, camera or notes is resolved by the prompt engine (an asset becomes its visual handle, never its name).
+Start with list_projects, then get_project. get_todo says what is missing, in order. add_files drops local files into a project and lets RIUI's language model sort them.
+Text that goes to image/video models (asset descriptions, action, camera, bible) is written in English, with no character names or ages. Dialogue stays in its original language.
+Craft: read the resources riui://bible (production bible: what makes shots coherent) and riui://skills/<id> before writing prompts or descriptions, and riui://prompt-guide before improving a prompt. Prompts are always compiled by RIUI from the data: improve the data (action, camera, bible, asset descriptions), not the compiled text.
+Generating costs the user money. Always two steps: quote_generation (compiles, lints and prices; nothing is spent) → show the user what, the prompt and the estimated cost and ask → only after an explicit yes, generate with the quoteId → generation_status until done. Never chain quote and generate without the user's answer in between. Recommended order (law 6): character face → outfit → sheet; location plate; voice for characters who speak; then each shot's keyframe, the user approves it in the app, then its video.`;
+
+const str = { type: "string" };
+const withProject = (schema: Record<string, unknown>) => {
+  const s = schema as { properties?: Record<string, unknown>; required?: string[] };
+  return { type: "object", properties: { projectId: { type: "string", description: "Project id (from list_projects)" }, ...(s.properties ?? {}) }, required: ["projectId", ...(s.required ?? [])] };
+};
+
+const EXTRA_TOOLS = [
+  {
+    name: "read_bible",
+    description: "Read RIUI's production bible: the rules that keep AI shots coherent. Same as the riui://bible resource, for clients that do not read resources. Read it before writing descriptions or shots.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  { name: "list_projects", description: "List RIUI projects: id, name, number of shots, last update.", inputSchema: { type: "object", properties: {} } },
+  {
+    name: "create_project",
+    description: "Create an empty project. Pass the idea or the script as `idea` and RIUI organizes it (draft script, bible, assets, draft shots).",
+    inputSchema: { type: "object", required: ["name"], properties: { name: str, idea: { type: "string", description: "Idea, notes or the whole script, in the user's language" } } },
+  },
+  {
+    name: "get_todo",
+    description: "What is still missing in a project (story, cast, shots), worked out from the data, with why and where it is done.",
+    inputSchema: withProject({ properties: {} }),
+  },
+  {
+    name: "search_mentions",
+    description: "Find @slugs in a project by name or slug: assets, shots and loose resources.",
+    inputSchema: withProject({ properties: { query: { type: "string", description: "Empty lists everything" } } }),
+  },
+  {
+    name: "add_files",
+    description: "Drop local files (absolute paths: images, audio, video, .txt/.md/.fountain/.fdx) and optional notes into a project. With organize (default true) RIUI's language model sorts them into characters, locations, props, voices, loose resources, bible, draft script and shots. Nothing is generated.",
+    inputSchema: withProject({
+      required: ["paths"],
+      properties: { paths: { type: "array", items: str }, notes: str, organize: { type: "boolean" } },
+    }),
+  },
+];
+
+const GEN_TOOLS = [
+  {
+    name: "quote_generation",
+    description:
+      "Step 1 of 2 to generate. Compiles the prompt with RIUI's engine, lints it and estimates the cost. Spends nothing. target: keyframe | video (shotId), asset_ref (assetId + role face/outfit/sheet/plate/reverse/object/style), voice (assetId: character reference clip, voicesheet), line (shotId + index: one dialogue line). model: catalog id (list_models), default the project's. prompt: optional override of the compiled prompt (discouraged). Returns a quoteId to pass to generate after the user agrees.",
+    inputSchema: withProject({
+      required: ["target"],
+      properties: {
+        target: { type: "string", enum: ["keyframe", "video", "asset_ref", "voice", "line"] },
+        shotId: { type: "string", description: "Shot id or @slug" },
+        assetId: { type: "string", description: "Asset id or @slug" },
+        role: { type: "string", enum: ["face", "outfit", "sheet", "plate", "reverse", "object", "style"] },
+        index: { type: "number", description: "Dialogue line index, from 0" },
+        model: str,
+        prompt: str,
+      },
+    }),
+  },
+  {
+    name: "generate",
+    description: "Step 2 of 2. Spends money: call it ONLY after showing the user the quote (what, prompt, estimated cost) and getting an explicit yes. Takes the quoteId from quote_generation (valid 15 minutes, single use; refused if the project changed since).",
+    inputSchema: { type: "object", required: ["quoteId"], properties: { quoteId: str } },
+  },
+  {
+    name: "generation_status",
+    description: "Check an image or video generation; when done it is saved to the project and the result URL is returned.",
+    inputSchema: { type: "object", required: ["generationId"], properties: { generationId: str } },
+  },
+];
+
+const tools = () => [
+  ...EXTRA_TOOLS,
+  ...GEN_TOOLS,
+  ...PROJECT_TOOLS.map((t) => ({ name: t.name, description: t.description, inputSchema: withProject(t.parameters) })),
+];
+
+/* ---------------- files ---------------- */
+
+const MIME: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+  ".mp4": "video/mp4",
+  ".mov": "video/quicktime",
+  ".webm": "video/webm",
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+  ".m4a": "audio/mp4",
+  ".aac": "audio/aac",
+  ".ogg": "audio/ogg",
+};
+const TEXT = /\.(txt|md|markdown|fountain|fdx|csv|json|srt|vtt)$/i;
+
+async function addFiles(projectId: string, paths: string[], notes: string, organize: boolean) {
+  const files: { mediaId: string; name: string }[] = [];
+  const docs: { name: string; text: string }[] = [];
+  const skipped: string[] = [];
+  for (const p of paths.slice(0, 120)) {
+    const name = path.basename(p);
+    try {
+      if (!path.isAbsolute(p)) throw new Error("la ruta debe ser absoluta");
+      const st = await fs.stat(p);
+      if (!st.isFile() || st.size > 200 * 1024 * 1024) throw new Error("no es un archivo o supera 200 MB");
+      if (TEXT.test(p)) {
+        const raw = await fs.readFile(p, "utf8");
+        docs.push({ name, text: /\.fdx$/i.test(p) ? raw.replace(/<\/Paragraph>/g, "\n").replace(/<[^>]+>/g, "") : raw });
+        continue;
+      }
+      const mime = MIME[path.extname(p).toLowerCase()];
+      if (!mime) throw new Error("tipo no admitido");
+      const media = await saveMedia(await fs.readFile(p), mime);
+      files.push({ mediaId: media.id, name });
+    } catch (e) {
+      skipped.push(`${name} (${(e as Error).message})`);
+    }
+  }
+  const report = await runIntake(projectId, { notes, files, docs, organize });
+  return { ...report, skipped };
+}
+
+/* ---------------- tool calls ---------------- */
+
+async function callTool(name: string, args: Record<string, unknown>): Promise<unknown> {
+  switch (name) {
+    case "read_bible":
+      return productionBible();
+    case "generate":
+      return generate(args);
+    case "generation_status":
+      return generationStatus(args);
+    case "list_projects":
+      return (await listProjects()).map((p) => ({ id: p.id, name: p.name, shots: p.shots.length, updatedAt: p.updatedAt }));
+    case "create_project": {
+      const { name: n, idea } = z.object({ name: z.string().min(1), idea: z.string().optional() }).parse(args);
+      const p = await createProject({ name: n });
+      const report = idea?.trim() ? await runIntake(p.id, { notes: idea.length > 600 ? "" : idea, docs: idea.length > 600 ? [{ name: "Texto pegado", text: idea }] : [], files: [] }) : null;
+      return { id: p.id, url: `http://localhost:3210/p/${p.id}`, report };
+    }
+  }
+  const projectId = z.string().min(1).parse(args.projectId);
+  const project = await getProject(projectId);
+  if (!project) throw new Error(`Proyecto ${projectId} no encontrado. Usa list_projects.`);
+  switch (name) {
+    case "quote_generation":
+      return quoteGeneration(args);
+    case "get_todo": {
+      const lib = await getLibrary();
+      return todos(project, Object.fromEntries(lib.assets.map((a) => [a.id, a]))).map(({ title, why, section, assetId, shotId }) => ({ title, why, section, assetId, shotId }));
+    }
+    case "search_mentions": {
+      const lib = await getLibrary();
+      const all = mentionables(project, lib.assets);
+      const q = typeof args.query === "string" ? args.query.replace(/^@/, "") : "";
+      return (q ? searchMentionables(all, q, 25) : all).map(({ slug, kind, id, label }) => ({ slug: `@${slug}`, kind, id, label }));
+    }
+    case "add_files": {
+      const a = z.object({ paths: z.array(z.string()).min(1), notes: z.string().default(""), organize: z.boolean().default(true) }).parse(args);
+      return addFiles(projectId, a.paths, a.notes, a.organize);
+    }
+  }
+  if (!PROJECT_TOOLS.some((t) => t.name === name)) throw new Error(`Herramienta desconocida: ${name}`);
+  const { projectId: _, ...rest } = args;
+  const { result, changed } = await runTool(projectId, name, rest);
+  return changed ? { result, changed } : result;
+}
+
+/* ---------------- resources: the craft ---------------- */
+
+const RESOURCES = () => [
+  { uri: "riui://bible", name: "production-bible", title: "Biblia de producción", description: "What makes AI shots coherent: the rules RIUI's prompt engine applies. Read it first.", mimeType: "text/markdown" },
+  { uri: "riui://prompt-guide", name: "prompt-guide", title: "Guía de mejora de prompts", description: "Procedure, checklist and symptom → fix table from 1,507 real generations.", mimeType: "text/markdown" },
+  ...SKILLS.map((k) => ({ uri: `riui://skills/${k.id}`, name: k.id, title: k.id, description: `Skill: ${k.use}`, mimeType: "text/markdown" })),
+];
+
+async function readResource(uri: string): Promise<string> {
+  if (uri === "riui://bible") return productionBible();
+  if (uri === "riui://prompt-guide") return promptGuide();
+  const m = /^riui:\/\/skills\/([\w.-]+)$/.exec(uri);
+  if (m) return readSkill(m[1]);
+  throw new Error(`Recurso desconocido: ${uri}`);
+}
+
+/* ---------------- JSON-RPC ---------------- */
+
+export interface RpcRequest {
+  jsonrpc: "2.0";
+  id?: string | number | null;
+  method: string;
+  params?: Record<string, unknown>;
+}
+
+const ok = (id: RpcRequest["id"], result: unknown) => ({ jsonrpc: "2.0" as const, id: id ?? null, result });
+const err = (id: RpcRequest["id"], code: number, message: string) => ({ jsonrpc: "2.0" as const, id: id ?? null, error: { code, message } });
+
+/** Handle one JSON-RPC message. Returns null for notifications (no reply). */
+export async function handleRpc(msg: RpcRequest) {
+  const isNotification = msg.id === undefined;
+  if (msg?.jsonrpc !== "2.0" || typeof msg.method !== "string") return err(msg?.id, -32600, "Invalid Request");
+  switch (msg.method) {
+    case "initialize": {
+      const asked = String(msg.params?.protocolVersion ?? "");
+      return ok(msg.id, {
+        protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
+        capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
+        serverInfo: SERVER_INFO,
+        instructions: INSTRUCTIONS,
+      });
+    }
+    case "ping":
+      return ok(msg.id, {});
+    case "resources/list":
+      return ok(msg.id, { resources: RESOURCES() });
+    case "resources/templates/list":
+      return ok(msg.id, { resourceTemplates: [] });
+    case "resources/read": {
+      const uri = String(msg.params?.uri ?? "");
+      try {
+        return ok(msg.id, { contents: [{ uri, mimeType: "text/markdown", text: await readResource(uri) }] });
+      } catch (e) {
+        return err(msg.id, -32002, (e as Error).message);
+      }
+    }
+    case "tools/list":
+      return ok(msg.id, { tools: tools() });
+    case "tools/call": {
+      const name = String(msg.params?.name ?? "");
+      const args = (msg.params?.arguments ?? {}) as Record<string, unknown>;
+      try {
+        const result = await callTool(name, args);
+        return ok(msg.id, { content: [{ type: "text", text: typeof result === "string" ? result : JSON.stringify(result, null, 2) }] });
+      } catch (e) {
+        // Tool errors go back as results so the model can read them and correct itself.
+        const message = e instanceof z.ZodError ? e.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") : (e as Error).message;
+        return ok(msg.id, { content: [{ type: "text", text: `Error: ${message}` }], isError: true });
+      }
+    }
+    default:
+      if (isNotification) return null; // notifications/initialized, cancelled…
+      return err(msg.id, -32601, `Method not found: ${msg.method}`);
+  }
+}

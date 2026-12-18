@@ -26,6 +26,9 @@ const paths: Record<string, React.ReactNode> = {
   refresh: <><path d="M13 4v3h-3" /><path d="M12.6 7A4.8 4.8 0 1 0 12 11" /></>,
   download: <><path d="M8 3v8M5 8l3 3 3-3" /><path d="M3 13h10" /></>,
   print: <><path d="M4.5 6V2.5h7V6" /><rect x="2.5" y="6" width="11" height="5" rx="1" /><path d="M4.5 9.5h7v4h-7z" /></>,
+  at: <><circle cx="8" cy="8" r="2.6" /><path d="M10.6 8v1.1a1.9 1.9 0 0 0 3.8 0V8A6.4 6.4 0 1 0 11 13.4" /></>,
+  inbox: <><path d="M2.5 9.5 4 3.5h8l1.5 6v3h-11z" /><path d="M2.5 9.5h3.2l.8 1.5h3l.8-1.5h3.2" /></>,
+  gallery: <><rect x="2" y="2" width="5" height="5" rx="1" /><rect x="9" y="2" width="5" height="5" rx="1" /><rect x="2" y="9" width="5" height="5" rx="1" /><rect x="9" y="9" width="5" height="5" rx="1" /></>,
   wand: <><path d="M3 13 10.5 5.5" /><path d="M11 2v2M14 5h-2M12.6 3.4l-1 1" /></>,
 };
 

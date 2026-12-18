@@ -15,10 +15,18 @@ export interface ToolCall {
   id: string;
   name: string;
   arguments: Record<string, unknown>;
+  /** Opaque provider state that must travel back with the call (Gemini's thoughtSignature). */
+  signature?: string;
+}
+
+/** An image shown to the model with a user message (base64, no data: prefix). */
+export interface ChatImage {
+  mime: string;
+  data: string;
 }
 
 export type ChatMessage =
-  | { role: "user"; content: string }
+  | { role: "user"; content: string; images?: ChatImage[] }
   | { role: "assistant"; content: string; toolCalls?: ToolCall[] }
   | { role: "tool"; toolCallId: string; name: string; content: string };
 
@@ -27,6 +35,8 @@ export interface ChatRequest {
   messages: ChatMessage[];
   tools: ToolSpec[];
   maxTokens?: number;
+  /** Force the model to answer by calling this tool (structured output). */
+  toolChoice?: string;
 }
 
 export interface ChatResponse {
@@ -34,10 +44,18 @@ export interface ChatResponse {
   toolCalls: ToolCall[];
 }
 
+export interface LLMModelInfo {
+  id: string;
+  label?: string;
+}
+
 export interface LLMProvider {
   id: string;
   label: string;
+  /** The model used when none is passed: the one chosen in Ajustes, else the preset's. */
   defaultModel: string;
   available(): boolean;
   chat(req: ChatRequest, model?: string): Promise<ChatResponse>;
+  /** The provider's own model list. */
+  listModels(): Promise<LLMModelInfo[]>;
 }

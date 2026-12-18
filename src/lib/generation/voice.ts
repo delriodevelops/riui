@@ -18,9 +18,9 @@ import { BadRequest, getLibrary, getMedia, mediaPath, saveMedia, updateLibrary, 
 
 const run = promisify(execFile);
 
-function pickModel(id?: string) {
+export function pickModel(id?: string) {
   const m = (id && voiceModel(id)) || VOICE_MODELS.find((v) => getVoiceProvider(v.provider).available());
-  if (!m) throw new BadRequest("No hay proveedor de voz: añade ELEVENLABS_API_KEY o KREA_API_KEY en .env");
+  if (!m) throw new BadRequest("No hay proveedor de voz: añade la clave de ElevenLabs o de Krea en Ajustes");
   const p = getVoiceProvider(m.provider);
   if (!p.available()) throw new BadRequest(`${p.label} no está configurado`);
   return { m, p };

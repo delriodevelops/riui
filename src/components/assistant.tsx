@@ -4,6 +4,7 @@ import type { ChatMessage } from "@/lib/llm/types";
 import { api } from "./api";
 import { Icon } from "./icons";
 import { useProject } from "./project-context";
+import { useMentions } from "./mentions";
 
 /**
  * The production assistant. One conversation per project, kept while you move
@@ -23,7 +24,7 @@ interface Ctx {
   entries: Entry[];
   busy: boolean;
   send: (text: string) => Promise<void>;
-  llm: { id: string; label: string; available: boolean }[];
+  llm: { id: string; label: string; available: boolean; model: string }[];
   provider: string;
   setProvider: (v: string) => void;
 }
@@ -46,9 +47,10 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
   const [draft, setDraft] = useState<string | null>(null);
 
   useEffect(() => {
-    api<{ llms: Ctx["llm"] }>("/api/settings").then((s) => {
+    api<{ llms: Ctx["llm"]; activeLlm?: string }>("/api/settings").then((s) => {
       setLlm(s.llms);
-      setProvider((p) => p || s.llms.find((l) => l.available)?.id || "");
+      const ready = s.llms.filter((l) => l.available);
+      setProvider((p) => p || ready.find((l) => l.id === s.activeLlm)?.id || ready[0]?.id || "");
     });
   }, []);
 
@@ -87,6 +89,7 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
 const DraftCtx = createContext<{ draft: string | null; clear: () => void }>({ draft: null, clear: () => {} });
 
 const SUGGESTIONS = [
+  "¿Qué falta para terminar? Ve por orden",
   "Analiza el guion y crea los personajes, el lugar y los objetos",
   "Propón entre 4 y 6 planos con su acción y cámara",
   "Escribe el mapa del lugar con distancias fijas",
@@ -114,6 +117,7 @@ function Rich({ text }: { text: string }) {
 
 export function AssistantPanel() {
   const a = useAssistant();
+  const { mentionables } = useProject();
   const { draft, clear } = useContext(DraftCtx);
   const [text, setText] = useState("");
   const log = useRef<HTMLDivElement>(null);
@@ -130,6 +134,7 @@ export function AssistantPanel() {
     log.current?.scrollTo({ top: log.current.scrollHeight, behavior: "smooth" });
   }, [a.entries.length, a.busy]);
 
+  const m = useMentions({ items: mentionables, ref: input, setValue: setText, placement: "above" });
   const noLlm = a.llm.length > 0 && !a.llm.some((l) => l.available);
   const submit = () => {
     const t = text;
@@ -149,7 +154,7 @@ export function AssistantPanel() {
               <div className="issue">
                 <span className="dot dot--warn" />
                 <div>
-                  Falta una clave de modelo de lenguaje. Añádela en <code>.env</code> (Anthropic, OpenAI o compatible) y reinicia.
+                  Conecta un modelo de lenguaje en <a href="/ajustes">Ajustes</a>: Claude, OpenAI, Gemini, OpenRouter, Ollama o cualquier compatible. Con tu propia clave.
                 </div>
               </div>
             )}
@@ -186,24 +191,32 @@ export function AssistantPanel() {
           </div>
         )}
         <div className="composer">
-          <textarea
-            ref={input}
-            placeholder="Pide algo sobre el proyecto…"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                submit();
-              }
-            }}
-          />
+          <div className="m-wrap">
+            <textarea
+              ref={input}
+              placeholder="Pide algo sobre el proyecto… Usa @ para nombrar cualquier cosa."
+              aria-label="Mensaje al asistente"
+              value={text}
+              {...m.fieldProps}
+              onChange={(e) => {
+                setText(e.target.value);
+                m.sync();
+              }}
+              onKeyDown={(e) => {
+                if (m.onKeyDown(e)) return;
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  submit();
+                }
+              }}
+            />
+            {m.popover}
+          </div>
           <div className="row">
             {a.llm.some((l) => l.available) && <select className="select select--sm" value={a.provider} onChange={(e) => a.setProvider(e.target.value)} aria-label="Modelo de lenguaje">
-              {a.llm.map((l) => (
-                <option key={l.id} value={l.id} disabled={!l.available}>
-                  {l.label}
-                  {l.available ? "" : " (sin clave)"}
+              {a.llm.filter((l) => l.available).map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.label}{l.model ? ` · ${l.model}` : ""}
                 </option>
               ))}
             </select>}

@@ -21,8 +21,11 @@ export const ProjectPatch = z
   .object({ name: z.string().min(1), script: z.string(), bible: BiblePatch, settings: SettingsPatch, assetIds: z.array(z.string()) })
   .partial();
 
+const Slug = z.string().trim().toLowerCase();
+
 export const ShotPatch = z
   .object({
+    slug: Slug,
     title: z.string(),
     size: z.enum(sizes),
     description: z.string(),
@@ -40,10 +43,13 @@ export const ShotPatch = z
   })
   .partial();
 
+export const ResourcePatch = z.object({ slug: Slug, name: z.string().min(1), note: z.string() }).partial();
+
 export const AssetPatch = z
   .object({
     kind: z.enum(["character", "location", "prop", "style"]),
     name: z.string().min(1),
+    slug: Slug,
     handle: z.string(),
     description: z.string(),
     locks: z.array(z.string()),

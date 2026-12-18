@@ -48,6 +48,12 @@ export interface Asset {
   kind: AssetKind;
   /** Display name. Never written into prompts (the skills forbid names). */
   name: string;
+  /**
+   * Unique handle for @mentions (e.g. "elena"), unique across the library so it
+   * is unique in every project that uses the asset. Never written into prompts:
+   * a mention compiles to the visual handle.
+   */
+  slug: string;
   /** Visual handle used inside prompts, e.g. "the woman in the garnet coat". */
   handle: string;
   /** Canonical description in English, used verbatim in every prompt. */
@@ -154,6 +160,8 @@ export interface Generation {
 
 export interface Shot {
   id: string;
+  /** Unique in the project; @slug points at this shot's keyframe. */
+  slug: string;
   title: string;
   size: ShotSize;
   /** The script's description, in the project's language. */
@@ -184,6 +192,34 @@ export interface Shot {
   approved: boolean;
 }
 
+/**
+ * Loose material of a project: anything dropped in that is not (yet) an asset
+ * reference — moodboards, a video reference, a sound, a sketch. It can be
+ * mentioned with @slug and promoted to an asset later.
+ */
+export interface Resource {
+  id: string;
+  slug: string;
+  /** Display name, in the user's language. */
+  name: string;
+  mediaId: string;
+  type: Media["type"];
+  /** What it shows, in English. Used when a prompt mentions it. */
+  note: string;
+  /** Original file name, when it came from an upload. */
+  file?: string;
+  createdAt: string;
+}
+
+/** What the assistant understood the last time material was dropped in. */
+export interface IntakeReport {
+  at: string;
+  summary: string;
+  questions: string[];
+  /** Short lines: "Personaje «Elena» con 2 referencias"… */
+  created: string[];
+}
+
 export interface ProjectSettings {
   imageModel: string;
   videoModel: string;
@@ -200,6 +236,9 @@ export interface Project {
   /** Assets from the library used in this project. */
   assetIds: string[];
   shots: Shot[];
+  /** Loose material (see Resource). */
+  resources: Resource[];
+  lastIntake?: IntakeReport;
   settings: ProjectSettings;
   createdAt: string;
   updatedAt: string;

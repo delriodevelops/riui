@@ -10,6 +10,9 @@ import { useProject } from "./project-context";
 import { useAssistant } from "./assistant";
 import { useToast } from "./toast";
 import { Copy, Disclosure, Field, Input, Issues, TextArea, Thumb } from "./ui";
+import { MentionChips, MentionTextArea } from "./mentions";
+import { SlugInput } from "./asset-editor";
+import { findMentions } from "@/lib/domain/mentions";
 
 type View = "keyframe" | "video";
 type ShotPatch = Omit<Partial<Shot>, "editOf"> & { editOf?: string | null };
@@ -33,6 +36,13 @@ export function Studio() {
   const { project, selectedShotId, selectShot } = useProject();
   const shot = project.shots.find((s) => s.id === selectedShotId) ?? null;
   const [view, setView] = useState<View>("keyframe");
+
+  // Deep link from the to-do list or the gallery: /storyboard?shot=<id>
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("shot");
+    if (id) selectShot(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -188,8 +198,16 @@ function Canvas({ shot, view, setView }: { shot: Shot | null; view: View; setVie
 /* ============================== Inspector ============================== */
 
 function Inspector({ shot, view }: { shot: Shot; view: View }) {
-  const { project, projectAssets, assetMap, patchShot, deleteShot, addShot, generateShot } = useProject();
+  const { project, projectAssets, assetMap, patchShot, deleteShot, addShot, generateShot, mentionables } = useProject();
   const set = (patch: ShotPatch) => patchShot(shot.id, patch);
+  /** Commit a text field; assets it @mentions join the shot, so the chips and the data agree. */
+  const setText = (field: "action" | "camera" | "notes", value: string) => {
+    const mentioned = findMentions(value)
+      .map((slug) => mentionables.find((m) => m.slug === slug && m.kind !== "shot" && m.kind !== "resource"))
+      .filter((m) => m && !shot.assetIds.includes(m.id))
+      .map((m) => m!.id);
+    set({ [field]: value, ...(mentioned.length ? { assetIds: [...shot.assetIds, ...mentioned] } : {}) });
+  };
   const [open, setOpen] = useState<Section | null>(null);
   const toggle = (s: Section) => setOpen((o) => (o === s ? null : s));
   const [models, setModels] = useState({ keyframe: project.settings.imageModel, video: project.settings.videoModel });
@@ -240,6 +258,7 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
         <div className="inspector__head">
           <div className="meta-row">
             <span className="mono">Plano {pad(idx + 1)}</span>
+            <SlugInput value={shot.slug} onCommit={(slug) => set({ slug })} />
             <span className="spacer" />
             <button className="btn btn--ghost btn--icon btn--sm" onClick={() => addShot({ duplicateOf: shot.id, afterId: shot.id })} title="Duplicar plano" aria-label="Duplicar plano">
               <Icon name="copy" size={14} />
@@ -274,9 +293,12 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
         </div>
 
         <div className="inspector__main">
-          <Field label="Qué se ve" hint="En inglés y en orden. Sin nombres ni gestos finos de dedos.">
-            <TextArea value={shot.action} onCommit={(action) => set({ action })} rows={4} placeholder="She stands under the clock, then turns her head toward the train doors…" />
-          </Field>
+          <div className="field">
+            <span className="label">Qué se ve</span>
+            <MentionTextArea value={shot.action} onCommit={(v) => setText("action", v)} items={mentionables} rows={4} ariaLabel="Qué se ve" placeholder="@elena stands under the clock, then turns her head toward the train doors…" />
+            <MentionChips texts={[shot.action, shot.camera, shot.notes]} items={mentionables} />
+            <span className="hint">En inglés y en orden. Escribe @ para llamar a un personaje, lugar, objeto, plano o material: entra con su apodo visual, nunca con su nombre.</span>
+          </div>
           <div className="field">
             <span className="label">En el plano</span>
             {projectAssets.length === 0 ? (
@@ -298,7 +320,7 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
 
         <Disclosure title="Cámara" peek={[shot.camera, shot.lens].filter(Boolean).join(" · ") || "Sin definir"} open={open === "camera"} onToggle={() => toggle("camera")}>
           <Field label="Posición y movimiento" hint="Altura, distancia en metros y si se mueve.">
-            <TextArea value={shot.camera} onCommit={(camera) => set({ camera })} placeholder="Locked-off at eye level, 4 m away" />
+            <MentionTextArea value={shot.camera} onCommit={(v) => setText("camera", v)} items={mentionables} placeholder="Locked-off at eye level, 4 m away" ariaLabel="Posición y movimiento" />
           </Field>
           <Field label="Lente">
             <Input value={shot.lens} onCommit={(lens) => set({ lens })} placeholder="47° (50mm)" />
@@ -341,8 +363,8 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
                 ))}
             </select>
           </Field>
-          <Field label={shot.editOf ? "Qué cambia" : "Notas para el modelo"} hint="En inglés.">
-            <TextArea value={shot.notes} onCommit={(notes) => set({ notes })} />
+          <Field label={shot.editOf ? "Qué cambia" : "Notas para el modelo"} hint="En inglés. Con @ puedes traer un plano o material como referencia extra.">
+            <MentionTextArea value={shot.notes} onCommit={(v) => setText("notes", v)} items={mentionables} ariaLabel={shot.editOf ? "Qué cambia" : "Notas para el modelo"} />
           </Field>
         </Disclosure>
 
@@ -475,7 +497,7 @@ function PromptDetail({ compiled, shot, view, model, override, setOverride }: { 
             <div className="ref__img">
               <Thumb id={r.mediaId} />
             </div>
-            <span>{r.assetId ? assetMap[r.assetId]?.name : "base"}</span>
+            <span>{r.assetId ? assetMap[r.assetId]?.name : r.label ?? "base"}</span>
           </div>
         ))}
         {compiled.refAudios.map((id) => (
