@@ -23,6 +23,20 @@ export interface AssetCompiled {
 const refOf = (a: Asset, role: RefRole) => baseRef(a, role)?.mediaId;
 
 /**
+ * The light text a plate edit may carry: sentences about people, faces or things "in frame" are
+ * dropped, because an empty plate given them adds them (HANAMI: "the lantern eyes of the steel fox
+ * when it is in frame" put a fox on the lanterns-off plate).
+ */
+const PEOPLE = /\b(face|faces|hair|skin|eyes?|friends?|people|person|man|woman|men|women|figures?|characters?|actors?|in frame)\b/i;
+export function placeOnly(text: string): string {
+  return (text.match(/[^.!?]+[.!?]*/g) ?? [])
+    .map((x) => x.trim())
+    .filter((x) => x && !PEOPLE.test(x))
+    .map((x) => sentence(x))
+    .join(" ");
+}
+
+/**
  * A plate in another light state: an edit of the base plate, so the place stays identical and only
  * the light changes (HANAMI: after the lanterns went out, shots built from the lit plate relit them).
  */
@@ -30,9 +44,9 @@ export function compileLightPlate(asset: Asset, role: "plate" | "reverse", bible
   const state = bible.lightStates?.find((l) => l.name.toLowerCase() === light.trim().toLowerCase());
   const base = refOf(asset, role);
   const prompt = joinParas(
-    `Edit the attached image of ${asset.handle || "the location"}. CHANGE: only the light — ${state ? sentence(state.light) : sentence(light)}`,
-    sentence(bible.light || "") || false,
-    "PROTECTED: the place itself stays exactly as in the attached image — the architecture, every object, the trees, the lanterns and their positions, the camera position, the lens, the framing, the grade and the grain. Nothing is added, moved or removed; there are still no people.",
+    `Edit the attached image of ${asset.handle || "the location"}. CHANGE: only the light — ${placeOnly(state ? state.light : light)}`,
+    placeOnly(bible.light || "") || false,
+    "PROTECTED: the place itself stays exactly as in the attached image — the architecture, every object, the trees, the lanterns and their positions, the camera position, the lens, the framing, the grade and the grain. Nothing is added, moved or removed: no people, no animal, no figure, no gate or building that is not already in it. A light source named above that the attached image does not show stays out of frame; only its light reaches the place.",
     NO_TEXT_IMAGE,
   );
   const issues: Issue[] = [];

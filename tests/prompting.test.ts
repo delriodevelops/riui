@@ -328,3 +328,9 @@ test("a generated voice sheet replaces the black voice video and never governs t
   assert.deepEqual(b.refVideos, ["m_vv"]);
   assert.doesNotMatch(b.prompt, /video character reference/);
 });
+
+test("a light plate edit carries no people or in-frame things, so nothing is added to the empty place", async () => {
+  const { placeOnly } = await import("@/lib/prompting/assets");
+  const out = placeOnly("Every paper lantern is dark. Faces sit in cool shadow. No warm light near the friends except the two lantern eyes of the steel fox when it is in frame. The stone is damp");
+  assert.equal(out, "Every paper lantern is dark. The stone is damp.");
+});

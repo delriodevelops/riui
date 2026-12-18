@@ -225,6 +225,7 @@ Sirven de casos de prueba del linter y del detector de continuidad.
 | Trípodes en el plano y cámaras fijas en todo el corto | El look decía «still and patient» y la cámara estática se escribía «on a tripod»; el look de la biblia no llegaba al prompt de Seedance | El bloque `LOOK:` entra en shotcaller; el look de HANAMI pide cámara en mano. Las cámaras se describen por lo que hace el encuadre, nunca con «tripod» |
 | «Cada persona mantiene su lado del encuadre» en un clip con contraplano | La regla de posiciones era de un solo plano | Con cortes, el lado se mantiene dentro de cada plano; entre cortes manda la geografía del lugar |
 | Los farolillos volvían a encenderse en los planos de después del apagón | Solo había una plancha, con los farolillos encendidos | Una variante de la plancha por estado de luz (`AssetRef.light`), hecha como edición de la plancha base; los planos de «lanterns off» la usan |
+| La plancha con los farolillos apagados añadió un zorro en el paseo, y la inversa un torii al fondo | La luz del estado hablaba de caras, de los amigos y de «los ojos del zorro cuando sale en cuadro», y nombraba el torii, que en la inversa queda detrás de cámara | La edición de luz quita las frases de personas o «en cuadro» (`placeOnly`); PROTECTED prohíbe animales, figuras o edificios nuevos, y una fuente de luz que la imagen no enseña queda fuera de cuadro |
 
 ---
 
