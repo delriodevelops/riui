@@ -1,8 +1,10 @@
 import type { Asset } from "@/lib/domain/types";
+import { lightFor, lightIsFixed } from "./light";
 import type { VideoModel } from "@/lib/providers/catalog";
 import {
   ATMOSPHERE,
   CAUSALITY,
+  ENSEMBLE,
   EYELINES,
   SCREEN_POSITIONS,
   SCRIPT_RULE,
@@ -163,11 +165,11 @@ export function compileShotcaller(ctx: PromptContext, model: VideoModel): string
     hasStart(ctx) ? "FIRST FRAME: open on the attached start frame exactly, already in motion. No empty establishing hold." : "FIRST FRAME: already in motion. No empty establishing hold.",
     shot.lens && `LENS LOCK = ${sentence(shot.lens)} No focal drift.`,
     `CAMERA: ${cameraLine(ctx)}`,
-    project.bible.light && `LIGHT: ${sentence(project.bible.light)} Light direction and temperature never change during the take.`,
+    lightFor(project.bible, ctx.shot) && `LIGHT: ${sentence(lightFor(project.bible, ctx.shot))} ${lightIsFixed(project.bible, ctx.shot) ? "Light direction and temperature never change during the take." : "The light changes only as described, nothing else about it."}`,
     ATMOSPHERE,
     `ACTION TIMING (${sizeEn(shot)}, 0.0–${d.toFixed(1)}s): ${sentence(shot.action || shot.description)}${shot.notes ? ` ${sentence(shot.notes)}` : ""}`,
     `${PHYSICS} ${CAUSALITY}`,
-    "ACTING: natural, uneven blinking, small real micro-expressions, no frozen mask-face, no dead eyes, nobody looks into the lens.",
+    `ACTING: natural, uneven blinking, small real micro-expressions, no frozen mask-face, no dead eyes, nobody looks into the lens.${chars.length >= 2 ? ` ${ENSEMBLE}` : ""}`,
     !talk.silent && `DIALOGUE:\n${talk.lines.join("\n")}`,
     `AUDIO: fully diegetic — only the sounds of this place and of the action${talk.silent ? ". No words are spoken by anyone." : ", and the dialogue above."} ${MUSIC_TAIL}`,
     `LOCKS: the action runs in order as timed. Same identities, wardrobe, positions and light ${hasStart(ctx) ? "as the start frame " : ""}for the whole take. ${chars.flatMap((c) => c.locks).map(sentence).join(" ")}${forbidden ? ` Inline: ${forbidden}.` : ""} ${SKIN_TAIL}`,
@@ -197,9 +199,10 @@ export function compileHappydirector(ctx: PromptContext, model: VideoModel): str
     ...stateLines(ctx).map((s) => `STATE — ${s}`),
     ...project.bible.rules.map((r) => `RULE — ${sentence(r)}`),
     ...[...chars, ...props].flatMap((a) => a.locks.map((l) => `${a.kind === "character" ? "WARDROBE" : "OBJECT"} — ${sentence(l)}`)),
-    project.bible.light && `LIGHT — ${sentence(project.bible.light)}`,
+    lightFor(project.bible, ctx.shot) && `LIGHT — ${sentence(lightFor(project.bible, ctx.shot))}`,
     talk.silent ? "MOUTHS — nobody speaks, whispers or mouths a word." : "MOUTHS — only the dialogue below is spoken; nobody else mouths a word.",
     chars.length >= 2 && "SCREEN SIDES — every person keeps the side of the frame they take in the first frame; nobody swaps sides.",
+    chars.length >= 2 && `ENSEMBLE — ${ENSEMBLE}`,
     `OBJECTS — ${CAUSALITY}`,
   ].filter(Boolean);
 
@@ -285,10 +288,10 @@ export function compileMagicut(ctx: PromptContext, model: VideoModel): string {
     screenLock(ctx),
     hasStart(ctx) ? "FIRST FRAME: the attached start frame exactly, already in motion. No empty establishing hold." : "FIRST FRAME: already in motion. No empty establishing hold.",
     `ACTION TIMING:\nSHOT 1 (0–${d}s, ${lensFor(ctx)}, ${cameraLine(ctx).replace(/\.$/, "")}): ${sentence(shot.action || shot.description)}${shot.notes ? ` ${sentence(shot.notes)}` : ""}\nNo stabilized glide, no floaty drone; every move physical and continuous within its shot.`,
-    project.bible.light && `LIGHT & COLOUR: ${sentence(project.bible.light)} Every face stays readable, no black silhouettes. Light direction and temperature never change.`,
+    lightFor(project.bible, ctx.shot) && `LIGHT & COLOUR: ${sentence(lightFor(project.bible, ctx.shot))} Every face stays readable, no black silhouettes. ${lightIsFixed(project.bible, ctx.shot) ? "Light direction and temperature never change." : "The light changes only as described."}`,
     "ATMOSPHERE: real density at every depth — a continuous scattering gradient from the lens to the far background, filling the whole frame including the foreground, blacks lifted at every plane. Low macro contrast, high micro contrast: razor detail on skin, fabric and every surface. Visible vapour only from a source in frame.",
     `PHYSICS: mass, contact, deformation, rebound and lag on every body and object, with grounded contact shadows. Nothing passes through anything; people route around solid objects with visible clearance. Nothing floats, nothing slides without traction. ${CAUSALITY}`,
-    "ACTING: small and real — emotion in the eyes and the corners of the mouth, natural blinking, everyone on their own clock. Nobody looks into the lens.",
+    `ACTING: small and real — emotion in the eyes and the corners of the mouth, natural blinking, everyone on their own clock. Nobody looks into the lens.${chars.length >= 2 ? ` ${ENSEMBLE}` : ""}`,
     !talk.silent && `DIALOGUE:\n${talk.lines.join("\n")}`,
     `AUDIO: diegetic only — every sound comes from a surface or a body in frame${talk.silent ? "" : ", plus the dialogue above"}. No music, no score, ${talk.silent ? "no words, " : ""}no humming, no ambient pad, no drone, no swell.`,
     `LOCKS: the action runs in order as timed. ${counts.join(" ")} Everyone matches their reference exactly.${never ? ` Never: ${never}.` : ""} Skin true and matte, fine even pore texture, never plastic. No CGI, no AI smoothness, no frozen posing.`,
@@ -304,7 +307,7 @@ export function compileMotion(ctx: PromptContext, model: VideoModel): string {
     ...stateLines(ctx),
     ...project.bible.rules.map(sentence),
     ...byKind(ctx, "character").flatMap((c: Asset) => c.locks.map(sentence)),
-    ...(byKind(ctx, "character").length >= 2 ? ["Every person keeps their side of the frame; nobody swaps sides."] : []),
+    ...(byKind(ctx, "character").length >= 2 ? ["Every person keeps their side of the frame; nobody swaps sides.", ENSEMBLE] : []),
     CAUSALITY,
   ];
   const talk = speech(ctx, model, refs);
@@ -322,7 +325,7 @@ export function compileMotion(ctx: PromptContext, model: VideoModel): string {
     `What never happens: ${never.join("; ")}.`,
     !talk.silent && `Dialogue: ${talk.lines.join(" ")}`,
     talk.silent ? "Audio: only the sounds of this place and the action, no music, no voices." : "Audio: the sounds of this place and the action and the dialogue, no music.",
-    `${project.bible.light ? `${sentence(project.bible.light)} ` : ""}Light never changes. Muted colour-negative film look, real-time natural motion, one continuous shot, no cuts, no text.`,
+    `${lightFor(project.bible, ctx.shot) ? `${sentence(lightFor(project.bible, ctx.shot))} ` : ""}${lightIsFixed(project.bible, ctx.shot) ? "Light never changes. " : ""}Muted colour-negative film look, real-time natural motion, one continuous shot, no cuts, no text.`,
     NO_TEXT_SHORT,
   );
 }

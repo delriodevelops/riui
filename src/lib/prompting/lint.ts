@@ -207,6 +207,20 @@ export function lintShot(shot: Shot, project: Project, assets: Record<string, As
     if (kind === "video" && !d.audioMediaId && !a.voice?.videoMediaId)
       issues.push({ rule: "dialogue-voice", severity: "warning", message: `La frase de «${a.name}» no tiene audio ni voz de referencia: el modelo inventará la voz y cambiará de un plano a otro. Genera la frase con ElevenLabs.`, source: "skill voicesheet-v1" });
   }
+  // Everyone in frame has their own action, micro-action and expression, not only whoever drives the shot.
+  const cast = used.filter((a) => a.kind === "character");
+  if (cast.length >= 2 && shot.action.trim()) {
+    const text = shot.action.toLowerCase();
+    // The context may already have resolved @slug to the visual handle.
+    for (const c of new Set(cast))
+      if (!text.includes(`@${c.slug.toLowerCase()}`) && !(c.handle && text.includes(c.handle.toLowerCase())))
+        issues.push({
+          rule: "everyone-acts",
+          severity: "warning",
+          message: `La acción no dice qué hace «${c.name}» (menciónalo con @${c.slug}): escribe su acción, su microacción y su expresión con segundos, aunque no sea quien lleva el plano. Si no, se queda congelado mientras otro actúa.`,
+          source: "biblia §4",
+        });
+  }
   if (!shot.action.trim())
     issues.push({ rule: "shot-action", severity: "warning", message: "Falta la acción visible en inglés: es lo que el modelo convierte en imagen.", source: "skill shotcaller (escribe lo visible)" });
   if (kind === "video" && !shot.keyframe?.mediaId)

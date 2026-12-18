@@ -143,3 +143,45 @@ test("compiled video prompts carry Joey's locks: governance, script, eyelines, c
     assert.match(c.prompt, /No object moves before a hand or a body has touched it/, model);
   }
 });
+
+test("each shot gets only its own light state; plates and refs get the first one", async () => {
+  const { lightFor } = await import("@/lib/prompting/light");
+  const bible = { light: "Night, clear sky.", lightStates: [{ name: "lanterns on", light: "Amber paper lanterns glow over the canal." }, { name: "lanterns off", light: "Every lantern is dark; only cold blue moonlight." }] };
+  assert.equal(lightFor(bible), "Night, clear sky. Amber paper lanterns glow over the canal.");
+  assert.equal(lightFor(bible, { lightState: "Lanterns OFF" }), "Night, clear sky. Every lantern is dark; only cold blue moonlight.");
+  assert.equal(lightFor(bible, { lightState: "nope" }), lightFor(bible), "unknown names fall back to the first state");
+  assert.equal(lightFor({ light: "Dawn." }), "Dawn.");
+});
+
+test("a transition light state lets the video prompt change the light", async () => {
+  const { lightIsFixed } = await import("@/lib/prompting/light");
+  const bible = { lightStates: [{ name: "on", light: "Lit." }, { name: "going out", light: "Lit at 0 s, dark by 4 s.", transition: true }] };
+  assert.equal(lightIsFixed(bible, { lightState: "on" }), true);
+  assert.equal(lightIsFixed(bible, { lightState: "going out" }), false);
+  const p = project([shot({ lightState: "going out" })]);
+  p.bible = { ...p.bible, ...bible, light: "Night." };
+  const v = compileShotVideo(buildContext(p, ASSETS, p.shots[0]), "bytedance/seedance-2-5").prompt;
+  assert.match(v, /Lit at 0 s, dark by 4 s/);
+  assert.ok(!/never change/.test(v), v);
+});
+
+test("with two or more people nobody freezes: the prompt says so and the linter names who has no action", () => {
+  const both = shot({
+    assetIds: ["a_elena", "a_tomas", "a_anden"],
+    action: "@tomas steps down from the train and walks toward camera.",
+  });
+  const v = compileShotVideo(ctx(both)).prompt;
+  assert.match(v, /Nobody waits frozen while another acts/);
+  const issues = compileShotVideo(ctx(both)).issues.filter((i) => i.rule === "everyone-acts");
+  assert.equal(issues.length, 1);
+  assert.match(issues[0].message, /Elena/);
+
+  const alive = shot({
+    assetIds: ["a_elena", "a_tomas", "a_anden"],
+    action: "@tomas steps down from the train; @elena breathes out, lifts her chin and takes half a step toward him at 2 s.",
+  });
+  assert.equal(compileShotVideo(ctx(alive)).issues.filter((i) => i.rule === "everyone-acts").length, 0);
+
+  const solo = compileShotVideo(ctx(shot())).prompt;
+  assert.doesNotMatch(solo, /Nobody waits frozen/);
+});
