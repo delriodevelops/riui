@@ -43,6 +43,8 @@ GUION
 
 Reforzar el texto arregló unas cosas y estropeó otras. Con un fotograma por plano, el espacio queda fijado en la imagen y el modelo de vídeo solo tiene que mover lo que ya está.
 
+**Multiplano corto por referencias.** En HANAMI, generar 2–4 planos por clip desde las hojas de reparto, el lugar, el atrezo y el diálogo dio más actuación y ritmo que animar plano por plano. La unidad de trabajo es una acción corta con cortes cronometrados. El fotograma aprobado sigue siendo útil cuando el encuadre, la escala o la posición exacta del reparto mandan. En RIUI, el decorado encuadrado sirve para fabricar ese fotograma. Al compilar vídeo por referencias, se adjunta la plancha o el contraplano para aportar geografía sin fijar la cámara de los cortes.
+
 ---
 
 ## 3. Referencias: cada una aporta una sola cosa

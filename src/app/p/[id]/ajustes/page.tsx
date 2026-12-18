@@ -93,6 +93,13 @@ export default function ProjectSettingsPage() {
                   <span className="hint" style={{ display: "block" }}>Vídeos a 480p o en el modo borrador del modelo: para iterar barato. Desactívalo para los finales.</span>
                 </span>
               </label>
+              <label className="row" style={{ gridColumn: "1 / -1", cursor: "pointer" }}>
+                <input type="checkbox" checked={s.voiceSheets !== false} onChange={(e) => set({ voiceSheets: e.target.checked })} />
+                <span>
+                  <b style={{ fontSize: "var(--fs-s)" }}>Usar hojas de voz en los clips</b>
+                  <span className="hint" style={{ display: "block" }}>Adjunta una referencia de vídeo por hablante en los modelos compatibles. Al desactivarlo, el diálogo sigue usando los audios de cada frase.</span>
+                </span>
+              </label>
             </div>
           </div>
           <div className="card">

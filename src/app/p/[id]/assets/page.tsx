@@ -243,6 +243,7 @@ export default function ResourcesPage() {
             projectId={project.id}
             defaultModel={project.settings.imageModel}
             onPatch={(p) => patchAsset(current.id, p)}
+            onReload={ctx.reload}
             onGenerated={trackAssetGeneration}
             pending={pendingAssetGens[current.id]}
             lightStates={(project.bible.lightStates ?? []).map((l) => l.name)}

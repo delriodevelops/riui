@@ -6,6 +6,8 @@
 
 Abre la **Guía de producción** desde Proyectos o en [`/guia`](http://localhost:3210/guia) para conectar por MCP, usar tus propias claves (BYOK) y seguir las buenas prácticas del flujo.
 
+Para enseñar o revisar la prueba técnica, descarga las [notas de presentación](public/guia/notas-riui.md). Incluyen una demostración guiada con la hoja de personaje, el MP4 de voz y un clip multiplano.
+
 Le das un guion y RIUI te ayuda a convertirlo en 4–6 planos coherentes:
 - mismos personajes, mismo lugar, misma escala, mismos objetos;
 - cada plano animado con el modelo que elijas;
@@ -24,11 +26,11 @@ Las buenas prácticas de las skills y de las pruebas reales van dentro del motor
    - Si un personaje habla, también lleva su voz (voicesheet, con ElevenLabs).
 3. **Storyboard.** Una timeline de planos con lienzo e inspector.
    - Cada plano tiene acción visible, cámara, lente, assets, estado y posición de cada objeto, diálogo y la opción de construirse como edición de otro plano (*Target / Change / Protected*).
-4. **Un fotograma por plano.** Es lo que fija el espacio. Se genera, se revisa y se aprueba.
-5. **Un clip por plano,** animado desde su fotograma aprobado.
+4. **Referencias o fotograma de inicio.** Fija el reparto, la plancha y el estado de cada objeto. Aprueba un fotograma inicial cuando el encuadre o la escala exijan más control.
+5. **Vídeo.** Anima desde ese fotograma o genera con las referencias. La demo HANAMI usa 2–4 cortes por clip en Seedance, con tiempos, cámara, lente, actuación y diálogo definidos.
 6. **Montaje.** Localiza cada clip por su fotograma inicial, recorta, reordena, cambia el zoom y exporta el corte a MP4 con ffmpeg. Incluye una hoja de storyboard imprimible (PDF).
 
-**El paso que cambia el resultado** es el 4. En las pruebas, con un solo prompt multiplano las caras y la ropa aguantaban, pero el tren cambiaba de tamaño y de sitio, la maleta cambiaba de lado y un personaje aparecía de la nada. Con un fotograma por plano el espacio queda fijado antes de animar. Está explicado en [`docs/PRODUCTION_BIBLE.md`](docs/PRODUCTION_BIBLE.md).
+En la prueba larga de EL ANDÉN cambiaban la escala, la posición del tren y el lado de la maleta. Un fotograma de inicio ayudó a fijarlos. En HANAMI, un clip corto con varios cortes y buenas referencias dio más ritmo y actuación que animar cada plano por separado. [Biblia de producción](docs/PRODUCTION_BIBLE.md).
 
 ### El motor de prompts
 
@@ -37,8 +39,9 @@ Las buenas prácticas de las skills y de las pruebas reales van dentro del motor
 | Para | Skill | Qué impone |
 |---|---|---|
 | Fotogramas y planchas | scenecraft | Referencias en orden con su alcance, línea NO ON-SCREEN TEXT, luz y mapa iguales en todos los planos |
-| Personajes | castkit | Cara → vestuario → hoja, sobre gris al 18 % |
-| Seedance 2.5 | shotcaller-v2 | Espina de 16 apartados, máximo 4 CRITICAL, sin bloque de negativos, sin niebla |
+| Personajes | castkit | Cara → vestuario → hoja con frontal sin cabeza, espalda y una cara grande, sobre gris al 18 % |
+| Voz | voicesheet | Muestra de voz → MP4 negro con FFmpeg → hoja animada en dos paneles. Audio exacto de cada frase por separado |
+| Seedance | shotcaller-v2 | Referencias con función, encuadre, cortes cronometrados, posiciones, actuación y diálogo |
 | HappyWan | happydirector-v1 | LOCKS + bloque final «IF ANY OF THE BELOW HAPPENS…», límite de 20.000 caracteres |
 | MAGI-2 | magicut-v1 | Espina de 15 apartados, menos de 15.000 caracteres, sin grano, recuentos en vez de prohibiciones |
 | Kling, MiniMax H3… | genérico | Cámara → acción → lo que no se mueve → lo que nunca pasa → audio |
@@ -83,7 +86,7 @@ npm run seed
 npm run dev
 ```
 
-Abre http://localhost:3210. `npm run seed` carga el guion revisado de **EL ANDÉN** con sus 7 assets y 6 planos. Para recorrer los dos proyectos y ver los clips reales de HANAMI, usa `npm run seed:demo` y sigue la [guía de la demo](demo/README.md).
+Abre http://localhost:3210. `npm run seed` carga el guion revisado de **EL ANDÉN** con sus 7 assets y 6 planos. Para evaluar la prueba con material precargado, usa `npm run seed:demo`. En **HANAMI · Demo → Recursos → Lucía → Voz** están las referencias y la hoja de voz. En **Planos → El paseo** están sus tres cortes y el prompt compilado. [Guía de la demo](demo/README.md).
 
 | Comando | Qué hace |
 |---|---|

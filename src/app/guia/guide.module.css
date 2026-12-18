@@ -83,6 +83,26 @@
 .copy code { background: transparent; padding: 0; border: 0; }
 .connectionNote { padding-top: 12px; border-top: 1px solid var(--line); }
 
+.engineHeading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; }
+.engineHeading p { max-width: 62ch; margin-top: 8px; }
+.engineCards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-block: 22px 16px; }
+.engineCard, .recipe { background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-m); overflow: clip; }
+.engineCard figure { background: var(--subtle); }
+.engineCard img, .engineCard video { width: 100%; aspect-ratio: 16 / 9; height: auto; object-fit: contain; background: var(--stage); }
+.engineCard figcaption { padding: 8px 18px; color: var(--muted); }
+.engineBody, .recipe { padding: clamp(16px, 3vw, 26px); }
+.engineBody, .recipe > div { display: grid; align-content: start; gap: 12px; }
+.recipe { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px 34px; }
+.beats { border-left: 1px solid var(--line-strong); padding-left: 22px; }
+.beats dl, .beats dd { margin: 0; }
+.beats dl > div { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 8px; padding-block: 8px; border-top: 1px solid var(--line); }
+.beats dt { font-family: var(--font-mono); color: var(--muted); }
+.sources a { text-decoration: underline; text-underline-offset: 3px; }
+.setup { display: flex; align-items: start; gap: 12px; margin-top: 10px; }
+.setup pre { margin: 0; padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-s); }
+.setup code { border: 0; background: transparent; padding: 0; }
+.tryGuide > div { max-width: 72ch; }
+
 .workflow { display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr); gap: clamp(24px, 6vw, 85px); padding-top: 52px; }
 .workflowIntro { display: grid; gap: 24px; align-content: start; }
 .workflow h2 { max-width: 20ch; }
@@ -124,7 +144,8 @@
 @media (max-width: 680px) {
   .header > div { flex-wrap: wrap; padding-block: 12px; }
   .nav { gap: 12px; flex-wrap: wrap; }
-  .hero, .connections, .workflow { grid-template-columns: minmax(0, 1fr); }
+  .hero, .connections, .engineCards, .recipe, .workflow { grid-template-columns: minmax(0, 1fr); }
+  .beats { border-left: 0; border-top: 1px solid var(--line-strong); padding: 14px 0 0; }
   .hero { padding-block: 34px; }
   .heroImage img { aspect-ratio: 16 / 9; }
   .section { padding-block: 26px 36px; }

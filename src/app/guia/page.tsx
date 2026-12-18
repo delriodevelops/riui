@@ -8,7 +8,7 @@ import styles from "./guide.module.css";
 
 export const metadata: Metadata = {
   title: "RIUI — Guía de producción con MCP y BYOK",
-  description: "Conecta RIUI a tu cliente MCP o usa tus propias claves. Aprende a fijar referencias, luz y raccord antes de animar.",
+  description: "Prueba RIUI con MCP o claves propias. Aprende a preparar hojas de personaje y voz, animar con referencias y revisar el raccord.",
 };
 
 const practices = [
@@ -24,8 +24,8 @@ const practices = [
   },
   {
     where: "Planos · Fotograma inicial",
-    title: "Aprueba una imagen antes de animar",
-    text: "Compón el decorado vacío desde la cámara del plano. Después coloca al reparto y revisa encuadre, caras, luz y atrezo. Ese fotograma aprobado le da al modelo de vídeo un punto de partida concreto.",
+    title: "Fija el encuadre cuando sea decisivo",
+    text: "Si el tamaño de un objeto, la posición del reparto o la composición son críticos, aprueba primero el fotograma. Revisa encuadre, caras, luz y atrezo antes de animarlo.",
   },
   {
     where: "Planos · Acción y posiciones",
@@ -51,7 +51,7 @@ export default function ProductionGuide() {
           </Link>
           <nav aria-label="Guía de producción" className={styles.nav}>
             <a href="#conexion">Conexión</a>
-            <a href="#flujo">Buenas prácticas</a>
+            <a href="#motor">Buenas prácticas</a>
             <Link href="/" className="btn btn--sm">Abrir RIUI <Icon name="chevron" size={13} /></Link>
           </nav>
         </div>
@@ -66,12 +66,68 @@ export default function ProductionGuide() {
             <div className={styles.actions}>
               <a className="btn btn--primary btn--lg" href="#mcp">Conectar por MCP <Icon name="chevron" size={14} /></a>
               <a className="btn btn--lg" href="#byok">Usar mis claves</a>
+              <a className="btn btn--ghost btn--lg" href="#motor">Ver el motor</a>
             </div>
           </div>
           <figure className={styles.heroImage}>
             <img src="/guia/el-anden.webp" alt="Una mujer y una maleta bajo el reloj del andén mientras se aleja el tren" width={1280} height={720} fetchPriority="high" />
             <figcaption><strong>EL ANDÉN</strong><span>Fotograma del montaje de producción</span></figcaption>
           </figure>
+        </section>
+
+        <section className={`${styles.wrap} ${styles.section}`} id="motor" aria-labelledby="motor-titulo">
+          <div className={styles.engineHeading}>
+            <div>
+              <h2 id="motor-titulo">Dentro del motor</h2>
+              <p>En la prueba técnica, RIUI convirtió referencias, voz y decisiones de dirección en instrucciones que puedes revisar por plano.</p>
+            </div>
+            <a className="btn btn--lg" href="/guia/notas-riui.md" download><Icon name="download" size={15} /> Descargar notas de presentación</a>
+          </div>
+          <div className={styles.engineCards}>
+            <article id="hoja-personaje" className={styles.engineCard}>
+              <figure>
+                <img src="/guia/hoja-personaje.webp" alt="Hoja de Lucía: vestuario frontal sin cabeza, cuerpo entero de espaldas y primer plano frontal de la cara" width={1280} height={714} loading="lazy" />
+                <figcaption>HANAMI · Hoja de personaje de Lucía</figcaption>
+              </figure>
+              <div className={styles.engineBody}>
+                <h3>Una cara grande, un vestuario claro</h3>
+                <p>Primero fija la identidad y luego viste al personaje. En la hoja, el frontal sin cabeza ni pelo muestra la ropa y el calzado. La espalda conserva la caída del vestuario y el corte de pelo. El primer plano concentra los píxeles en una sola cara legible.</p>
+                <p>Usa un fondo gris neutro y luz plana. Deja que cada referencia aporte su función, y que la luz venga de la escena.</p>
+              </div>
+            </article>
+            <article id="hoja-voz" className={styles.engineCard}>
+              <figure>
+                <video src="/guia/hoja-voz.mp4" poster="/guia/hoja-voz.webp" controls playsInline preload="none" aria-label="Hoja de voz animada de Lucía" />
+                <figcaption>HANAMI · Hoja de voz animada de Lucía</figcaption>
+              </figure>
+              <div className={styles.engineBody}>
+                <h3>Del audio a la hoja de voz</h3>
+                <ol className={styles.connectionSteps}>
+                  <li>Sube a <strong>Voz</strong> una muestra de 5–15 s en MP3 o WAV. RIUI la envuelve en un MP4 negro de 720p y redondea la duración hacia arriba con silencio.</li>
+                  <li>Descarga la hoja, la cara y el vídeo de voz. Usa el prompt compilado para generar el vídeo de dos paneles y adjúntalo con <strong>Subir hoja</strong>.</li>
+                  <li>El primer plano continuo aporta cara, voz e interpretación como <code>@videoN</code>. El audio exacto de cada frase va como <code>@audioN</code>.</li>
+                </ol>
+              </div>
+            </article>
+          </div>
+          <article id="multiplano" className={styles.recipe}>
+            <div>
+              <h3>Una acción, varios cortes</h3>
+              <p>En HANAMI, los clips cortos de 2–4 planos generados con referencias en Seedance dieron más actuación y ritmo que animar cada plano aislado.</p>
+              <p>Reúne las hojas del reparto, la plancha del lugar, el atrezo y el diálogo. En <strong>Planos del clip</strong>, define el tamaño, la lente, la cámara, la duración y la acción de cada corte. Ancla las posiciones al decorado y deja sitio para las reacciones.</p>
+            </div>
+            <div className={styles.beats}>
+              <strong>El paseo · 12 s en la prueba técnica</strong>
+              <dl>
+                <div><dt>00–05 s</dt><dd>Seguimiento del grupo por el canal</dd></div>
+                <div><dt>05–09 s</dt><dd>Seguimiento lateral de la conversación</dd></div>
+                <div><dt>09–12 s</dt><dd>Lucía se adelanta con la cámara</dd></div>
+              </dl>
+              <p className={styles.sources}>
+                <a href="https://seed.bytedance.com/en/blog/official-launch-of-seedance-2-0/">Referencias y multiplano en Seedance</a>
+              </p>
+            </div>
+          </article>
         </section>
 
         <section className={`${styles.wrap} ${styles.section}`} id="conexion" aria-labelledby="conexion-titulo">
@@ -118,10 +174,14 @@ export default function ProductionGuide() {
           </ol>
         </section>
 
-        <section className={`${styles.wrap} ${styles.tryGuide}`} aria-labelledby="probar-titulo">
+        <section className={`${styles.wrap} ${styles.tryGuide}`} id="probar" aria-labelledby="probar-titulo">
           <div>
             <h2 id="probar-titulo">Prueba el flujo con material real</h2>
-            <p><code>npm run seed:demo</code> carga EL ANDÉN y HANAMI con sus referencias y material de producción.</p>
+            <p>En el repositorio, con Node 22, <code>ffmpeg</code> y <code>ffprobe</code>, ejecuta estos comandos. Después abre <strong>HANAMI · Demo → Planos → El paseo</strong> para ver los cortes y el prompt compilado.</p>
+            <div className={styles.setup}>
+              <pre><code>{`npm ci\nnpm run seed:demo\nnpm run dev`}</code></pre>
+              <Copy text={`npm ci\nnpm run seed:demo\nnpm run dev`} />
+            </div>
           </div>
           <Link href="/" className="btn btn--primary btn--lg">Ver proyectos <Icon name="chevron" size={14} /></Link>
         </section>

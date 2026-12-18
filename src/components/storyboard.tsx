@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Asset, Cut, Generation, Shot } from "@/lib/domain/types";
 import { SHOT_SIZES, startFrameOf } from "@/lib/domain/types";
@@ -389,7 +390,7 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
           open={open === "cuts"}
           onToggle={() => toggle("cuts")}
         >
-          <span className="hint">Shot calling: varios planos en un mismo clip, con corte seco entre ellos (Seedance). La duración del clip es la suma. Sin planos aquí, el clip es un solo plano con la acción y la cámara de arriba.</span>
+          <span className="hint">Agrupa 2–4 cortes de la misma acción para trabajar con referencias en modelos compatibles. La duración del clip es la suma. <Link className="help-link" href="/guia#multiplano" target="_blank">Ver el ejemplo de HANAMI</Link></span>
           {(shot.cuts ?? []).map((c, i) => {
             const setCut = (patch: Partial<Cut>) => set({ cuts: shot.cuts!.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
             return (
@@ -411,6 +412,9 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
                 </div>
                 <Field label="Cámara">
                   <MentionTextArea value={c.camera} onCommit={(v) => setCut({ camera: v })} items={mentionables} ariaLabel={`Cámara del plano ${i + 1}`} placeholder="Handheld, chest height, 2 m in front of them, walking backwards" />
+                </Field>
+                <Field label="Lente">
+                  <Input value={c.lens ?? ""} placeholder={shot.lens || "35 mm"} onCommit={(lens) => setCut({ lens: lens.trim() || undefined })} />
                 </Field>
                 <Field label="Qué pasa">
                   <MentionTextArea value={c.action} onCommit={(v) => setCut({ action: v })} items={mentionables} rows={3} ariaLabel={`Acción del plano ${i + 1}`} placeholder="@lucia laughs and at 1.5 s turns to @dani…" />
@@ -520,6 +524,7 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
               <option value="refs">Animar sin fotograma, solo con referencias</option>
             </select>
           )}
+          {view === "video" && !shot.keyframe?.mediaId && <span className="hint">Inicio del clip · referencias y texto</span>}
           <select className="select select--sm" style={{ width: "100%" }} value={model} onChange={(e) => setModels((m) => ({ ...m, [view]: e.target.value }))} aria-label="Modelo">
             {(view !== "video" ? IMAGE_MODELS : VIDEO_MODELS).map((m) => (
               <option key={m.id} value={m.id}>

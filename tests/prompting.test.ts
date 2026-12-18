@@ -243,11 +243,13 @@ test("the set is the plate seen from the shot's camera, empty; the keyframe then
 
 test("a shot can be animated without its keyframe: no start frame, and the prompt and linter say so", () => {
   const kf: Generation = { id: "k1", kind: "image", provider: "mock", model: "m", prompt: "", refs: [], params: {}, status: "done", mediaId: "m_kf", createdAt: "" };
-  const withKf = shot({ keyframe: { ...kf }, approved: true });
+  const withKf = shot({ keyframe: { ...kf }, set: { ...kf, id: "set", mediaId: "m_set" }, approved: true });
   const a = compileShotVideo(ctx(withKf));
   assert.equal(a.startFrame, "m_kf");
   const refsOnly = compileShotVideo(ctx({ ...withKf, fromKeyframe: false }));
   assert.equal(refsOnly.startFrame, undefined);
+  assert.ok(refsOnly.refs.some((r) => r.mediaId === "m_plate"));
+  assert.ok(!refsOnly.refs.some((r) => r.mediaId === "m_set"));
   assert.doesNotMatch(refsOnly.prompt, /attached start frame/);
   assert.ok(refsOnly.issues.some((i) => i.rule === "video-needs-keyframe"));
 });

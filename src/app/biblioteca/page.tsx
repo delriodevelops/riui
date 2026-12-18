@@ -95,6 +95,7 @@ export default function LibraryPage() {
             asset={current}
             defaultModel="google/nano-banana-pro"
             onPatch={patch}
+            onReload={load}
             onGenerated={(g) => setPending((p) => [...p, g])}
             pending={pending.filter((g) => (g.params as { assetId?: string }).assetId === current.id)}
             removeLabel="Borrar"

@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Asset, AssetKind, RefRole, Resource } from "@/lib/domain/types";
 import { REF_ROLES_BY_KIND } from "@/lib/domain/types";
@@ -33,6 +34,7 @@ const ROLE: Record<RefRole, { label: string; help: string }> = {
 export function AssetEditor({
   asset,
   onPatch,
+  onReload,
   projectId,
   defaultModel,
   onGenerated,
@@ -46,6 +48,7 @@ export function AssetEditor({
   lightStates?: string[];
   asset: Asset;
   onPatch: (patch: Omit<Partial<Asset>, "voice"> & { voice?: Asset["voice"] | null }) => Promise<void> | void;
+  onReload: () => Promise<void>;
   projectId?: string;
   defaultModel: string;
   onGenerated: (g: Generation) => void;
@@ -163,7 +166,7 @@ export function AssetEditor({
       </Disclosure>
       {asset.kind === "character" && (
         <Disclosure title="Voz" peek={asset.voice?.sheetVideoMediaId ? "Lista · con hoja de voz" : asset.voice?.clipMediaId ? "Lista · sin hoja de voz" : "Solo si habla"} open={open === "voice"} onToggle={() => t("voice")}>
-          <VoiceCard asset={asset} onPatch={onPatch} />
+          <VoiceCard asset={asset} onPatch={onPatch} onReload={onReload} />
         </Disclosure>
       )}
 
@@ -512,10 +515,16 @@ function GenerateRef({ asset, role, light, projectId, defaultModel, onClose, onS
   );
 }
 
-function VoiceCard({ asset, onPatch }: { asset: Asset; onPatch: (patch: { voice?: Asset["voice"] | null }) => Promise<void> | void }) {
+function VoiceCard({ asset, onPatch, onReload }: {
+  asset: Asset;
+  onPatch: (patch: { voice?: Asset["voice"] | null }) => Promise<void> | void;
+  onReload: () => Promise<void>;
+}) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const v = asset.voice ?? { provider: "elevenlabs", design: "", sample: "" };
+  const sheet = asset.refs.find((r) => r.role === "sheet");
+  const face = asset.refs.find((r) => r.role === "face");
   const set = (patch: Partial<NonNullable<Asset["voice"]>>) => onPatch({ voice: { ...v, ...patch } });
   const fileRef = useRef<HTMLInputElement>(null);
   const sheetRef = useRef<HTMLInputElement>(null);
@@ -534,7 +543,7 @@ function VoiceCard({ asset, onPatch }: { asset: Asset; onPatch: (patch: { voice?
       const m = await uploadFile(file);
       await api(`/api/library/${asset.id}/voice`, { body: { sheetMediaId: m.id } });
       toast("Hoja de voz adjunta", "ok");
-      window.location.reload();
+      await onReload();
     } catch (e) {
       toast((e as Error).message, "err");
     } finally {
@@ -547,7 +556,7 @@ function VoiceCard({ asset, onPatch }: { asset: Asset; onPatch: (patch: { voice?
       const body = file ? { mediaId: (await uploadFile(file)).id } : {};
       await api(`/api/library/${asset.id}/voice`, { body });
       toast(file ? "Clip subido y vídeo de voz listo" : "Voz y vídeo de voz listos", "ok");
-      window.location.reload();
+      await onReload();
     } catch (e) {
       toast((e as Error).message, "err");
     } finally {
@@ -570,7 +579,11 @@ function VoiceCard({ asset, onPatch }: { asset: Asset; onPatch: (patch: { voice?
           <div className="stack-s">
             <span className="label">Clip de referencia</span>
             <audio src={mediaUrl(v.clipMediaId)} controls style={{ width: "100%" }} />
-            {v.videoMediaId && !v.sheetVideoMediaId && <span className="hint">Vídeo de voz listo (fondo negro, segundos enteros): se adjunta como @video en los planos con diálogo.</span>}
+            {v.videoMediaId && (
+              <a className="btn btn--ghost btn--sm" href={mediaUrl(v.videoMediaId)} download={`${asset.slug}-voz.mp4`}>
+                <Icon name="download" size={14} /> Descargar vídeo de voz
+              </a>
+            )}
           </div>
         )}
         {v.videoMediaId && (
@@ -579,13 +592,20 @@ function VoiceCard({ asset, onPatch }: { asset: Asset; onPatch: (patch: { voice?
             {v.sheetVideoMediaId ? (
               <>
                 <video src={mediaUrl(v.sheetVideoMediaId)} controls preload="metadata" style={{ width: "100%", borderRadius: "var(--r-s)", background: "var(--stage)" }} />
-                <span className="hint">Sustituye al vídeo negro: es el @video del personaje en los planos con diálogo. Manda en cara, voz e interpretación; nunca en el vestuario.</span>
+                <span className="hint">Cuando el proyecto usa hojas de voz, este vídeo aporta cara, voz e interpretación. El vestuario sigue en la hoja de personaje.</span>
               </>
             ) : (
-              <span className="hint">Aún no hay. Copia su prompt, genérala fuera (Seedance, con la hoja, la cara y el vídeo de voz) y súbela.</span>
+              <span className="hint">Genera la hoja fuera con el prompt compilado y las referencias en este orden. Adjunta el resultado con «Subir hoja».</span>
             )}
+            {sheet ? (
+              <div className="row" style={{ flexWrap: "wrap" }} aria-label="Descargar referencias de la hoja de voz">
+                <a className="btn btn--sm" href={mediaUrl(sheet.mediaId)} download><Icon name="download" size={13} /> @image1 Hoja</a>
+                {face && <a className="btn btn--sm" href={mediaUrl(face.mediaId)} download><Icon name="download" size={13} /> @image2 Cara</a>}
+                <a className="btn btn--sm" href={mediaUrl(v.videoMediaId)} download={`${asset.slug}-voz.mp4`}><Icon name="download" size={13} /> @video1 Voz</a>
+              </div>
+            ) : <span className="hint">Añade la hoja de personaje para compilar la hoja de voz.</span>}
             <div className="row">
-              <button className="btn btn--ghost" onClick={copySheetPrompt} disabled={busy}>
+              <button className="btn btn--ghost" onClick={copySheetPrompt} disabled={busy || !sheet}>
                 <Icon name="copy" size={14} /> Copiar prompt
               </button>
               <button className="btn btn--ghost" onClick={() => sheetRef.current?.click()} disabled={busy}>
@@ -604,7 +624,7 @@ function VoiceCard({ asset, onPatch }: { asset: Asset; onPatch: (patch: { voice?
           </button>
           <input ref={fileRef} type="file" accept="audio/*" hidden onChange={(e) => e.target.files?.[0] && generate(e.target.files[0])} />
         </div>
-        <span className="hint">¿Sin API? Diseña la voz en ElevenLabs con el texto de arriba, haz que lea la frase de muestra y sube el mp3: RIUI hace el vídeo de voz.</span>
+        <span className="hint">RIUI convierte la muestra subida a un MP4 negro de 720p. <Link className="help-link" href="/guia#hoja-voz" target="_blank">Cómo preparar una hoja de voz</Link></span>
       </div>
     </>
   );

@@ -32,8 +32,8 @@ import { absentCharacters, assetLine, byKind, joinParas, sentence, shotAssets, s
 export function videoRefs(ctx: PromptContext, model: VideoModel): RefSlot[] {
   if (model.maxRefImages === 0) return [];
   const start = hasStart(ctx);
-  return shotRefs(ctx)
-    .filter((r) => r.role !== "edit-base" && (!start || (r.role !== "plate" && r.role !== "reverse")))
+  return shotRefs({ ...ctx, editBaseMediaId: undefined, setMediaId: undefined })
+    .filter((r) => !start || (r.role !== "plate" && r.role !== "reverse"))
     .slice(0, model.maxRefImages);
 }
 
