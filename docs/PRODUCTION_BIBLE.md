@@ -65,6 +65,12 @@ Reforzar el texto arregló unas cosas y estropeó otras. Con un fotograma por pl
 - **Las propuestas de vestuario se aprueban en texto antes de generar.** **[skill: castkit]**
 - **Seedream deforma dedos y desvía la cara.** Se corrige con castkit estación 3 en Nano Banana Pro. **[vídeo]**
 - **La referencia de un objeto no lleva escala.** Hay que dar el tamaño en texto y en relación con el cuerpo, por ejemplo «las ruedas son tan altas como ella». En las pruebas, el tren salió de juguete hasta que lo medimos. **[prueba]**
+- **La descripción de un objeto dice cómo es, no lo que hace ni dónde está.** Si dice «sobre el torii» o nombra otro elemento del lugar, el modelo lo dibuja junto al objeto y a escala equivocada. Si menciona un estado posterior («sus ojos se encienden en rojo»), la referencia sale en ese estado. La posición y los cambios van en la acción de cada plano. **[prueba: HANAMI, kitsune]**
+- **La vestimenta solo sale de la descripción de ropa.** El prompt de vestuario no vuelve a describir la cara: la cara la pone la referencia `face`, y si el texto la repite, la desvía. **[prueba: HANAMI]**
+
+**Estados de luz.** Si la luz cambia durante la película (farolillos encendidos y luego apagados), la biblia guarda una luz común y una lista de estados. Cada plano elige el suyo; las referencias, la plancha y el barrido usan el primero. Un estado marcado como «cambia durante el plano» dice cómo empieza y cómo acaba, y el prompt de vídeo deja de afirmar que la luz no cambia. Mezclar dos estados en un solo texto de luz hacía que la plancha saliera con las dos luces a la vez. **[prueba: HANAMI]**
+
+**El mapa del lugar es geografía, no puesta en escena.** Dónde aparece un personaje o una criatura va en la acción del plano. Si va en el mapa, entra también en el barrido del lugar vacío y puede hacer aparecer lo que no debe. **[prueba: HANAMI]**
 
 ---
 
@@ -84,6 +90,7 @@ Reforzar el texto arregló unas cosas y estropeó otras. Con un fotograma por pl
 - **Los personajes que no deben coincidir se fijan por plano:** quién sale en qué plano y dónde está el que no sale («inside his coach, unseen»). Si no, el modelo lo borra o lo inventa. **[prueba]**
 - **Una persona que entra en escena necesita una procedencia física** (sale de un coche, cruza una puerta) para no «aparecer por arte de magia». **[prueba]**
 - **Las bocas cerradas y «nobody speaks»** si no hay diálogo. Los modelos de vídeo inventan frases. **[skill, prueba]**
+- **Todos los que salen en el plano actúan, no solo el que lo lleva.** Cada personaje tiene en la acción su acción, su microacción (respira, cambia el peso, se ajusta una correa, mira a otro) y su microexpresión, con segundos, y reacciona a lo que pasa. «The three friends stand still» deja tres estatuas mientras el ciervo se mueve. RIUI añade a los prompts de vídeo con dos o más personas que nadie espera congelado, y el linter avisa con el nombre de quien no tiene acción propia (`everyone-acts`). **[usuario, HANAMI]**
 
 ---
 
@@ -198,6 +205,11 @@ Sirven de casos de prueba del linter y del detector de continuidad.
 | Frase leída como pregunta | Sin prosodia | «a statement, never a rising inflection» + un gesto que la acompañe (Joey, ZARA #62→#63) |
 | Acción resumida o saltada | Demasiados planos para la duración | Menos de ~2,5 s por plano no funciona: 11 planos en 30 s → 3 planos en 10 s (Joey, IVY #52→#53) |
 | Objetos que se mueven solos | Sin causalidad | «No object moves before a hand or a body has touched it» (Joey, IVY) |
+| La plancha salía con farolillos encendidos y apagados a la vez | Un solo texto de luz con dos estados | Estados de luz: cada plano lleva solo el suyo; la plancha, el primero (HANAMI) |
+| El vestuario redescribía la cara | La descripción del personaje mezclaba cara y ropa | El prompt de vestuario usa solo la parte de ropa (`wardrobeOnly`) (HANAMI) |
+| El zorro gigante salió sobre un torii de juguete | La descripción del objeto decía dónde estaba | El objeto se describe solo; su sitio va en la acción del plano (HANAMI) |
+| El barrido de 360° giró solo unos 180° a la izquierda, a velocidad irregular, y después se confundió y volvió a la vista principal (Seedance 2.5, 5 s) | El modelo no sostiene un giro completo ni una velocidad constante | Revisar el barrido fotograma a fotograma y sacar solo los ángulos filmados, en el segundo en que aparecen (`marks` en `take_sweep_angles`). En HANAMI: 0° en 0 s, 315° en 1,2 s, 270° en 1,75 s, 225° en 2,85 s y 180° en 3,1 s. Pendiente: probar el barrido en dos medios giros |
+| La referencia del objeto salió con los ojos ya encendidos | La descripción contaba un estado posterior | Pendiente: no describir el cambio en el objeto; aceptado en HANAMI porque el plano lo controla |
 
 ---
 
