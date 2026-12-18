@@ -87,7 +87,7 @@ export function shotRefs(ctx: PromptContext): RefSlot[] {
   }
   for (const a of byKind(ctx, "prop")) {
     const ref = a.refs.find((r) => r.role === "object");
-    if (ref) add(a, ref, `${handleOf(a)} — 100% this design. Not used: the grey backdrop or any duplicated panel. This image carries no size${a.scale ? `; the size is: ${a.scale}` : ""}`);
+    if (ref) add(a, ref, `${handleOf(a)} — 100% this design. Not used: the grey backdrop or any duplicated panel. This image carries no size${a.scale ? "; the size is the one written for it" : ""}`);
   }
   for (const a of byKind(ctx, "style")) {
     const ref = a.refs.find((r) => r.role === "style");

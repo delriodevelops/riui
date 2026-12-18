@@ -22,6 +22,7 @@ export const SettingsPatch = z
     aspect: z.enum(["16:9", "2.35:1", "9:16", "1:1", "4:3"]),
     videoResolution: z.enum(["480p", "720p", "1080p"]),
     draft: z.boolean(),
+    voiceSheets: z.boolean(),
   })
   .partial();
 

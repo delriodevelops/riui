@@ -62,7 +62,7 @@ export function speechRefs(ctx: PromptContext, model: VideoModel): SpeechRefs {
     // The generated speaking sheet, when there is one, replaces the black voice video.
     const voice = ctx.assets[id]?.voice;
     const v = voice?.sheetVideoMediaId ?? voice?.videoMediaId;
-    if (v && videos.length < model.maxRefVideos) videos.push({ mediaId: v, assetId: id, sheet: !!voice?.sheetVideoMediaId });
+    if (v && ctx.project.settings.voiceSheets !== false && videos.length < model.maxRefVideos) videos.push({ mediaId: v, assetId: id, sheet: !!voice?.sheetVideoMediaId });
   }
   return { audios, videos };
 }
@@ -78,7 +78,7 @@ function speech(ctx: PromptContext, model: VideoModel, refs: RefSlot[]): { lines
     const videoIdx = sp.videos.findIndex((x) => x.assetId === d.assetId);
     const voice =
       audioIdx >= 0
-        ? ` Lip-sync exactly to @audio${audioIdx + 1}, which is this line in this person's voice.`
+        ? ` (@audio${audioIdx + 1})`
         : videoIdx >= 0
           ? ` The voice is the one in @video${videoIdx + 1}.`
           : a?.voice?.design
@@ -89,11 +89,16 @@ function speech(ctx: PromptContext, model: VideoModel, refs: RefSlot[]): { lines
   const speakers = new Set(ctx.shot.dialogue.map((d) => d.assetId));
   const quiet = byKind(ctx, "character").filter((c) => !speakers.has(c.id));
   if (quiet.length) lines.push(`${quiet.map((c) => tag(refs, c.id) ?? cap(c.handle)).join(" and ")} ${quiet.length === 1 ? "keeps the mouth closed and says" : "keep their mouths closed and say"} nothing.`);
-  sp.videos.forEach((v, i) => {
-    const who = tag(refs, v.assetId);
-    if (v.sheet && who) lines.push(`@video${i + 1} is ${voiceSheetScope(who)}.`);
-  });
+  // HANAMI: one line per sheet repeated the same scope three times and pushed the clip past the
+  // ElevenLabs composer's 12,000 characters. The pairs go first, the scope once.
+  const sheets = sp.videos
+    .map((v, i) => ({ v: `@video${i + 1}`, who: v.sheet ? tag(refs, v.assetId) : null }))
+    .filter((x): x is { v: string; who: string } => !!x.who);
+  if (sheets.length === 1) lines.push(`${sheets[0].v} is ${voiceSheetScope(sheets[0].who)}.`);
+  else if (sheets.length > 1)
+    lines.push(`${sheets.map((x) => `${x.v} → ${x.who}`).join(", ")}: each video is ${voiceSheetScope("that image").replace("a video character reference", "the video character reference")}.`);
   lines.push(SCRIPT_RULE, EYELINES, "No other voice, no voice off-frame.");
+  if (sp.audios.length) lines.push("Each line lip-syncs exactly to the @audio after it, which is that line in that person's voice.");
   if (sp.audios.length) lines.push("Every closed consonant lands as a complete, visible lip seal; the speaking mouth stays visible and readable, hands below the collarbone.");
   return { lines, silent: false };
 }
@@ -154,6 +159,27 @@ function absentLines(ctx: PromptContext): string[] {
   return absentCharacters(ctx).map((a) => `${cap(a.handle || "the other character")} is not in this shot${ctx.shot.propStates[a.id] ? ` (${ctx.shot.propStates[a.id].replace(/\.$/, "")})` : ""}.`);
 }
 
+/** Count and object rules of the bible that concern this shot. Sound rules are AUDIO's job, and a
+ *  rule about a prop that is not in the shot only costs characters (HANAMI: the clips ran past the
+ *  ElevenLabs composer's 12,000). */
+function objectRules(ctx: PromptContext): string[] {
+  const here = new Set(byKind(ctx, "prop").map((p) => p.id));
+  const away = ctx.project.assetIds
+    .map((id) => ctx.assets[id])
+    .filter((a) => a?.kind === "prop" && !here.has(a.id) && a.handle)
+    .map((a) => a.handle.trim().split(/\s+/).pop()!.toLowerCase());
+  const absent = (t: string) => away.some((w) => new RegExp(`\\b${w}\\b`, "i").test(t));
+  return ctx.project.bible.rules
+    .filter((r) => /\b(one|single|exactly|only)\b/i.test(r) && !/^\s*(audio|sound|music)\b/i.test(r))
+    .map((r) => (r.match(/[^.!?]+[.!?]*/g) ?? [r]).filter((x) => !absent(x)).join("").trim())
+    .filter(Boolean);
+}
+
+// HANAMI: the closing tail repeated what STYLE_PREFIX already says (no CGI, no render look, no frame
+// interpolation, no high-shutter crispness) and the Skin line said what the tail says. Each once.
+const STYLE_ONCE = STYLE_PREFIX.split("\n\n").filter((p) => !p.startsWith("Skin:")).join("\n\n");
+const TAIL_ONCE = `${SKIN_TAIL.split(" No CGI")[0]} No AI smoothness, no frozen posing, no stabilized glide, no dropped frames.`;
+
 /* ---------------- shotcaller-v2 (Seedance) ---------------- */
 
 export function compileShotcaller(ctx: PromptContext, model: VideoModel): string {
@@ -174,14 +200,28 @@ export function compileShotcaller(ctx: PromptContext, model: VideoModel): string
     : "NOBODY IS IN THE FRAME — CRITICAL: no people appear at any point.";
   critical.push(nobody.replace(/\s+/g, " "));
   const states = stateLines(ctx);
-  if (states.length) critical.push(`THE OBJECTS — CRITICAL: ${states.join(" ")} ${project.bible.rules.filter((r) => /\b(one|single|exactly|only)\b/i.test(r)).map(sentence).join(" ")}`.trim());
+  if (states.length) critical.push(`THE OBJECTS — CRITICAL: ${states.join(" ")} ${objectRules(ctx).map(sentence).join(" ")}`.trim());
   if (project.bible.geography) critical.push(`THE GEOGRAPHY — CRITICAL: ${sentence(project.bible.geography)}`);
 
-  const assets = [...chars, ...props]
-    .map((a) => `${tag(refs, a.id) ?? cap(a.handle)} = ${assetLine(a, shot.propStates[a.id])}${governs(refs, a.id)} 100% match to the reference.`)
+  // HANAMI: the same "governs" scope on every character and the size written twice on every prop
+  // pushed the clips past 12,000 characters. Each scope is written once, after the assets it covers;
+  // a prop's state already sits in THE OBJECTS.
+  const listed = [...chars, ...props];
+  const scopes = new Map<string, string[]>();
+  for (const a of listed) {
+    const g = governs(refs, a.id);
+    const t = tag(refs, a.id);
+    if (g && t) scopes.set(g, [...(scopes.get(g) ?? []), t]);
+  }
+  const assets = [
+    ...listed.map((a) => `${tag(refs, a.id) ?? cap(a.handle)} = ${assetLine(a, states.length && a.kind === "prop" ? undefined : shot.propStates[a.id])}`),
+    ...[...scopes].map(([g, tags]) => `${tags.length > 1 ? `${tags.slice(0, -1).join(", ")} and ${tags[tags.length - 1]} each govern:` : `${tags[0]} governs:`}${g.replace(" This reference governs:", "")}`),
+    listed.length ? "Each is a 100% match to its reference." : "",
+  ]
+    .filter(Boolean)
     .join("\n");
 
-  const forbidden = project.bible.forbidden.map((f) => `never: ${f.replace(/\.$/, "")}`).join("; ");
+  const forbidden = project.bible.forbidden.map((f) => f.replace(/\.$/, "")).join("; ");
 
   const cuts = shot.cuts?.length ? shot.cuts : null;
   const times = cuts ? cutTimes(cuts) : [];
@@ -197,9 +237,9 @@ export function compileShotcaller(ctx: PromptContext, model: VideoModel): string
     ? `ACTION TIMING:\n${cuts.map((c, i) => `${fmt(times[i][0])}–${fmt(times[i][1])}s (SHOT ${i + 1}, ${SIZE_EN(c.size)}): ${sentence(c.action)}${i < cuts.length - 1 ? `\n${fmt(times[i][1])}s HARD CUT` : ""}`).join("\n")}${shot.notes ? `\n${sentence(shot.notes)}` : ""}`
     : `ACTION TIMING (${sizeEn(shot)}, 0.0–${d.toFixed(1)}s): ${sentence(shot.action || shot.description)}${shot.notes ? ` ${sentence(shot.notes)}` : ""}`;
 
-  return joinParas(
+  const full = (drop: Set<string>) => joinParas(
     header,
-    STYLE_PREFIX,
+    STYLE_ONCE,
     // HANAMI: without this the bible's look (handheld, the film rendition) never reached the clip.
     project.bible.look && `LOOK: ${sentence(project.bible.look)}`,
     NO_TEXT_VIDEO,
@@ -212,14 +252,30 @@ export function compileShotcaller(ctx: PromptContext, model: VideoModel): string
     lens,
     camera,
     lightFor(project.bible, ctx.shot) && `LIGHT: ${sentence(lightFor(project.bible, ctx.shot))} ${lightIsFixed(project.bible, ctx.shot) ? "Light direction and temperature never change during the take." : "The light changes only as described, nothing else about it."}`,
-    ATMOSPHERE,
+    !drop.has("atmosphere") && ATMOSPHERE,
     timing,
-    `${PHYSICS} ${CAUSALITY}`,
-    `ACTING: natural, uneven blinking, small real micro-expressions, no frozen mask-face, no dead eyes, nobody looks into the lens.${chars.length >= 2 ? ` ${ENSEMBLE}` : ""}`,
-    !talk.silent && `DIALOGUE:\n${talk.lines.join("\n")}`,
+    !drop.has("physics") && `${PHYSICS} ${CAUSALITY}`,
+    `ACTING: natural, uneven blinking, small real micro-expressions, no frozen mask-face, no dead eyes, nobody looks into the lens.${chars.length >= 2 && !drop.has("ensemble") ? ` ${ENSEMBLE}` : ""}`,
+    !talk.silent && `DIALOGUE:\n${talk.lines.filter((l) => !(drop.has("eyelines") && l === EYELINES)).join("\n")}`,
     `AUDIO: fully diegetic — only the sounds of this place and of the action${talk.silent ? ". No words are spoken by anyone." : ", and the dialogue above."} ${MUSIC_TAIL}`,
-    `LOCKS: the action runs in order as timed. Same identities, wardrobe, positions and light ${hasStart(ctx) ? "as the start frame " : ""}${cuts ? "across all cuts" : "for the whole take"}. ${chars.flatMap((c) => c.locks).map(sentence).join(" ")}${forbidden ? ` Inline: ${forbidden}.` : ""} ${SKIN_TAIL}`,
+    `LOCKS: the action runs in order as timed. Same identities, wardrobe, positions and light ${hasStart(ctx) ? "as the start frame " : ""}${cuts ? "across all cuts" : "for the whole take"}; every lock in ASSETS holds.${forbidden ? ` Never: ${forbidden}.` : ""} ${TAIL_ONCE}`,
   );
+  return fitPrompt(full, model);
+}
+
+/** Generic blocks a prompt can lose, least needed first, when it runs past the model's limit
+ *  (HANAMI: the ElevenLabs composer silently cut a 13,900-character clip at 12,000, LOCKS included).
+ *  The shot's own data never goes: if it still does not fit, the linter stops it. */
+const OPTIONAL = ["eyelines", "atmosphere", "ensemble", "physics"] as const;
+export function fitPrompt(build: (drop: Set<string>) => string, model: Pick<VideoModel, "promptLimit">): string {
+  const drop = new Set<string>();
+  let out = build(drop);
+  for (const k of OPTIONAL) {
+    if (!model.promptLimit || out.length <= model.promptLimit) break;
+    drop.add(k);
+    out = build(drop);
+  }
+  return out;
 }
 
 /* ---------------- happydirector-v1 (HappyWan) ---------------- */

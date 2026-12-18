@@ -171,7 +171,7 @@ export function lintPrompt(input: LintInput): Issue[] {
     const tags = (p.match(/@image\d+/g) ?? []).length;
     const used = p.length + tags * (vm.tagCost ?? 0);
     if (used > vm.promptLimit)
-      add({ rule: "prompt-limit", severity: "error", message: `El prompt ocupa ${used.toLocaleString("es")} caracteres (contando ${vm.tagCost} por cada tag); el límite de ${vm.label} es ${vm.promptLimit.toLocaleString("es")}.`, source: "skill happydirector-v1" });
+      add({ rule: "prompt-limit", severity: "error", message: `El prompt ocupa ${used.toLocaleString("es")} caracteres (contando ${vm.tagCost} por cada tag); el límite de ${vm.label} es ${vm.promptLimit.toLocaleString("es")}.`, source: vm.skill === "happydirector" ? "skill happydirector-v1" : "catálogo de modelos" });
   }
   if (vm && input.duration !== undefined && (input.duration < vm.minDuration || input.duration > vm.maxDuration))
     add({ rule: "duration-range", severity: "error", message: `${vm.label} admite de ${vm.minDuration} a ${vm.maxDuration} s; el plano dura ${input.duration} s.`, source: "catálogo de modelos" });

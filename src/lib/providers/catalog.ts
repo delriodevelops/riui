@@ -164,6 +164,9 @@ export const VIDEO_MODELS: VideoModel[] = [
     audioSwitch: true,
     supportsDraft: false,
     supportsSeed: true,
+    // ElevenLabs Image & Video (18/12) cuts a Seedance prompt at 12,000 characters without warning.
+    promptLimit: 12000,
+    tagCost: 0,
     pricePerSecond: null,
   },
   {
@@ -183,6 +186,9 @@ export const VIDEO_MODELS: VideoModel[] = [
     audioSwitch: true,
     supportsDraft: true,
     supportsSeed: true,
+    // ElevenLabs Image & Video (18/12) cuts a Seedance prompt at 12,000 characters without warning.
+    promptLimit: 12000,
+    tagCost: 0,
     pricePerSecond: 0.1028,
   },
   {

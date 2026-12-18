@@ -63,7 +63,8 @@ test("silent shots say nobody speaks; dialogue shots carry the line and its audi
   assert.match(compileShotVideo(ctx(), "bytedance/seedance-2-5").prompt, /Nobody speaks/);
   const talking = shot({ dialogue: [{ assetId: "a_elena", line: "Ya no hace falta.", delivery: "quietly", audioMediaId: "m_line" }] });
   const c = compileShotVideo(ctx(talking), "bytedance/seedance-2-5");
-  assert.match(c.prompt, /@image1 says, quietly: "Ya no hace falta\." Lip-sync exactly to @audio1/);
+  assert.match(c.prompt, /@image1 says, quietly: "Ya no hace falta\." \(@audio1\)/);
+  assert.match(c.prompt, /Each line lip-syncs exactly to the @audio after it/);
   assert.doesNotMatch(c.prompt, /Nobody speaks/);
   assert.deepEqual(c.refAudios, ["m_line"]);
   const k = compileShotVideo(ctx(talking), "kling/kling-4-5-preview");
@@ -361,4 +362,24 @@ test("a carried prop links the character's outfit and the prop image both ways",
   assert.deepEqual(prop.refs, ["m_outfit"]);
   assert.match(prop.prompt, /^Copy the cream instant camera exactly as the person carries it/);
   assert.deepEqual(compileAssetRef(camera as any, "object").refs, [], "with no carrier it is drawn from text");
+});
+
+test("shotcaller fits the model's prompt limit by dropping generic blocks, never the shot's data", async () => {
+  const { fitPrompt } = await import("../src/lib/prompting/video");
+  const build = (drop: Set<string>) => ["DATA".repeat(10), drop.has("atmosphere") ? "" : "A".repeat(50), drop.has("physics") ? "" : "P".repeat(50)].join("");
+  assert.equal(fitPrompt(build, { promptLimit: 200 }).length, 140, "under the limit nothing goes");
+  assert.equal(fitPrompt(build, { promptLimit: 100 }).length, 90, "atmosphere goes first");
+  assert.equal(fitPrompt(build, { promptLimit: 50 }).length, 40, "the shot's own data stays even when it does not fit");
+});
+
+test("voice videos stay out of clips when the project turns voice sheets off", () => {
+  const talking = shot({ dialogue: [{ assetId: "a_elena", line: "Ya no hace falta.", audioMediaId: "m_line" }] });
+  const c0 = ctx(talking);
+  c0.assets.a_elena = { ...c0.assets.a_elena, voice: { videoMediaId: "m_voice" } } as never;
+  assert.deepEqual(compileShotVideo(c0, "bytedance/seedance-2-5").refVideos, ["m_voice"]);
+  c0.project.settings = { ...c0.project.settings, voiceSheets: false };
+  const off = compileShotVideo(c0, "bytedance/seedance-2-5");
+  assert.deepEqual(off.refVideos, []);
+  assert.doesNotMatch(off.prompt, /@video/);
+  assert.deepEqual(off.refAudios, ["m_line"], "the line still goes by its audio");
 });

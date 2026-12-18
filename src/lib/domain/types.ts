@@ -316,6 +316,9 @@ export interface ProjectSettings {
   aspect: "16:9" | "2.35:1" | "9:16" | "1:1" | "4:3";
   videoResolution: "480p" | "720p" | "1080p";
   draft: boolean;
+  /** Attach each speaker's voice video (@videoN) to clips. Off: voice and lip-sync go only by
+   *  the @audio lines, which costs less per clip. Default on. */
+  voiceSheets?: boolean;
 }
 
 export interface Project {
