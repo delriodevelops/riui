@@ -10,6 +10,7 @@ import { Topbar } from "./topbar";
 import { useToast } from "./toast";
 
 type Range = TimelineEntry["range"];
+type Edit = { change: TimelineChange; reverse: TimelineChange };
 const seconds = (frames: number) => Number((frames / EDIT_FPS).toFixed(3));
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -28,11 +29,14 @@ export function CutEditor() {
   const [offset, setOffset] = useState(0);
   const [seek, setSeek] = useState({ offset: 0 });
   const [dragged, setDragged] = useState<string>();
-  const [dropTarget, setDropTarget] = useState<string>();
+  const [dropTarget, setDropTarget] = useState<{ id: string; side: "before" | "after" }>();
   const [trimDraft, setTrimDraft] = useState<Range>();
+  const [history, setHistory] = useState<{ past: Edit[]; future: Edit[] }>({ past: [], future: [] });
   const video = useRef<HTMLVideoElement>(null);
   const track = useRef<HTMLDivElement>(null);
+  const scroll = useRef<HTMLDivElement>(null);
   const activeClip = useRef<HTMLButtonElement>(null);
+  const revealClip = useRef(true);
   const playOffset = useRef(0);
   const busy = useRef(false);
   const trimDrag = useRef<{ edge: "in" | "out"; x: number; framesPerPixel: number; original: Range } | null>(null);
@@ -62,7 +66,8 @@ export function CutEditor() {
     setOffset(value);
   }
 
-  function goTo(target: TimelineEntry, value = 0) {
+  function goTo(target: TimelineEntry, value = 0, reveal = true) {
+    revealClip.current = reveal;
     setCut(undefined);
     selectShot(target.shot.id);
     showOffset(value);
@@ -74,11 +79,12 @@ export function CutEditor() {
     setPlaying(false);
   }
 
-  function scrub(frame: number) {
-    const target = timeline.find((item) => frame < item.start + item.duration) ?? timeline.at(-1);
+  function scrub(frame: number, reveal = true) {
+    const time = clamp(frame, 0, total);
+    const target = timeline.find((item) => time < item.start + item.duration) ?? timeline.at(-1);
     if (!target) return;
     stop();
-    goTo(target, frame - target.start);
+    goTo(target, time - target.start, reveal);
   }
 
   const sourceTime = entry && (entry.range.in + Math.min(seek.offset, entry.duration - 1)) / EDIT_FPS;
@@ -131,7 +137,13 @@ export function CutEditor() {
   }, [cut, entry, index, playing, timeline, seek, toast]);
 
   useEffect(() => {
-    activeClip.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const clip = activeClip.current;
+    const viewport = scroll.current;
+    if (!clip || !viewport || !revealClip.current) return;
+    const bounds = viewport.getBoundingClientRect();
+    const item = clip.getBoundingClientRect();
+    if (item.left < bounds.left) viewport.scrollLeft += item.left - bounds.left;
+    else if (item.right > bounds.right) viewport.scrollLeft += Math.min(item.right - bounds.right, item.left - bounds.left);
   }, [entry?.shot.id, index, zoom]);
 
   function togglePlay() {
@@ -143,21 +155,26 @@ export function CutEditor() {
     }
   }
 
-  async function save(change: TimelineChange) {
-    if (busy.current || locked) return;
+  async function save(change: TimelineChange, focusFrame?: number) {
+    if (busy.current || locked) return false;
+    const sourceFrame = entry ? entry.range.in + Math.floor(playOffset.current) : 0;
     busy.current = true;
     setSaving(true);
     stop();
     setCut(undefined);
     try {
       await saveTimeline(change);
-      if ("range" in change) {
-        showOffset(0);
-        setSeek({ offset: 0 });
+      if ("range" in change && change.shotId === entry?.shot.id) {
+        const range = change.range ?? { in: 0, out: entry.frames };
+        const nextOffset = clamp(focusFrame ?? sourceFrame, range.in, range.out - 1) - range.in;
+        showOffset(nextOffset);
+        setSeek({ offset: nextOffset });
       }
+      return true;
     } catch (error) {
       toast((error as Error).message, "err");
       setSeek({ offset: playOffset.current });
+      return false;
     } finally {
       setTrimDraft(undefined);
       busy.current = false;
@@ -165,17 +182,60 @@ export function CutEditor() {
     }
   }
 
+  async function edit(change: TimelineChange, reverse: TimelineChange, focusFrame?: number) {
+    revealClip.current = true;
+    if (await save(change, focusFrame)) setHistory(({ past }) => ({ past: [...past, { change, reverse }], future: [] }));
+  }
+
+  async function undo() {
+    const action = history.past.at(-1);
+    if (action && await save(action.reverse)) setHistory(({ past, future }) => ({ past: past.slice(0, -1), future: [...future, action] }));
+  }
+
+  async function redo() {
+    const action = history.future.at(-1);
+    if (action && await save(action.change)) setHistory(({ past, future }) => ({ past: [...past, action], future: future.slice(0, -1) }));
+  }
+
+  useEffect(() => {
+    const shortcuts = (event: KeyboardEvent) => {
+      if (locked || cut || !entry || event.repeat) return;
+      const target = event.target as HTMLElement;
+      if (target.closest("input, textarea, select, [contenteditable], .drawer, dialog")) return;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        if (event.shiftKey) void redo();
+        else void undo();
+      } else if (event.code === "Space" && (!target.closest("a, button") || target.closest(".cut-clip__body"))) {
+        event.preventDefault();
+        togglePlay();
+      }
+    };
+    window.addEventListener("keydown", shortcuts);
+    return () => window.removeEventListener("keydown", shortcuts);
+  });
+
   function move(id: string, to: number) {
     const order = timeline.map(({ shot }) => shot.id);
     const from = order.indexOf(id);
     if (from < 0 || from === to || to < 0 || to >= order.length) return;
     order.splice(from, 1);
     order.splice(to, 0, id);
-    void save({ order });
+    void edit({ order }, { order: timeline.map(({ shot }) => shot.id) });
   }
 
-  function saveTrim(range: Range | null) {
-    if (entry?.mediaId) void save({ shotId: entry.shot.id, mediaId: entry.mediaId, range });
+  function saveTrim(range: Range | null, focusFrame?: number) {
+    if (entry?.mediaId) {
+      const clip = { shotId: entry.shot.id, mediaId: entry.mediaId };
+      void edit({ ...clip, range }, { ...clip, range: { in: entry.range.in, out: entry.range.out } }, focusFrame);
+    }
+  }
+
+  function trimAtHead(edge: "in" | "out") {
+    if (!entry?.mediaId) return;
+    const frame = entry.range.in + clamp(Math.floor(playOffset.current), 0, entry.duration - 1);
+    const range = edge === "in" ? { in: frame, out: entry.range.out } : { in: entry.range.in, out: frame + 1 };
+    if (range.in !== entry.range.in || range.out !== entry.range.out) saveTrim(range);
   }
 
   function beginTrim(event: PointerEvent<HTMLButtonElement>, edge: "in" | "out") {
@@ -207,9 +267,12 @@ export function CutEditor() {
 
   function finishTrim(event?: PointerEvent<HTMLButtonElement>) {
     const range = event && draggedRange(event.clientX);
+    const edge = trimDrag.current?.edge;
     trimDrag.current = null;
     setTrimDraft(undefined);
-    if (range && entry && (range.in !== entry.range.in || range.out !== entry.range.out)) saveTrim(range);
+    if (range && entry && (range.in !== entry.range.in || range.out !== entry.range.out)) {
+      saveTrim(range, edge === "in" ? range.in : range.out - 1);
+    }
     else setSeek({ offset: playOffset.current });
   }
 
@@ -232,6 +295,9 @@ export function CutEditor() {
 
   const tickStep = [1, 2, 5, 10, 15, 30, 60, 120].map((n) => n * EDIT_FPS).find((n) => total / n <= 10 * zoom) ?? 120 * EDIT_FPS;
   const ticks = Array.from({ length: Math.ceil(total / tickStep) }, (_, n) => n * tickStep);
+  const trimMarker = entry && trimDraft && (trimDrag.current?.edge === "in"
+    ? entry.start + trimDraft.in - entry.range.in
+    : entry.start + trimDraft.out - entry.range.in);
 
   return (
     <>
@@ -255,15 +321,25 @@ export function CutEditor() {
             <div className="canvas__stage shot-view__stage">
               <div className="frame">
                 {cut ? <video key={cut} src={mediaUrl(cut)} controls playsInline />
-                  : entry.mediaId ? <video key={`${entry.shot.id}:${entry.mediaId}`} ref={video} src={mediaUrl(entry.mediaId)} poster={posterUrl(entry.mediaId, entry.range.in)} preload="auto" playsInline onError={() => { stop(); toast("No se pudo cargar el vídeo del plano", "err"); }} />
-                  : stillId ? <img src={posterUrl(stillId)} alt={entry.shot.title} />
-                  : <div className="cut-empty-frame">Plano sin vídeo ni fotograma</div>}
+                  : <>
+                      {!entry.mediaId && (stillId ? <img src={posterUrl(stillId)} alt={entry.shot.title} /> : <div className="cut-empty-frame">Plano sin vídeo ni fotograma</div>)}
+                      {timeline.slice(index, index + 2).filter((clip) => clip.mediaId).map((clip) => {
+                        const active = clip.shot.id === entry.shot.id;
+                        return <video key={`${clip.shot.id}:${clip.mediaId}`} ref={active ? video : undefined} src={mediaUrl(clip.mediaId)}
+                          hidden={!active} muted={!active} poster={active && seek.offset === 0 ? posterUrl(clip.mediaId, clip.range.in) : undefined}
+                          preload="auto" playsInline onError={active ? () => { stop(); toast("No se pudo cargar el vídeo del plano", "err"); } : undefined} />;
+                      })}
+                    </>}
               </div>
             </div>
             <div className="cut-transport">
               {cut ? <button className="btn btn--sm" onClick={() => setCut(undefined)}>Volver al montaje</button> : (
                 <>
                   <button className="btn btn--sm" onClick={togglePlay} disabled={locked}><Icon name={playing ? "pause" : "play"} size={14} /> {playing ? "Pausa" : "Reproducir"}</button>
+                  <div className="row cut-frame-steps">
+                    <button className="btn btn--sm btn--icon" title="Fotograma anterior" aria-label="Fotograma anterior" disabled={locked || head <= 0} onClick={() => scrub(Math.floor(head) - 1)}>−1</button>
+                    <button className="btn btn--sm btn--icon" title="Fotograma siguiente" aria-label="Fotograma siguiente" disabled={locked || head >= total} onClick={() => scrub(Math.floor(head) + 1)}>+1</button>
+                  </div>
                   <input type="range" min={0} max={total} value={Math.floor(head)} aria-label="Posición en el montaje" disabled={locked} onChange={(e) => scrub(Number(e.target.value))} />
                   <span className="mono">{timecode(head, true)} / {timecode(total, true)}</span>
                 </>
@@ -282,7 +358,7 @@ export function CutEditor() {
                   <button className="btn btn--sm" disabled={locked || index === 0} onClick={() => move(entry.shot.id, index - 1)}>← Adelantar</button>
                   <button className="btn btn--sm" disabled={locked || index === timeline.length - 1} onClick={() => move(entry.shot.id, index + 1)}>Atrasar →</button>
                 </div>
-                {entry.mediaId ? <TrimForm key={`${entry.shot.id}:${entry.mediaId}:${entry.range.in}:${entry.range.out}`} entry={entry} draft={trimDraft} disabled={locked} onSave={saveTrim} />
+                {entry.mediaId ? <TrimForm key={`${entry.shot.id}:${entry.mediaId}:${entry.range.in}:${entry.range.out}`} entry={entry} draft={trimDraft} disabled={locked || !!cut} onSave={saveTrim} onMark={trimAtHead} />
                   : <p className="hint">{stillId ? "El fotograma se mantiene durante la duración fijada en Planos." : "Añade un vídeo o un fotograma en Planos para cubrir este tramo."}</p>}
                 <Link className="btn btn--ghost btn--sm cut-open-shot" href={`/p/${project.id}/storyboard?shot=${entry.shot.id}`}>Abrir en Planos <Icon name="chevron" size={12} /></Link>
                 {saving && <span className="row label" role="status"><span className="spinner" /> Guardando…</span>}
@@ -293,25 +369,27 @@ export function CutEditor() {
             <header className="timeline__head">
               <b>Línea de tiempo</b>
               <span className="mono muted">{timecode(total, true)}</span>
+              <button className="btn btn--ghost btn--sm" title="Ctrl+Z" disabled={locked || !history.past.length} onClick={undo}>Deshacer</button>
+              <button className="btn btn--ghost btn--sm" title="Ctrl+Mayús+Z" disabled={locked || !history.future.length} onClick={redo}>Rehacer</button>
               <span className="spacer" />
-              <label className="cut-zoom label">Zoom <input type="range" min={1} max={8} step={0.25} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} /></label>
-              <button className="btn btn--ghost btn--sm" disabled={zoom === 1} onClick={() => setZoom(1)}>Ajustar</button>
+              <label className="cut-zoom label">Zoom <input type="range" min={1} max={8} step={0.25} value={zoom} onChange={(e) => { revealClip.current = true; setZoom(Number(e.target.value)); }} /></label>
+              <button className="btn btn--ghost btn--sm" disabled={zoom === 1} onClick={() => { revealClip.current = true; setZoom(1); }}>Ajustar</button>
             </header>
             {!ready && <div className="cut-timeline__status" role="status">
               {matchingSources?.error ? <>{matchingSources.error} <button className="btn btn--sm" onClick={() => { setSources(undefined); setRetry(retry + 1); }}>Reintentar</button></>
                 : <><span className="spinner" /> Leyendo los vídeos…</>}
             </div>}
-            <div className="cut-scroll">
+            <div className="cut-scroll" ref={scroll}>
               <div className="cut-track" style={{ width: `${zoom * 100}%` }} ref={track}>
                 <div className="cut-ruler" aria-hidden="true" onPointerDown={(e) => {
                   if (locked || e.button !== 0) return;
                   e.currentTarget.setPointerCapture(e.pointerId);
                   const rect = e.currentTarget.getBoundingClientRect();
-                  scrub(clamp(Math.round((e.clientX - rect.left) / rect.width * total), 0, total));
+                  scrub(Math.round((e.clientX - rect.left) / rect.width * total), false);
                 }} onPointerMove={(e) => {
                   if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
                   const rect = e.currentTarget.getBoundingClientRect();
-                  scrub(clamp(Math.round((e.clientX - rect.left) / rect.width * total), 0, total));
+                  scrub(Math.round((e.clientX - rect.left) / rect.width * total), false);
                 }}>
                   {ticks.map((tick) => <span className="mono" key={tick} style={{ left: `${tick / total * 100}%` }}>{timecode(tick)}</span>)}
                 </div>
@@ -319,15 +397,34 @@ export function CutEditor() {
                   {timeline.map((clip, k) => {
                     const selected = clip.shot.id === entry.shot.id;
                     return (
-                      <div key={clip.shot.id} className="cut-clip" data-selected={selected} data-drop={dropTarget === clip.shot.id}
+                      <div key={clip.shot.id} className="cut-clip" data-selected={selected} data-drop={dropTarget?.id === clip.shot.id ? dropTarget.side : undefined}
                         style={{ width: `${clip.duration / total * 100}%` }}
-                        onDragOver={(e) => { if (!locked && dragged && dragged !== clip.shot.id) { e.preventDefault(); setDropTarget(clip.shot.id); } }}
+                        onDragOver={(e) => {
+                          if (locked || !dragged || dragged === clip.shot.id) return;
+                          e.preventDefault();
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const side = e.clientX < rect.left + rect.width / 2 ? "before" : "after";
+                          setDropTarget((previous) => previous?.id === clip.shot.id && previous.side === side ? previous : { id: clip.shot.id, side });
+                        }}
                         onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropTarget(undefined); }}
-                        onDrop={(e) => { e.preventDefault(); if (dragged) move(dragged, k); setDragged(undefined); setDropTarget(undefined); }}>
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          if (dragged && dropTarget?.id === clip.shot.id) {
+                            const from = timeline.findIndex(({ shot }) => shot.id === dragged);
+                            move(dragged, k + Number(dropTarget.side === "after") - Number(from < k));
+                          }
+                          setDragged(undefined);
+                          setDropTarget(undefined);
+                        }}>
                         <button className="cut-clip__body" ref={selected ? activeClip : undefined} aria-current={selected}
                           aria-label={`Clip ${k + 1}, ${clip.shot.title}, ${seconds(clip.duration)} segundos`}
                           title={`${clip.shot.title} · ${timecode(clip.start, true)}`}
-                          onClick={() => { stop(); goTo(clip); }}
+                          onClick={(e) => {
+                            stop();
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            const frame = e.detail ? Math.round((e.clientX - rect.left) / rect.width * (clip.duration - 1)) : 0;
+                            goTo(clip, clamp(frame, 0, clip.duration - 1));
+                          }}
                           draggable={!locked} onDragStart={(e) => {
                             stop();
                             setDragged(clip.shot.id);
@@ -347,7 +444,7 @@ export function CutEditor() {
                     );
                   })}
                 </div>
-                {!cut && <div className="cut-playhead" aria-hidden="true" style={{ left: `${head / total * 100}%` }} />}
+                {!cut && <div className={`cut-playhead${trimDraft ? " cut-playhead--trim" : ""}`} aria-hidden="true" style={{ left: `${clamp(trimMarker ?? head, 0, total) / total * 100}%` }} />}
               </div>
             </div>
           </section>
@@ -357,8 +454,8 @@ export function CutEditor() {
   );
 }
 
-function TrimForm({ entry, draft, disabled, onSave }: {
-  entry: TimelineEntry; draft?: Range; disabled: boolean; onSave: (range: Range | null) => void;
+function TrimForm({ entry, draft, disabled, onSave, onMark }: {
+  entry: TimelineEntry; draft?: Range; disabled: boolean; onSave: (range: Range | null) => void; onMark: (edge: "in" | "out") => void;
 }) {
   const [values, setValues] = useState({ in: String(seconds(entry.range.in)), out: String(seconds(entry.range.out)) });
   const range = { in: Math.round(Number(values.in) * EDIT_FPS), out: Math.round(Number(values.out) * EDIT_FPS) };
@@ -384,6 +481,10 @@ function TrimForm({ entry, draft, disabled, onSave }: {
       <div className="row cut-actions">
         <button type="submit" className="btn btn--sm" disabled={disabled || !valid || !changed}>Aplicar recorte</button>
         <button type="button" className="btn btn--ghost btn--sm" disabled={disabled || !trimmed} onClick={() => onSave(null)}>Restablecer</button>
+      </div>
+      <div className="row cut-actions">
+        <button type="button" className="btn btn--sm" disabled={disabled} onClick={() => onMark("in")}>Entrada aquí</button>
+        <button type="button" className="btn btn--sm" disabled={disabled} onClick={() => onMark("out")}>Salida aquí</button>
       </div>
     </form>
   );
