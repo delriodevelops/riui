@@ -40,11 +40,13 @@ src/
   lib/
     domain/types.ts       El modelo de datos (Project, Asset, Shot, Generation…).
     store/                Persistencia en JSON sobre disco (data/). Escrituras serializadas.
-    providers/            Imagen y vídeo: catálogo de modelos, interfaces y adaptadores (krea, mock).
+    providers/            Imagen, vídeo y voz: catálogo de modelos, interfaces y adaptadores
+                          (krea, mock, elevenlabs). La voz también puede ir por Krea.
     llm/                  Modelos de lenguaje: interfaz y adaptadores (anthropic, openai, compatible).
     prompting/            EL MOTOR: un compilador por skill + bloques comunes + linter.
     assistant/            Asistente: conocimiento (skills + biblia), herramientas y bucle.
     generation/           Orquestación: compilar → subir referencias → lanzar → sondear → guardar.
+                          voice.ts: voz del personaje y frases de diálogo (voicesheet).
 skills/                   Skills copiadas tal cual.
 docs/                     Visión, biblia de producción, decisiones.
 seed/                     Proyecto de ejemplo EL ANDÉN (datos + referencias).
@@ -57,6 +59,12 @@ data/                     Datos locales del usuario (no se versiona).
 - La ruta lanza el trabajo y guarda la `Generation` con estado `queued`.
 - El cliente sondea `/api/generations/:id`, que consulta al proveedor. Al terminar, descarga el resultado a `data/media` y actualiza el plano.
 - Sin procesos en segundo plano ni colas: el estado vive en el proyecto.
+
+**Voz y diálogo:**
+- Un personaje puede tener `voice`: el diseño de la voz en texto, la frase de muestra, el id de ElevenLabs, el clip y el «vídeo de voz».
+- El vídeo de voz es el clip sobre fondo negro, a 720p y en segundos enteros redondeados hacia arriba (etapa 4 de voicesheet). Lo hace ffmpeg.
+- Cada plano tiene `dialogue[]`. Sin diálogo, todos los compiladores escriben que nadie habla.
+- Con diálogo, la frase va en su idioma original. Si la frase tiene audio generado, se adjunta como `@audioN` en los modelos que lo admiten (Seedance, HappyWan, MAGI-2, H3) y el prompt pide sincronía de labios.
 
 **Referencias hacia el proveedor:** los archivos locales se suben una vez al proveedor (Krea `POST /assets`) y la URL remota se guarda en `Media.remote[provider]`.
 

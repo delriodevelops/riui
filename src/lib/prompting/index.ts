@@ -1,0 +1,80 @@
+import type { Asset, Project, Shot } from "@/lib/domain/types";
+import { imageModel, videoModel } from "@/lib/providers/catalog";
+import { compileKeyframe } from "./scenecraft";
+import { compileHappydirector, compileMagicut, compileMotion, compileShotcaller, speechRefs, videoRefs } from "./video";
+import { lintPrompt, lintShot, type Issue } from "./lint";
+import type { PromptContext, RefSlot } from "./context";
+
+export type { Issue } from "./lint";
+export type { RefSlot, PromptContext } from "./context";
+
+export interface Compiled {
+  kind: "image" | "video";
+  model: string;
+  skill: string;
+  prompt: string;
+  /** Reference images in order (for video: identity references, @image1…). */
+  refs: RefSlot[];
+  /** Start frame for video (the shot's keyframe). */
+  startFrame?: string;
+  /** Speech references for video: dialogue audio (@audioN) and voice videos (@videoN). */
+  refAudios: string[];
+  refVideos: string[];
+  issues: Issue[];
+  chars: number;
+}
+
+export function buildContext(project: Project, assets: Asset[] | Record<string, Asset>, shot: Shot): PromptContext {
+  const map = Array.isArray(assets) ? Object.fromEntries(assets.map((a) => [a.id, a])) : assets;
+  const base = shot.editOf ? project.shots.find((s) => s.id === shot.editOf) : undefined;
+  return { project, assets: map, shot, editBaseMediaId: base?.keyframe?.mediaId };
+}
+
+const namesOf = (ctx: PromptContext) => Object.values(ctx.assets).filter((a) => a.kind === "character").map((a) => a.name);
+
+/** Compile the keyframe (image) prompt of a shot for the project's image model. */
+export function compileShotImage(ctx: PromptContext, modelId = ctx.project.settings.imageModel): Compiled {
+  const model = imageModel(modelId);
+  const { prompt, refs } = compileKeyframe(ctx);
+  const issues = [
+    ...lintShot(ctx.shot, ctx.project, ctx.assets, "image"),
+    ...lintPrompt({ prompt, kind: "image", skill: "scenecraft", names: namesOf(ctx), refCount: refs.length, imageModel: model }),
+  ];
+  return { kind: "image", model: modelId, skill: "scenecraft", prompt, refs, refAudios: [], refVideos: [], issues, chars: prompt.length };
+}
+
+/** Compile the video prompt of a shot with the skill its video model calls for. */
+export function compileShotVideo(ctx: PromptContext, modelId = ctx.project.settings.videoModel): Compiled {
+  const model = videoModel(modelId);
+  if (!model) throw new Error(`Modelo de vídeo desconocido: ${modelId}`);
+  const prompt =
+    model.skill === "shotcaller"
+      ? compileShotcaller(ctx, model)
+      : model.skill === "happydirector"
+        ? compileHappydirector(ctx, model)
+        : model.skill === "magicut"
+          ? compileMagicut(ctx, model)
+          : compileMotion(ctx, model);
+  const refs = videoRefs(ctx, model);
+  const sp = speechRefs(ctx, model);
+  const issues = [
+    ...lintShot(ctx.shot, ctx.project, ctx.assets, "video"),
+    ...lintPrompt({ prompt, kind: "video", skill: model.skill, names: namesOf(ctx), refCount: refs.length, videoModel: model, duration: ctx.shot.duration }),
+  ];
+  return {
+    kind: "video",
+    model: modelId,
+    skill: model.skill,
+    prompt,
+    refs,
+    startFrame: ctx.shot.keyframe?.mediaId,
+    refAudios: sp.audios.map((a) => a.mediaId),
+    refVideos: sp.videos.map((v) => v.mediaId),
+    issues,
+    chars: prompt.length,
+  };
+}
+
+export { compileFaceLock, compileOutfit, compileSheet } from "./castkit";
+export { compileLocationPlate, compilePropPlate } from "./scenecraft";
+export { lintPrompt, lintShot };

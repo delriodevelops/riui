@@ -83,6 +83,7 @@ Son los criterios de la prueba de Pryxon, que son también los del producto:
 - generación de imagen y vídeo con Krea (más un proveedor simulado sin coste);
 - asistente con LLM intercambiable;
 - exportación del storyboard;
+- voz por personaje y diálogo por plano con ElevenLabs (directo o vía Krea), siguiendo voicesheet;
 - proyecto de ejemplo «EL ANDÉN».
 
 **Después:**
@@ -90,5 +91,4 @@ Son los criterios de la prueba de Pryxon, que son también los del producto:
 - propagación automática de cambios de referencia;
 - servidor MCP completo;
 - ComfyUI local como proveedor;
-- voz con voicesheet;
 - colaboración.

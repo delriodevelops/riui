@@ -1,0 +1,112 @@
+import type { Asset, Bible } from "@/lib/domain/types";
+import { DEFAULT_FINISH, NO_TEXT_IMAGE } from "./blocks";
+import {
+  absentCharacters,
+  assetLine,
+  byKind,
+  joinParas,
+  sentence,
+  shotRefs,
+  sizeEn,
+  type PromptContext,
+  type RefSlot,
+} from "./context";
+
+/**
+ * scenecraft-v1 compiler: shot keyframes, location plates and prop plates.
+ * Five-paragraph prose: scene & framing · overlay line · what each reference
+ * gives · light & geography · finish (skills/scenecraft-v1/SKILL.md).
+ */
+
+function referenceParagraph(refs: RefSlot[]): string {
+  if (!refs.length) return "";
+  const lines = refs.map((r, i) => `Image ${i + 1}: ${r.scope}.`);
+  return `The attached references, in this exact order: ${lines.join(" ")}`;
+}
+
+function peopleParagraph(ctx: PromptContext): string {
+  const chars = byKind(ctx, "character");
+  const absent = absentCharacters(ctx);
+  const props = byKind(ctx, "prop");
+  const out: string[] = [];
+  for (const c of chars) out.push(assetLine(c));
+  for (const p of props) out.push(assetLine(p, ctx.shot.propStates[p.id]));
+  if (chars.length === 0) out.push("No people anywhere in the frame.");
+  else out.push(`Exactly ${chars.length === 1 ? "one person is" : `${chars.length} people are`} in the frame. Nobody else anywhere.`);
+  for (const a of absent) {
+    const where = ctx.shot.propStates[a.id];
+    out.push(`${capitalize(a.handle || "the other character")} is not visible in this shot${where ? `: ${where.replace(/\.$/, "")}` : ""}.`);
+  }
+  return out.join(" ");
+}
+
+function lightParagraph(bible: Bible): string {
+  return joinParas(
+    bible.light && sentence(bible.light),
+    bible.geography && `The place is fixed and identical in every shot: ${sentence(bible.geography)}`,
+    bible.rules.length > 0 && bible.rules.map(sentence).join(" "),
+  ).replace(/\n\n/g, " ");
+}
+
+export function compileKeyframe(ctx: PromptContext): { prompt: string; refs: RefSlot[] } {
+  const { shot, project } = ctx;
+  const refs = shotRefs(ctx);
+
+  if (shot.editOf && ctx.editBaseMediaId) {
+    // Target / Change / Protected: the edit keeps the place identical to the pixel.
+    const prompt = joinParas(
+      `Edit the first attached image. TARGET: the frame of a ${sizeEn(shot)} — ${sentence(shot.action || shot.description)}`,
+      `CHANGE: ${sentence(shot.notes || shot.action || "apply the action described above")} ${shot.camera ? `Camera: ${sentence(shot.camera)}` : ""}`.trim(),
+      `PROTECTED: everything else stays exactly as in the first attached image — the location, its architecture and every object's position, the light direction, temperature and time of day, the colour grade and grain, every person's identity and wardrobe. Nothing is added or removed beyond the change.`,
+      referenceParagraph(refs.slice(1)),
+      peopleParagraph(ctx),
+      NO_TEXT_IMAGE,
+    );
+    return { prompt, refs };
+  }
+
+  const framing = [
+    `A cinematic still photograph, ${sizeEn(shot)}: ${sentence(shot.action || shot.description)}`,
+    shot.camera && `Camera: ${sentence(shot.camera)}`,
+    shot.lens && `Lens: ${sentence(shot.lens)}`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const prompt = joinParas(
+    framing,
+    NO_TEXT_IMAGE,
+    joinParas(referenceParagraph(refs), peopleParagraph(ctx)).replace(/\n\n/g, " "),
+    lightParagraph(project.bible),
+    shot.notes && sentence(shot.notes),
+    project.bible.look ? sentence(project.bible.look) : DEFAULT_FINISH,
+  );
+  return { prompt, refs };
+}
+
+/** Plate A: the empty location, master view (scenecraft). */
+export function compileLocationPlate(asset: Asset, bible: Bible, view: "master" | "reverse" = "master"): string {
+  return joinParas(
+    view === "master"
+      ? `A cinematic still photograph of ${asset.handle || "the location"}, empty, establishing the master view: ${sentence(asset.description)}`
+      : `A cinematic still photograph of the same location as the attached plate, the reverse angle: the camera now looks back toward where the attached view was shot from, so left and right swap. ${sentence(asset.description)}`,
+    NO_TEXT_IMAGE,
+    asset.locks.length > 0 && asset.locks.map(sentence).join(" "),
+    "No people anywhere, no luggage, nothing left behind.",
+    bible.light && sentence(bible.light),
+    bible.look ? sentence(bible.look) : DEFAULT_FINISH,
+  );
+}
+
+/** A prop on flat grey: design only, size stated in text. */
+export function compilePropPlate(asset: Asset): string {
+  return joinParas(
+    `A product-reference photograph of one object, shown twice side by side: a straight front view and a three-quarter view. The object: ${sentence(asset.description)}`,
+    asset.scale && `Real size: ${sentence(asset.scale)}`,
+    asset.locks.length > 0 && asset.locks.map(sentence).join(" "),
+    "Plain flat seamless 18% neutral grey background, evenly lit, no floor line, no cast shadows, no baked-in lighting.",
+    NO_TEXT_IMAGE,
+  );
+}
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

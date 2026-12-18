@@ -107,6 +107,21 @@ Reforzar el texto arregló unas cosas y estropeó otras. Con un fotograma por pl
 - **Admite humo y niebla.** Se lo toma todo al pie de la letra.
 - **Fuerte en VFX y cámara, flojo en diálogo.** **[vídeo]**
 
+### Vídeo: MAGI-2 (magicut-v1)
+- **Espina fija de 15 apartados:** sinopsis, cabecera, estilo, NO ON-SCREEN TEXT, CRITICAL (máximo 4), assets, mapa geométrico, primer fotograma, acción cronometrada, luz y color, atmósfera, física, actuación, audio y locks. **[skill]**
+- **Límite de 15.000 caracteres.** Duraciones y cortes solo en segundos enteros. **[skill]**
+- **Sin grano, halation, bloom, aberración ni destellos.** Es lo contrario que en Seedance, así que el «look» de la biblia no entra en este prompt. **[skill]**
+- **Sin niebla y sin bloque de negativos.** Los recuentos («Spoken lines: zero») funcionan mejor que las listas de prohibiciones. **[skill]**
+- **Una acción por plano.** Cada cambio de plano cambia a la vez la lente, la altura y el lado. Las lentes salen de la escalera de campos de visión. **[skill]**
+- **Tarda más que Seedance:** se afina el prompt antes de lanzar. **[skill]**
+
+### Voz y diálogo (voicesheet-v1, ElevenLabs)
+- **Voz diseñada una vez por personaje,** en texto: sexo, rango de edad visible, acento, timbre y actitud. Nunca la edad en números dentro del prompt de imagen. **[skill]**
+- **Clip de referencia** con un pangrama fonético etiquetado con emociones, leído con ElevenLabs v4, que es el que entiende las etiquetas. Duración de 5 a 15 s. **[skill] [vídeo]**
+- **Vídeo de voz:** el clip sobre un fondo negro, a 720p y en segundos enteros (si redondear corta una sílaba, se redondea hacia arriba). Es como Seedance acepta una voz como referencia. **[skill]**
+- **Cada frase de un plano se genera con la misma voz** y se adjunta como audio de referencia. Así la voz no cambia de un plano a otro. **[vídeo]**
+- **La frase va en su idioma,** entre comillas, una vez y en orden. Quien no habla tiene la boca cerrada. **[skill]**
+
 ### Vídeo: genérico (Kling, MiniMax H3 y los demás)
 - **Orden:** cámara → acción concreta con su ritmo → lo que NO se mueve → lo que NO debe aparecer → audio → bloque de estilo fijo. **[prueba: H3]**
 - **Primer fotograma + último fotograma** para controlar dónde acaba un plano. **[prueba]**
@@ -126,6 +141,8 @@ Reforzar el texto arregló unas cosas y estropeó otras. Con un fotograma por pl
 | Vídeo con diálogo o actuación | Seedance 2.5 | Lo mejor en diálogo según los vídeos |
 | Vídeo con VFX, vapor o cámara | HappyWan | Lo mejor en VFX y cámara; hasta 45 s |
 | Controlar inicio y final del plano | Kling 4.x / H3 | Primer + último fotograma |
+| Secuencia multiplano larga con cortes limpios | MAGI-2 | Hasta 30 s, 10 imágenes + 5 audios + 5 vídeos de referencia |
+| Voz de personaje y frases | ElevenLabs v4 (directo o vía Krea) | Lee etiquetas de emoción; voces propias solo con cuenta directa |
 
 - **Borradores baratos** (480p o el modo borrador) y finales a 1080p. **[vídeo]**
 - **Las referencias siempre en alta resolución.** **[vídeo]**

@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start -p 3210",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --experimental-strip-types tests/*.test.ts",
+    "test": "node --experimental-strip-types --no-warnings --import ./tests/register.mjs --test tests/*.test.ts",
     "seed": "node --experimental-strip-types scripts/seed.ts"
   },
   "dependencies": {

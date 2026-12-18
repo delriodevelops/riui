@@ -1,0 +1,52 @@
+/**
+ * Verbatim blocks. They are repeated identically in every prompt of a project:
+ * that repetition is what holds the look and the light across shots
+ * (docs/PRODUCTION_BIBLE.md §4). Wording comes from the skills.
+ */
+
+/** scenecraft: the overlay line every still carries. */
+export const NO_TEXT_IMAGE =
+  "NO ON-SCREEN TEXT: no captions, no subtitles, no titles, no lower thirds, no watermarks, no logos overlaid on the image, no timecode, no UI or social-media overlays, no borders, no frame labels anywhere in the image.";
+
+/** shotcaller slot 3, always third, never with an exception. */
+export const NO_TEXT_VIDEO =
+  "NO ON-SCREEN TEXT — CRITICAL: no on-screen text of any kind anywhere in frame at any point. No captions, no subtitles, no burned-in dialogue, no auto-captions, no karaoke text, no lower thirds, no titles, no title cards, no credits, no watermarks, no logos, no timecode, no UI overlays, no social-media overlays, no interface elements. The frame is clean of all overlay graphics from first frame to last.";
+
+/** happydirector: short form. */
+export const NO_TEXT_SHORT =
+  "NO ON-SCREEN TEXT: no captions, no subtitles, no titles, no credits, no watermark, no logo, no timecode, no lettering of any kind anywhere in frame.";
+
+/** scenecraft finish, used when the bible has no look of its own. */
+export const DEFAULT_FINISH =
+  "Captured with a wide-latitude cinema look — soft frame-edge falloff, natural bloom around every point light source. Color-negative motion-picture film rendition, heavy fine grain across the entire frame and heaviest in the lifted shadows. Low macro contrast with blacks lifted at every depth and highlights rolling off softly, never clipping; high micro contrast with razor texture in every surface — stone, metal, wood, glass, fabric, skin. A real photographic frame from a real camera on a real location — no CGI, no rendered look, no game-engine look, no digital cleanliness, no plastic surfaces, no glossy AI sheen, no oversharpening, no HDR overprocessing.";
+
+/** shotcaller slot 2. The render quad is always all four. */
+export const STYLE_PREFIX = [
+  "Style: 8K photorealism, real organic film grain and halation, high dynamic range, large-format film look. NOT a 3D render, NOT a game engine, NOT a game-cutscene aesthetic, NOT a cartoon.",
+  "Texture: matte non-reflective surfaces, lived-in worn materials, organic grain, no digital gloss, no plastic sheen.",
+  "Skin: pore-level realism, fine vellus hair, natural asymmetry, no smoothing, no retouching.",
+  "Technical: real-time 24fps, true 180-degree shutter with a real 1/48 second exposure on every frame, genuine photographic motion blur, each frame blending smoothly into the next. No flicker, no warping, no morphing, no frame interpolation, no frame blending, no ghosting, no high-shutter video crispness.",
+].join("\n\n");
+
+/** shotcaller slot 11 (no fog: air is density; vapor only from a source in frame). */
+export const ATMOSPHERE =
+  "ATMOSPHERE: the air carries real density at every depth — a continuous scattering gradient from the lens to the far background, blacks lifted at every plane, each plane further away a touch paler and softer. Low macro contrast; high micro contrast — razor skin and fabric texture, heavy grain inside the lifted shadows, natural bloom at point light sources. Any visible vapor is emitted by a source in frame and nothing else in the air is emitted by anything.";
+
+/** shotcaller slot 13. */
+export const PHYSICS =
+  "PHYSICS: real gravity and bodyweight — weight settled through the feet, fabric hanging heavy and lagging every turn, objects resting with grounded contact shadows, every contact deforming and rebounding with real mass. Nothing floats, nothing slides.";
+
+/** shotcaller music suppression tail: every diegetic prompt closes its audio on it. */
+export const MUSIC_TAIL =
+  "No music, no score, no singing, no humming, no laugh track, no ambient pad, no swell, no drone, no rising tone, no added foley beyond what is physically in frame, no voices off-frame.";
+
+/** shotcaller slot 16 closing tail. */
+export const SKIN_TAIL =
+  "Skin reads true cinematic matte — zero shine on forehead, nose bridge, cheekbones and collarbones, real fine even pore texture, peach fuzz at the jaw and hairline, rendering true and natural, never plastic — no blemishes, fine flattering texture. No CGI, no rendered look, no digital cleanliness, no AI smoothness, no frozen posing, no stabilized glide, no high-shutter crispness, no frame interpolation, no dropped frames.";
+
+/** castkit: the neutral reference background. */
+export const GREY_BACKDROP =
+  "Plain flat seamless 18% neutral grey background (#808080), evenly lit, with no gradient, no floor line, no cast shadows and no baked-in lighting, so the reference carries no light of its own.";
+
+/** happydirector: the opening line of its final block, verbatim. */
+export const IF_ANY = "IF ANY OF THE BELOW HAPPENS, THE SCENE IS WRONG:";

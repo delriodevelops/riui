@@ -1,0 +1,220 @@
+/**
+ * Domain model. Everything a project needs to stay coherent lives here as data:
+ * the bible (look, light, geography, rules), reusable assets with their reference
+ * images, and the shots that use them. Prompts are never stored as the source of
+ * truth: they are compiled from this data by src/lib/prompting.
+ */
+
+export type AssetKind = "character" | "location" | "prop" | "style";
+
+/** What a reference image is for. Each role contributes one thing and nothing else. */
+export type RefRole =
+  | "face" // identity only (castkit station 0)
+  | "outfit" // wardrobe only (castkit station 2)
+  | "sheet" // 3-panel character sheet: face + outfit (castkit station 4)
+  | "plate" // empty location, master view (scenecraft plate A)
+  | "reverse" // same location, reverse angle (scenecraft plate C)
+  | "object" // a prop on flat 18% grey
+  | "style"; // look / grade reference
+
+export const REF_ROLES_BY_KIND: Record<AssetKind, RefRole[]> = {
+  character: ["sheet", "face", "outfit"],
+  location: ["plate", "reverse"],
+  prop: ["object"],
+  style: ["style"],
+};
+
+export interface Media {
+  id: string;
+  type: "image" | "video" | "audio";
+  file: string; // file name inside data/media
+  mime: string;
+  width?: number;
+  height?: number;
+  /** URL of the same file on the generation provider, cached after the first upload. */
+  remote?: Record<string, string>;
+  createdAt: string;
+}
+
+export interface AssetRef {
+  role: RefRole;
+  mediaId: string;
+  /** For locations: which view this plate shows ("master", "reverse"...). */
+  view?: string;
+}
+
+export interface Asset {
+  id: string;
+  kind: AssetKind;
+  /** Display name. Never written into prompts (the skills forbid names). */
+  name: string;
+  /** Visual handle used inside prompts, e.g. "the woman in the garnet coat". */
+  handle: string;
+  /** Canonical description in English, used verbatim in every prompt. */
+  description: string;
+  /** Continuity locks that travel with the asset into every shot it appears in. */
+  locks: string[];
+  /** Real-world size, so the model never guesses scale (e.g. "4.3 m tall"). */
+  scale?: string;
+  refs: AssetRef[];
+  tags: string[];
+  /** Characters only: how they sound (voicesheet-v1). */
+  voice?: Voice;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * A character's voice. The design text is written once (voicesheet stage 2);
+ * the clip is generated with a voice provider (ElevenLabs, direct or through
+ * Krea) and the voice video is that clip on a black frame (stage 4), which is
+ * how Seedance and MAGI-2 take a voice as a reference.
+ */
+export interface Voice {
+  provider: string;
+  voiceId?: string;
+  /** Voice design description: gender, age range, accent, timbre, attitude. */
+  design: string;
+  /** Tagged pangram or sample line used for the reference clip. */
+  sample: string;
+  clipMediaId?: string;
+  videoMediaId?: string;
+}
+
+export interface DialogueLine {
+  assetId: string;
+  /** The words, in the language they are spoken in. */
+  line: string;
+  /** Delivery in English (e.g. "quietly, without looking up"). */
+  delivery?: string;
+  /** Generated line read for this shot, used as reference audio. */
+  audioMediaId?: string;
+}
+
+export interface Bible {
+  logline: string;
+  /** Look and finish, verbatim in every image prompt. */
+  look: string;
+  /** Light and time of day, verbatim in every prompt. Never changes between shots. */
+  light: string;
+  /**
+   * Fixed map of the location with world-anchored positions and distances.
+   * Lesson learned: character-relative directions ("her right") flip between
+   * shots; anchor to the place instead ("between her and the platform edge").
+   */
+  geography: string;
+  /** Global continuity rules (counts, states, who never shares a frame...). */
+  rules: string[];
+  /**
+   * Things that must never happen, written as plain facts ("a second suitcase
+   * appears"). HappyWan gets them as its "IF ANY OF THE BELOW HAPPENS" block;
+   * other models get them as inline negations (shotcaller forbids a block).
+   */
+  forbidden: string[];
+}
+
+export type ShotSize = "GPG" | "PG" | "PA" | "PM" | "PMC" | "PP" | "PPP" | "PD" | "INSERTO";
+
+export const SHOT_SIZES: { id: ShotSize; label: string; en: string }[] = [
+  { id: "GPG", label: "Gran plano general", en: "extreme wide shot" },
+  { id: "PG", label: "Plano general", en: "wide shot" },
+  { id: "PA", label: "Plano americano", en: "medium-long shot, knees up" },
+  { id: "PM", label: "Plano medio", en: "medium shot, waist up" },
+  { id: "PMC", label: "Plano medio corto", en: "medium close-up, chest up" },
+  { id: "PP", label: "Primer plano", en: "close-up" },
+  { id: "PPP", label: "Primerísimo primer plano", en: "extreme close-up" },
+  { id: "PD", label: "Plano detalle", en: "detail shot" },
+  { id: "INSERTO", label: "Inserto", en: "insert shot" },
+];
+
+export type GenerationStatus = "queued" | "running" | "done" | "failed" | "cancelled";
+
+export interface Generation {
+  id: string;
+  kind: "image" | "video";
+  provider: string;
+  model: string;
+  prompt: string;
+  /** Media ids attached, in the exact order the prompt refers to them. */
+  refs: string[];
+  startFrame?: string;
+  endFrame?: string;
+  params: Record<string, unknown>;
+  seed?: number;
+  jobId?: string;
+  status: GenerationStatus;
+  progress?: number;
+  mediaId?: string;
+  error?: string;
+  /** Estimated cost in USD, from the model catalogue. */
+  cost?: number | null;
+  createdAt: string;
+  finishedAt?: string;
+}
+
+export interface Shot {
+  id: string;
+  title: string;
+  size: ShotSize;
+  /** The script's description, in the project's language. */
+  description: string;
+  /** Visible action in English, timed if useful. Feeds image and video prompts. */
+  action: string;
+  /** Camera placement, height, distance, movement. */
+  camera: string;
+  /** Lens / field of view, e.g. "47° (50mm)". */
+  lens: string;
+  duration: number;
+  /** Assets present in the frame, in reference order. */
+  assetIds: string[];
+  /** Which location view the shot uses ("master", "reverse"). */
+  view: string;
+  /** State of each prop in this shot (assetId -> state), e.g. envelope: "in her hands". */
+  propStates: Record<string, string>;
+  /** Build the keyframe as an edit of another shot's keyframe (Target / Change / Protected). */
+  editOf?: string;
+  /** Spoken lines. Empty means nobody speaks (and the prompt says so). */
+  dialogue: DialogueLine[];
+  /** Free-text extra instructions for this shot. */
+  notes: string;
+  keyframe?: Generation;
+  keyframeVersions: Generation[];
+  video?: Generation;
+  videoVersions: Generation[];
+  approved: boolean;
+}
+
+export interface ProjectSettings {
+  imageModel: string;
+  videoModel: string;
+  aspect: "16:9" | "2.35:1" | "9:16" | "1:1" | "4:3";
+  videoResolution: "480p" | "720p" | "1080p";
+  draft: boolean;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  script: string;
+  bible: Bible;
+  /** Assets from the library used in this project. */
+  assetIds: string[];
+  shots: Shot[];
+  settings: ProjectSettings;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Library {
+  assets: Asset[];
+}
+
+export const DEFAULT_SETTINGS: ProjectSettings = {
+  imageModel: "google/nano-banana-pro",
+  videoModel: "bytedance/seedance-2-5",
+  aspect: "16:9",
+  videoResolution: "720p",
+  draft: true,
+};
+
+export const EMPTY_BIBLE: Bible = { logline: "", look: "", light: "", geography: "", rules: [], forbidden: [] };

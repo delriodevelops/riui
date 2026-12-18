@@ -1,0 +1,328 @@
+/**
+ * Model catalogue. One entry per model the app can drive, with what it can do
+ * and how to price it. The rest of the app only ever reads capabilities from
+ * here, so adding a model (or a whole provider) is one entry plus, if needed,
+ * one adapter. Field names below were taken from Krea's OpenAPI spec
+ * (api.krea.ai/openapi.json, read 2026-12-18).
+ */
+
+export type PromptSkill = "scenecraft" | "happydirector" | "shotcaller" | "magicut" | "motion";
+
+export interface ImageModel {
+  id: string;
+  provider: "krea" | "mock";
+  label: string;
+  /** What the guide videos and skills recommend it for. */
+  bestFor: string;
+  maxRefs: number;
+  /** How the size is requested. */
+  size: "aspect+resolution" | "width+height";
+  resolutions?: string[];
+  aspects?: string[];
+  /** Reference images go in this field. */
+  refsField: "image_urls" | "style_images" | null;
+  supportsSeed: boolean;
+  /** USD per image, when published. null = not published, shown as unknown. */
+  price: number | null;
+}
+
+export interface VideoModel {
+  id: string;
+  provider: "krea" | "mock";
+  label: string;
+  bestFor: string;
+  skill: PromptSkill;
+  minDuration: number;
+  maxDuration: number;
+  resolutions: string[];
+  aspects: string[];
+  supportsEnd: boolean;
+  maxRefImages: number;
+  /** Reference audio clips (a voice line, a voice reference). 0 = not accepted. */
+  maxRefAudios: number;
+  /** Reference video clips (the voicesheet voice video). 0 = not accepted. */
+  maxRefVideos: number;
+  /** Whether the model takes a generate_audio switch. */
+  audioSwitch: boolean;
+  supportsDraft: boolean;
+  supportsSeed: boolean;
+  /** Characters the prompt may hold, when the model has a documented limit. */
+  promptLimit?: number;
+  /** Extra characters each @imageN tag costs against promptLimit. */
+  tagCost?: number;
+  /** USD per second, when published. */
+  pricePerSecond: number | null;
+}
+
+export const IMAGE_MODELS: ImageModel[] = [
+  {
+    id: "google/nano-banana-pro",
+    provider: "krea",
+    label: "Nano Banana Pro",
+    bestFor: "Caras (face lock), hojas de personaje y planos con referencias. Lo recomienda Joey para la hoja base.",
+    maxRefs: 14,
+    size: "aspect+resolution",
+    resolutions: ["1K", "2K", "4K"],
+    aspects: ["21:9", "1:1", "4:3", "3:2", "2:3", "5:4", "4:5", "3:4", "16:9", "9:16"],
+    refsField: "image_urls",
+    supportsSeed: false,
+    price: null,
+  },
+  {
+    id: "google/nano-banana-3",
+    provider: "krea",
+    label: "Nano Banana 3",
+    bestFor: "Planos con varias referencias y ediciones precisas.",
+    maxRefs: 14,
+    size: "aspect+resolution",
+    resolutions: ["1K", "2K", "4K"],
+    aspects: ["21:9", "1:1", "4:3", "3:2", "2:3", "5:4", "4:5", "3:4", "16:9", "9:16"],
+    refsField: "image_urls",
+    supportsSeed: false,
+    price: 0.0336,
+  },
+  {
+    id: "bytedance/seedream-5-pro",
+    provider: "krea",
+    label: "Seedream 5 Pro",
+    bestFor: "Vestuario, texturas y localizaciones. Ojo: dedos y deriva de cara (corregir con Nano Banana Pro).",
+    maxRefs: 10,
+    size: "width+height",
+    refsField: "style_images",
+    supportsSeed: true,
+    price: null,
+  },
+  {
+    id: "openai/gpt-image-2.5-sunburst",
+    provider: "krea",
+    label: "GPT Image 2.5 Sunburst",
+    bestFor: "Fotorrealismo de detalle (el look del guion de EL ANDÉN).",
+    maxRefs: 10,
+    size: "aspect+resolution",
+    resolutions: ["1K", "2K", "4K"],
+    aspects: ["16:9", "2:1", "3:2", "4:3", "1:1", "3:4", "2:3", "1:2", "9:16"],
+    refsField: "image_urls",
+    supportsSeed: false,
+    price: null,
+  },
+  {
+    id: "kling/kling-4-image",
+    provider: "krea",
+    label: "Kling 4 Image",
+    bestFor: "Alternativa con referencias, salida a 2K o más.",
+    maxRefs: 10,
+    size: "aspect+resolution",
+    resolutions: ["2k", "4k"],
+    aspects: ["21:9", "16:9", "3:2", "4:3", "1:1", "3:4", "2:3", "9:16"],
+    refsField: "image_urls",
+    supportsSeed: false,
+    price: null,
+  },
+  {
+    id: "mock/placeholder",
+    provider: "mock",
+    label: "Simulado (sin coste)",
+    bestFor: "Probar el flujo sin gastar créditos: devuelve una imagen de prueba.",
+    maxRefs: 50,
+    size: "aspect+resolution",
+    refsField: "image_urls",
+    supportsSeed: true,
+    price: 0,
+  },
+];
+
+export const VIDEO_MODELS: VideoModel[] = [
+  {
+    id: "bytedance/seedance-2-5",
+    provider: "krea",
+    label: "Seedance 2.5",
+    bestFor: "Diálogo y actuación; hasta 30 s y 30 imágenes de referencia.",
+    skill: "shotcaller",
+    minDuration: 4,
+    maxDuration: 30,
+    resolutions: ["480p", "720p", "1080p"],
+    aspects: ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"],
+    supportsEnd: true,
+    maxRefImages: 30,
+    maxRefAudios: 10,
+    maxRefVideos: 10,
+    audioSwitch: true,
+    supportsDraft: true,
+    supportsSeed: true,
+    pricePerSecond: 0.1028,
+  },
+  {
+    id: "alibaba/happywan",
+    provider: "krea",
+    label: "HappyWan",
+    bestFor: "VFX, cámara y clips largos (hasta 45 s, 50 referencias). Flojo en diálogo.",
+    skill: "happydirector",
+    minDuration: 2,
+    maxDuration: 45,
+    resolutions: ["480p", "720p", "1080p"],
+    aspects: ["16:9", "21:9", "4:3", "1:1", "3:4", "9:16"],
+    supportsEnd: true,
+    maxRefImages: 50,
+    maxRefAudios: 5,
+    maxRefVideos: 5,
+    audioSwitch: true,
+    supportsDraft: false,
+    supportsSeed: false,
+    promptLimit: 20000,
+    tagCost: 12,
+    pricePerSecond: null,
+  },
+  {
+    id: "sand-ai/magi-2",
+    provider: "krea",
+    label: "MAGI-2",
+    bestFor: "Secuencias multiplano de hasta 30 s con cortes limpios; 10 imágenes, 5 vídeos y 5 audios de referencia. Tarda más que Seedance.",
+    skill: "magicut",
+    minDuration: 4,
+    maxDuration: 30,
+    resolutions: ["1080p"],
+    aspects: ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"],
+    supportsEnd: true,
+    maxRefImages: 10,
+    maxRefAudios: 5,
+    maxRefVideos: 5,
+    audioSwitch: true,
+    supportsDraft: false,
+    supportsSeed: true,
+    promptLimit: 15000,
+    tagCost: 0,
+    pricePerSecond: null,
+  },
+  {
+    id: "kling/kling-4-5-preview",
+    provider: "krea",
+    label: "Kling 4.5 Preview",
+    bestFor: "Movimiento natural; primer y último fotograma; borrador a 480p.",
+    skill: "motion",
+    minDuration: 3,
+    maxDuration: 45,
+    resolutions: ["480p", "1080p"],
+    aspects: ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"],
+    supportsEnd: true,
+    maxRefImages: 0,
+    maxRefAudios: 0,
+    maxRefVideos: 0,
+    audioSwitch: false,
+    supportsDraft: true,
+    supportsSeed: false,
+    pricePerSecond: null,
+  },
+  {
+    id: "kling/kling-4",
+    provider: "krea",
+    label: "Kling 4",
+    bestFor: "Primer/último fotograma y hasta 10 referencias.",
+    skill: "motion",
+    minDuration: 3,
+    maxDuration: 30,
+    resolutions: ["720p", "1080p"],
+    aspects: ["16:9", "9:16", "1:1", "21:9"],
+    supportsEnd: true,
+    maxRefImages: 10,
+    maxRefAudios: 0,
+    maxRefVideos: 5,
+    audioSwitch: false,
+    supportsDraft: false,
+    supportsSeed: false,
+    pricePerSecond: null,
+  },
+  {
+    id: "minimax/h3-max",
+    provider: "krea",
+    label: "MiniMax H3 Max",
+    bestFor: "El que se usó en ComfyUI local; primer + último fotograma, 5–15 s.",
+    skill: "motion",
+    minDuration: 5,
+    maxDuration: 15,
+    resolutions: ["480p", "768p", "1080p"],
+    aspects: ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"],
+    supportsEnd: true,
+    maxRefImages: 9,
+    maxRefAudios: 5,
+    maxRefVideos: 5,
+    audioSwitch: false,
+    supportsDraft: false,
+    supportsSeed: true,
+    pricePerSecond: 0.1144,
+  },
+  {
+    id: "mock/still-motion",
+    provider: "mock",
+    label: "Simulado (sin coste)",
+    bestFor: "Probar el montaje: convierte el fotograma en un clip fijo con ffmpeg.",
+    skill: "motion",
+    minDuration: 1,
+    maxDuration: 60,
+    resolutions: ["480p", "720p", "1080p"],
+    aspects: ["16:9", "9:16", "1:1", "4:3", "21:9"],
+    supportsEnd: false,
+    maxRefImages: 50,
+    maxRefAudios: 0,
+    maxRefVideos: 0,
+    audioSwitch: false,
+    supportsDraft: false,
+    supportsSeed: false,
+    pricePerSecond: 0,
+  },
+];
+
+/** Text-to-speech models for character voices and dialogue lines. */
+export interface VoiceModel {
+  id: string;
+  provider: "elevenlabs" | "krea";
+  label: string;
+  bestFor: string;
+  /** ElevenLabs model id sent with the request. */
+  modelId: string;
+  /** Whether it reads audio tags like [whispers] (voicesheet stage 3). */
+  audioTags: boolean;
+  maxChars: number;
+}
+
+export const VOICE_MODELS: VoiceModel[] = [
+  {
+    id: "elevenlabs/eleven-v4",
+    provider: "elevenlabs",
+    label: "ElevenLabs v4 (cuenta propia)",
+    bestFor: "Voces diseñadas o clonadas en tu cuenta; lee etiquetas de emoción. Es lo que pide voicesheet.",
+    modelId: "eleven_v4",
+    audioTags: true,
+    maxChars: 5000,
+  },
+  {
+    id: "krea/elevenlabs-tts",
+    provider: "krea",
+    label: "ElevenLabs v4 vía Krea",
+    bestFor: "La misma voz con tu clave de Krea, pero solo con las voces de la biblioteca de ElevenLabs.",
+    modelId: "eleven_v4",
+    audioTags: true,
+    maxChars: 2000,
+  },
+];
+
+export const voiceModel = (id: string) => VOICE_MODELS.find((m) => m.id === id);
+
+export const imageModel = (id: string) => IMAGE_MODELS.find((m) => m.id === id);
+export const videoModel = (id: string) => VIDEO_MODELS.find((m) => m.id === id);
+
+export function estimateImageCost(model: ImageModel): number | null {
+  return model.price;
+}
+
+export function estimateVideoCost(model: VideoModel, seconds: number): number | null {
+  return model.pricePerSecond === null ? null : +(model.pricePerSecond * seconds).toFixed(4);
+}
+
+/** Width/height for models that take pixels, from an aspect ratio. */
+export function pixelsFor(aspect: string, long = 2048): { width: number; height: number } {
+  const [w, h] = aspect.split(":").map(Number);
+  if (!w || !h) return { width: long, height: Math.round((long * 9) / 16) };
+  return w >= h
+    ? { width: long, height: Math.round((long * h) / w / 8) * 8 }
+    : { width: Math.round((long * w) / h / 8) * 8, height: long };
+}
