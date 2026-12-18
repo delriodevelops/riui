@@ -1,3 +1,5 @@
+export const MCP_URL = "http://localhost:3210/api/mcp";
+
 /** Client-side fetch helper: JSON in and out, server error messages surfaced as Error. */
 export async function api<T = unknown>(url: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const res = await fetch(url, {

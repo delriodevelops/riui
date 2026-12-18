@@ -26,6 +26,8 @@ Ordenados: si chocan, gana el de arriba.
 6. **Nunca se gasta sin que el usuario lo sepa.** Cada generación enseña su coste estimado antes de lanzarse. El asistente prepara, pero no genera por su cuenta.
 7. **Siempre se sabe dónde se está.** Tres zonas fijas (navegación, lienzo, inspector) y una timeline. Sin modales anidados ni paneles que se mueven.
 
+La guía de producción de RIUI (`/guia`) explica cómo conectar el cliente MCP o las claves propias y lleva las prácticas de la biblia a las pantallas donde se aplican.
+
 ## Conceptos del producto
 
 | Concepto | Qué es |

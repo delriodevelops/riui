@@ -48,6 +48,9 @@ export default function Home() {
   return (
     <GlobalShell
       title="Proyectos"
+      actions={
+        <Link href="/guia" className="btn btn--sm"><Icon name="script" size={14} /> Guía de producción</Link>
+      }
     >
       <div className="page">
         <div className="page__inner">

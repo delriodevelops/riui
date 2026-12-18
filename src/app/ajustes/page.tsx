@@ -1,11 +1,10 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { GlobalShell } from "@/components/shell";
-import { api } from "@/components/api";
+import { api, MCP_URL } from "@/components/api";
 import { Copy } from "@/components/ui";
 import { useToast } from "@/components/toast";
 
-const MCP_URL = "http://localhost:3210/api/mcp";
 const MCP_CMD = `claude mcp add --transport http riui ${MCP_URL}`;
 
 interface Llm {

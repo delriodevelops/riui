@@ -4,6 +4,8 @@
 
 **Del guion al storyboard, y del storyboard al vídeo, sin que el mundo cambie entre planos.**
 
+Abre la **Guía de producción** desde Proyectos o en [`/guia`](http://localhost:3210/guia) para conectar por MCP, usar tus propias claves (BYOK) y seguir las buenas prácticas del flujo.
+
 Le das un guion y RIUI te ayuda a convertirlo en 4–6 planos coherentes:
 - mismos personajes, mismo lugar, misma escala, mismos objetos;
 - cada plano animado con el modelo que elijas;
