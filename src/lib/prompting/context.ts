@@ -63,7 +63,7 @@ export function shotRefs(ctx: PromptContext): RefSlot[] {
   for (const a of byKind(ctx, "character")) {
     const sheet = a.refs.find((r) => r.role === "sheet");
     if (sheet) {
-      add(a, sheet, `${handleOf(a)} — 100% this face, hair and outfit. Not used: the grey backdrop, the panel layout and the headless front panel; always one whole person with a head`);
+      add(a, sheet, `${handleOf(a)} — 100% this face, hair and outfit; seen from behind, the back panel rules: the same hair colour, length and cut. Not used: the grey backdrop, the panel layout and the headless front panel; always one whole person with a head`);
       continue;
     }
     const face = a.refs.find((r) => r.role === "face");

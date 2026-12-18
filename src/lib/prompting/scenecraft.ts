@@ -1,6 +1,6 @@
 import type { Asset, Bible, Shot } from "@/lib/domain/types";
 import { lightFor } from "./light";
-import { DEFAULT_FINISH, NO_TEXT_IMAGE } from "./blocks";
+import { COMPOSITION, DEFAULT_FINISH, NO_TEXT_IMAGE } from "./blocks";
 import {
   absentCharacters,
   assetLine,
@@ -41,12 +41,16 @@ function peopleParagraph(ctx: PromptContext): string {
   return out.join(" ");
 }
 
-function lightParagraph(bible: Bible, shot?: Shot): string {
+/** A still has no sound: rules about audio or music are noise in an image prompt. */
+const SOUND_RULE = /\b(audio|music|sound|diegetic|voice)/i;
+
+function lightParagraph(bible: Bible, shot?: Shot, still = false): string {
   const light = lightFor(bible, shot);
+  const rules = still ? bible.rules.filter((r) => !SOUND_RULE.test(r)) : bible.rules;
   return joinParas(
     light && sentence(light),
     bible.geography && `The place is fixed and identical in every shot: ${sentence(bible.geography)}`,
-    bible.rules.length > 0 && bible.rules.map(sentence).join(" "),
+    rules.length > 0 && rules.map(sentence).join(" "),
   ).replace(/\n\n/g, " ");
 }
 
@@ -67,9 +71,11 @@ export function compileKeyframe(ctx: PromptContext): { prompt: string; refs: Ref
     return { prompt, refs };
   }
 
-  const framing = [
-    `A cinematic still photograph, ${sizeEn(shot)}: ${sentence(shot.action || shot.description)}`,
-    shot.camera && `Camera: ${sentence(shot.camera)}`,
+  // HANAMI: with the camera at the end of a long action, the model ignored it (a "tracking from
+  // behind" shot came out frontal, a high angle came out at eye level). The camera goes first.
+  const camera = [
+    `A cinematic still photograph, ${sizeEn(shot)}.`,
+    shot.camera && `CAMERA: ${sentence(shot.camera)}`,
     shot.lens && `Lens: ${sentence(shot.lens)}`,
   ]
     .filter(Boolean)
@@ -77,13 +83,16 @@ export function compileKeyframe(ctx: PromptContext): { prompt: string; refs: Ref
 
   // The action is written for the video, with timed beats; a still can show only one instant: the first.
   const timed = /\b\d+(?:\.\d+)?\s*s\b/.test(shot.action);
+  const people = byKind(ctx, "character").length;
   const prompt = joinParas(
-    framing,
+    camera,
+    people >= 2 && COMPOSITION,
+    `IN THE FRAME: ${sentence(shot.action || shot.description)}`,
     timed &&
       "THE MOMENT: this still is the opening frame of the shot, at 0 s. Everyone is in their starting position and starting pose, already alive, caught mid-breath; none of the timed beats above has happened yet. Exactly one instant is shown.",
     NO_TEXT_IMAGE,
     joinParas(referenceParagraph(refs), peopleParagraph(ctx)).replace(/\n\n/g, " "),
-    lightParagraph(project.bible, shot),
+    lightParagraph(project.bible, shot, true),
     shot.notes && sentence(shot.notes),
     project.bible.look ? sentence(project.bible.look) : DEFAULT_FINISH,
   );

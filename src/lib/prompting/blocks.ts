@@ -8,6 +8,13 @@
 export const NO_TEXT_IMAGE =
   "NO ON-SCREEN TEXT: no captions, no subtitles, no titles, no lower thirds, no watermarks, no logos overlaid on the image, no timecode, no UI or social-media overlays, no borders, no frame labels anywhere in the image.";
 
+/**
+ * Keyframes, right after the camera. HANAMI: every multi-person keyframe came out as a centred,
+ * symmetrical poster with the people in a flat row facing the lens, whatever the camera said.
+ */
+export const COMPOSITION =
+  "COMPOSITION: a frame from a film, never a poster or a group photo. The camera position, height, angle and direction above are exact; obey them before anything else. People stand at different depths and overlap, never in a flat row facing the lens; nobody looks into the lens or poses for it. Asymmetric balance, with a foreground, a middle ground and a background.";
+
 /** shotcaller slot 3, always third, never with an exception. */
 export const NO_TEXT_VIDEO =
   "NO ON-SCREEN TEXT — CRITICAL: no on-screen text of any kind anywhere in frame at any point. No captions, no subtitles, no burned-in dialogue, no auto-captions, no karaoke text, no lower thirds, no titles, no title cards, no credits, no watermarks, no logos, no timecode, no UI overlays, no social-media overlays, no interface elements. The frame is clean of all overlay graphics from first frame to last.";

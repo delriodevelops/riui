@@ -83,3 +83,17 @@ Prompt de la cara de Marta tras el arreglo:
 **Gastado en Krea:** 3 caras + 8 imágenes de Seedream + 3 hojas, todas sin precio publicado, y el barrido (~0,51 $).
 
 **Siguiente:** los fotogramas de los 12 planos.
+
+## Día 1, bloque 4: el primer lote de fotogramas y por qué salió mal
+
+- **Lote 1:** 9 fotogramas con Nano Banana Pro y el contraplano con Seedream 5 Pro (captura 14, la grabación del storyboard generándose; captura 15, la hoja de contactos del lote).
+- **Lo que falló** (lo vio el usuario: «los personajes no son consistentes», «el escenario a veces tampoco», «la composición también es horrible»):
+  - Todos los planos de grupo salieron como un póster: los tres en fila, centrados y de frente.
+  - El plano 10 («desde detrás») salió de frente; el 9 (picado) salió a la altura de los ojos.
+  - De espaldas, Lucía perdió la melena a lo garçon.
+  - El plano 6 tiene aspecto de CGI, el ciervo con cara de máscara humana y un puente inventado.
+- **Lo que estaba bien:** las referencias llegaban (Krea, `image_urls`, comprobado contra el esquema del modelo). De frente, las caras se respetan (planos 9 y 10). El contraplano salió correcto: canal a la derecha, puestos a la izquierda y sin torii.
+- **Por qué:** la cámara iba al final de 7.000–8.000 caracteres de acción; «izquierda, centro, derecha» se repetía en cada plano y en la biblia; todas las cámaras estaban en el eje del paseo.
+- **Arreglo en el motor:** el fotograma abre con la cámara, después la composición y luego la acción. De espaldas manda el panel trasero de la hoja. Fuera las reglas de sonido.
+- **Arreglo en los datos:** cámaras fuera del eje y con algo en primer término (planos 1, 5, 9, 11); el orden en pantalla escrito como «más cerca del canal / de los puestos»; la regla de la biblia dice «grupo suelto a distintas profundidades, nunca en fila».
+- **Seedream 5.5:** existe en Krea (`bytedance/seedream-5-5`) y ya está en el catálogo. Ojo: en Krea, Seedream (5 Pro y 5.5) solo acepta referencias de estilo (`style_images`), no de contenido.

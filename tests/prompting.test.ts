@@ -193,6 +193,22 @@ test("a keyframe of a timed action shows only its first instant", () => {
   assert.doesNotMatch(plain, /opening frame of the shot/);
 });
 
+test("a keyframe leads with the camera, frames groups like a film and drops sound rules", () => {
+  const group = shot({
+    assetIds: ["a_elena", "a_tomas", "a_anden"],
+    camera: "High angle from 4 m, looking down the platform, static.",
+    action: "@tomas steps down from the train; @elena turns toward him.",
+  });
+  const c = ctx(group);
+  c.project.bible.rules = ["Exactly one clock on the wall.", "Audio is diegetic only: no music."];
+  const p = compileShotImage(c).prompt;
+  assert.ok(p.indexOf("CAMERA: High angle from 4 m") < p.indexOf("IN THE FRAME:"));
+  assert.match(p, /never in a flat row facing the lens/);
+  assert.match(p, /Exactly one clock on the wall/);
+  assert.doesNotMatch(p, /diegetic/);
+  assert.doesNotMatch(compileShotImage(ctx(shot())).prompt, /COMPOSITION:/);
+});
+
 test("the reverse plate spells out the mirror: sides swap and the far end goes behind camera", async () => {
   const { compileLocationPlate } = await import("@/lib/prompting/scenecraft");
   const { anden } = await import("./fixtures.ts");

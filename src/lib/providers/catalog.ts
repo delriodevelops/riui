@@ -93,6 +93,18 @@ export const IMAGE_MODELS: ImageModel[] = [
     price: null,
   },
   {
+    // Krea takes Seedream references only as style_images (look, not content), like 5 Pro.
+    id: "bytedance/seedream-5-5",
+    provider: "krea",
+    label: "Seedream 5.5",
+    bestFor: "Planchas de lugar, vestuario y objetos: más realismo que 5 Pro. Sus referencias solo guían el look, no copian el contenido.",
+    maxRefs: 10,
+    size: "width+height",
+    refsField: "style_images",
+    supportsSeed: true,
+    price: null,
+  },
+  {
     id: "openai/gpt-image-2.5-sunburst",
     provider: "krea",
     label: "GPT Image 2.5 Sunburst",
