@@ -5,7 +5,7 @@ import { REF_ROLES_BY_KIND } from "@/lib/domain/types";
 import { mediaUrl } from "./api";
 import { Icon } from "./icons";
 import { useProject } from "./project-context";
-import { Field, TextArea } from "./ui";
+import { Field, Picker, TextArea } from "./ui";
 import { KIND_LABEL, SlugInput } from "./asset-editor";
 
 const ROLE_LABEL: Record<RefRole, string> = { face: "Cara", outfit: "Vestuario", sheet: "Hoja", plate: "Plancha", reverse: "Contraplano", object: "Objeto", style: "Estilo", sweep: "Barrido 360°" };
@@ -74,22 +74,24 @@ export function ResourceEditor({ resource, onDone }: { resource: Resource; onDon
           <div className="disc__body" style={{ paddingTop: 16 }}>
             <span className="label">{resource.type === "audio" ? "Es la voz de…" : "O es de un asset que ya existe"}</span>
             <div className="row" style={{ flexWrap: "wrap" }}>
-              <select className="select select--sm" value={target} onChange={(e) => setTarget(e.target.value)} aria-label="Asset">
-                {targets.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} (@{a.slug})
-                  </option>
-                ))}
-              </select>
+              <Picker
+                value={target}
+                onChange={setTarget}
+                label="Asset"
+                size="sm"
+                options={targets.map((a) => ({ value: a.id, label: `${a.name} (@${a.slug})` }))}
+              />
               {resource.type === "image" && targetAsset && (
-                <select className="select select--sm" value={role} onChange={(e) => setRole(e.target.value as RefRole)} aria-label="Papel de la imagen">
-                  <option value="">Papel por defecto</option>
-                  {REF_ROLES_BY_KIND[targetAsset.kind].map((r) => (
-                    <option key={r} value={r}>
-                      {ROLE_LABEL[r]}
-                    </option>
-                  ))}
-                </select>
+                <Picker
+                  value={role}
+                  onChange={(value) => setRole(value as RefRole)}
+                  label="Papel de la imagen"
+                  size="sm"
+                  options={[
+                    { value: "", label: "Papel por defecto" },
+                    ...REF_ROLES_BY_KIND[targetAsset.kind].map((r) => ({ value: r, label: ROLE_LABEL[r] })),
+                  ]}
+                />
               )}
               <button className="btn btn--sm btn--primary" disabled={busy || !target} onClick={() => promote({ assetId: target, role: role || undefined })}>
                 {busy ? <span className="spinner" /> : <Icon name="check" size={13} />} Añadir

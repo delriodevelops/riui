@@ -14,6 +14,11 @@ export interface PromptContext {
   /** Assets of the project, by id. */
   assets: Record<string, Asset>;
   shot: Shot;
+  /**
+   * The shot as authored, before buildContext() resolved @mentions and inherited
+   * legacy states into `shot`. Provenance only: compilers never read it.
+   */
+  rawShot?: Shot;
   /** Keyframe media id of the shot this one edits, when shot.editOf is set. */
   editBaseMediaId?: string;
   /** The shot's approved empty set (shot.set), when it is done: the keyframe adds the cast to it. */

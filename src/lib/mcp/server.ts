@@ -3,11 +3,23 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { TOOLS as PROJECT_TOOLS, runTool } from "@/lib/assistant/assistant";
+import { applyAction, discardAction, listActions, prepareToolAction, undoAction } from "@/lib/assistant/actions";
+import { MUTATING_TOOLS } from "@/lib/assistant/tool-mutations";
 import { mentionables, searchMentionables } from "@/lib/domain/mentions";
 import { todos } from "@/lib/domain/todo";
 import { runIntake } from "@/lib/intake/intake";
 import { createProject, getLibrary, getProject, listProjects, saveMedia } from "@/lib/store/store";
-import { SKILLS, productionBible, promptGuide, readSkill } from "@/lib/assistant/knowledge";
+import { SKILLS, productionBible, promptGuide, readSkill, READ_SKILL_LIMIT, skillSource } from "@/lib/assistant/knowledge";
+import {
+  appendRun,
+  boundedExcerpt,
+  contextReadFor,
+  executionRecord,
+  finishRun,
+  newRun,
+  replaceRun,
+} from "@/lib/assistant/runs";
+import type { AssistantActionStatus } from "@/lib/domain/assistant-actions";
 import { generate, generationStatus, quoteGeneration } from "./generate";
 import { extractSweepAngles, useAngleAsReverse } from "@/lib/generation/sweep";
 import { projectEstimate } from "@/lib/generation/project-estimate";
@@ -30,6 +42,7 @@ const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05
 const SERVER_INFO = { name: "riui", title: "RIUI", version: "0.1.0" };
 
 const INSTRUCTIONS = `RIUI turns an idea or a script into a coherent storyboard and video. Every project has a script, a visual bible, assets (characters, locations, props, styles), shots and loose resources. Every asset, shot and resource has a unique @slug: tools accept @slugs wherever they take an id, and @slug inside a shot's action, camera or notes is resolved by the prompt engine (an asset becomes its visual handle, never its name).
+Project edit tools prepare a proposal first; they do not write by themselves. If a result says status "proposed", nothing was changed: show its title, before/after summary and impact to the user. For significant changes, call apply_action with the projectId and actionId only after an explicit yes. Routine reversible changes are applied and verified automatically. Status "verified" is the only status that means persisted and read back; "failed" means do not claim success. list_actions shows the durable history, undo_action reverts a verified action, discard_action drops a proposal.
 Start with list_projects, then get_project. get_todo says what is missing, in order. add_files drops local files into a project and lets RIUI's language model sort them.
 Text that goes to image/video models (asset descriptions, action, camera, bible) is written in English, with no character names or ages. Dialogue stays in its original language.
 Craft: read the resources riui://bible (production bible: what makes shots coherent) and riui://skills/<id> before writing prompts or descriptions, and riui://prompt-guide before improving a prompt. Prompts are always compiled by RIUI from the data: improve the data (action, camera, bible, asset descriptions), not the compiled text.
@@ -70,6 +83,26 @@ const EXTRA_TOOLS = [
       required: ["paths"],
       properties: { paths: { type: "array", items: str }, notes: str, organize: { type: "boolean" } },
     }),
+  },
+  {
+    name: "apply_action",
+    description: "Apply one prepared project change exactly as previewed. Revalidates that its inputs did not change, writes atomically, reads the project back from disk and marks it verified only if it matches. Use only after the user explicitly confirms a proposed action.",
+    inputSchema: withProject({ required: ["actionId"], properties: { actionId: str } }),
+  },
+  {
+    name: "discard_action",
+    description: "Discard a proposed project change without writing anything.",
+    inputSchema: withProject({ required: ["actionId"], properties: { actionId: str } }),
+  },
+  {
+    name: "undo_action",
+    description: "Undo one verified project change. Refuses to overwrite edits made later to the same entities and records the undo as a new verified action when successful.",
+    inputSchema: withProject({ required: ["actionId"], properties: { actionId: str } }),
+  },
+  {
+    name: "list_actions",
+    description: "Read the durable history of project edits: status, risk, before/after diff summary, impact, evidence, verification and undo relationship.",
+    inputSchema: withProject({ properties: {} }),
   },
 ];
 
@@ -200,6 +233,20 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<un
   const project = await getProject(projectId);
   if (!project) throw new Error(`Proyecto ${projectId} no encontrado. Usa list_projects.`);
   switch (name) {
+    case "apply_action": {
+      const actionId = z.string().min(1).parse(args.actionId);
+      return actionSummary(await applyAction(projectId, actionId));
+    }
+    case "discard_action": {
+      const actionId = z.string().min(1).parse(args.actionId);
+      return actionSummary(await discardAction(projectId, actionId));
+    }
+    case "undo_action": {
+      const actionId = z.string().min(1).parse(args.actionId);
+      return actionSummary(await undoAction(projectId, actionId));
+    }
+    case "list_actions":
+      return (await listActions(projectId)).map(actionSummary);
     case "quote_generation":
       return quoteGeneration(args);
     case "estimate_project": {
@@ -236,8 +283,132 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<un
   }
   if (!PROJECT_TOOLS.some((t) => t.name === name)) throw new Error(`Herramienta desconocida: ${name}`);
   const { projectId: _, ...rest } = args;
+  if (MUTATING_TOOLS.has(name)) {
+    let action = await prepareToolAction(projectId, name, rest, { actor: "mcp" });
+    if (action.status === "proposed" && action.risk === "routine") action = await applyAction(projectId, action.id);
+    return actionSummary(action);
+  }
   const { result, changed } = await runTool(projectId, name, rest);
   return changed ? { result, changed } : result;
+}
+
+/** Persist one project-scoped MCP call as a run, including failed/read-only calls. */
+async function callToolRecorded(name: string, args: Record<string, unknown>): Promise<unknown> {
+  const projectId = typeof args.projectId === "string" && /^[\w-]+$/.test(args.projectId) ? args.projectId : null;
+  if (!projectId) return callTool(name, args);
+  const run = newRun({ projectId, actor: "mcp", request: `${name} ${boundedExcerpt(args, 600)}` });
+  await appendRun(run);
+  const started = Date.now();
+  const kind = MUTATING_TOOLS.has(name) || ["apply_action", "discard_action", "undo_action", "generate", "add_files"].includes(name) ? "mutation" : "read";
+  try {
+    const result = await callTool(name, args);
+    const obj = result && typeof result === "object" && !Array.isArray(result) ? (result as Record<string, unknown>) : undefined;
+    const actionId = typeof obj?.actionId === "string" ? obj.actionId : undefined;
+    const actionStatus = typeof obj?.status === "string" ? (obj.status as AssistantActionStatus) : undefined;
+    run.tools.push(
+      executionRecord({
+        tool: name,
+        kind,
+        ok: true,
+        started,
+        args,
+        result,
+        ...(actionId ? { actionId } : {}),
+        ...(actionStatus ? { actionStatus } : {}),
+      }),
+    );
+    if (actionId && !run.actionIds.includes(actionId)) run.actionIds.push(actionId);
+    const ctx = contextReadFor(name, args, result, projectId);
+    if (ctx) run.context.push(ctx);
+    if (name === "read_skill" && typeof args.id === "string") {
+      try {
+        const source = await skillSource(args.id);
+        const loadedChars = Math.min(source.fullChars, READ_SKILL_LIMIT);
+        run.skills.push({
+          id: args.id,
+          sha256: source.sha256,
+          trigger: "tool",
+          loadedInto: "assistant",
+          consulted: true,
+          relevant: false,
+          chars: loadedChars,
+          fullChars: source.fullChars,
+          truncated: source.fullChars > READ_SKILL_LIMIT,
+        });
+        if (ctx) ctx.detail = `${loadedChars}/${source.fullChars} caracteres cargados${source.fullChars > READ_SKILL_LIMIT ? " (recortada)" : ""}`;
+      } catch {}
+    }
+    const status = actionStatus === "proposed" ? "awaiting-confirmation" : actionStatus === "failed" ? "failed" : "completed";
+    const finished = finishRun(run, {
+      status,
+      reply: actionId && obj?.title ? `${String(obj.title)} · ${actionStatus ?? ""}` : boundedExcerpt(result, 800),
+      context: [...run.context],
+      tools: [...run.tools],
+      skills: [...run.skills],
+      actionIds: [...run.actionIds],
+    });
+    await replaceRun(finished);
+    return result;
+  } catch (e) {
+    const message = (e as Error).message;
+    run.tools.push(executionRecord({ tool: name, kind, ok: false, started, args, error: message }));
+    const failed = finishRun(run, {
+      status: "failed",
+      error: message,
+      reply: `Error: ${message}`,
+      context: [...run.context],
+      tools: [...run.tools],
+      skills: [...run.skills],
+      actionIds: [...run.actionIds],
+    });
+    await replaceRun(failed);
+    throw e;
+  }
+}
+
+function actionSummary(action: Awaited<ReturnType<typeof prepareToolAction>>) {
+  return {
+    actionId: action.id,
+    status: action.status,
+    risk: action.risk,
+    title: action.title,
+    summary: action.noop ? "Sin cambios: el proyecto ya estaba así; no se escribió nada." : action.impact.summary,
+    noop: !!action.noop,
+    requiresConfirmation: action.status === "proposed" && action.risk === "significant",
+    riskReasons: action.riskReasons,
+    changes: action.changes.map((change) => ({
+      label: change.label,
+      operation: change.operation,
+      fields: change.fields.map((field) => ({ field: field.label, before: field.before, after: field.after })),
+    })),
+    checks: action.checks.slice(0, 12).map((check) => ({ rule: check.rule, severity: check.severity, message: check.message })),
+    verification: action.verification
+      ? {
+          ok: action.verification.ok,
+          at: action.verification.at,
+          checks: action.verification.checks.slice(0, 20),
+          ...(action.verification.mismatches?.length ? { mismatches: action.verification.mismatches.slice(0, 8) } : {}),
+        }
+      : undefined,
+    undoable: action.status === "verified" && !action.undoneBy && !action.noop,
+    error: action.error,
+    next:
+      action.status === "proposed"
+        ? action.risk === "significant"
+          ? "Nothing was changed. Show this preview to the user and call apply_action only after an explicit yes."
+          : "Present this result; it still requires review."
+        : action.status === "verified"
+          ? action.noop
+            ? "Nothing was written: the project already matched the request."
+            : "Persisted and read back successfully."
+          : action.status === "failed"
+            ? "Do not claim success."
+            : action.status === "expired"
+              ? "Expired because the data changed before confirming; nothing was applied."
+              : action.status === "discarded"
+                ? "Discarded; nothing was applied."
+                : "Pending read-back verification; do not claim success yet.",
+  };
 }
 
 /* ---------------- resources: the craft ---------------- */
@@ -302,7 +473,7 @@ export async function handleRpc(msg: RpcRequest) {
       const name = String(msg.params?.name ?? "");
       const args = (msg.params?.arguments ?? {}) as Record<string, unknown>;
       try {
-        const result = await callTool(name, args);
+        const result = await callToolRecorded(name, args);
         return ok(msg.id, { content: [{ type: "text", text: typeof result === "string" ? result : JSON.stringify(result, null, 2) }] });
       } catch (e) {
         // Tool errors go back as results so the model can read them and correct itself.

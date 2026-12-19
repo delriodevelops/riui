@@ -6,6 +6,7 @@
  */
 
 import type { StateBeat, StateEvent } from "./continuity";
+import type { AssistantAction } from "./assistant-actions";
 
 export type AssetKind = "character" | "location" | "prop" | "style";
 
@@ -437,6 +438,8 @@ export interface Project {
   settings: ProjectSettings;
   createdAt: string;
   updatedAt: string;
+  /** Auditable record of assistant/MCP edits. Older projects omit it. */
+  assistantActions?: AssistantAction[];
 }
 
 export interface ClipTrim {

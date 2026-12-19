@@ -51,15 +51,16 @@ Reforzar el texto arregló unas cosas y estropeó otras. Con un fotograma por pl
 
 | Rol | Qué aporta | Qué NO aporta | Modelo recomendado |
 |---|---|---|---|
-| `face` (face lock) | Identidad: huesos, piel, ojos, pelo | Ropa, luz, fondo | **Nano Banana Pro** [vídeo, skill] |
-| `outfit` | Vestuario prenda a prenda | Cara (se corrige con la hoja), luz | **Seedream 5 Pro / 5.5** [vídeo, skill] |
-| `sheet` (hoja de 3 paneles) | Cara + vestuario juntos: frente sin cabeza, espalda y cara | Panel ni fondo gris (no se copian a la escena) | **Nano Banana Pro** [skill] |
+| `face` (face lock) | Identidad: huesos, piel, ojos, pelo | Ropa, luz, fondo | **Nano Banana 3** (3:4 vertical) [vídeo, skill] |
+| `outfit` | Vestuario prenda a prenda | Cara (se corrige con la hoja), luz | **Seedream 5.5** (2:3 vertical) [vídeo, skill] |
+| `sheet` (hoja de 3 paneles) | Cara + vestuario juntos: frente sin cabeza, espalda y cara | Panel ni fondo gris (no se copian a la escena) | **Nano Banana 3** (16:9 horizontal) [skill] |
 | `plate` (plancha maestra) | Arquitectura, materiales, paleta, dirección de la luz | Personas | **Seedream** (admite colores HEX) o Nano Banana Pro [skill] |
 | `reverse` (contraplano) | El mismo lugar desde el otro lado | — | Edición de la plancha maestra adjuntándola [skill], o un ángulo del barrido |
 | `sweep` (barrido 360°) | El lugar entero: qué hay a cada lado del eje | Su encuadre y su vacío (cada ángulo solo aporta geografía, materiales y luz) | **Seedance 2.5** desde la plancha como primer fotograma: un solo giro de 360° en **5 s** a velocidad constante (72° por segundo), cámara fija a 160 cm, sin personas [vídeo]. RIUI saca 8 fotogramas (cada 45°) y cada uno queda como recurso con su @ (`@lugar-180`) |
 | `object` (atrezo) | Diseño del objeto | **Tamaño**: va en texto, con medidas | Seedream sobre gris [skill] |
 
 **Reglas de las referencias:**
+- **La proporción de cada referencia es distinta y se elige en la herramienta, nunca en el prompt:** cara 3:4 vertical, vestuario 2:3 vertical de cuerpo entero y hoja 16:9 horizontal de tres paneles. La app propone ese valor por rol y deja cambiarlo según lo que admita el modelo. **[skill: castkit]**
 - **Fondo gris plano al 18 %, sin sombras ni luz incrustada.** Las referencias no deben traer su propia luz: la luz la pone siempre el plano. El fondo blanco rebota luz y marca bordes. **[skill, vídeo]**
 - **Cada prompt dice qué se toma de cada referencia y qué no.** Por ejemplo: «only her face… its coat and lighting are not used». Sin esa frase, una referencia arrastra la luz o el fondo de otra. **[prueba]**
 - **Las referencias se adjuntan en un orden fijo y el prompt las nombra por su posición** (@image1, «the first attached…»). **[skill, prueba]**
@@ -155,8 +156,8 @@ Reforzar el texto arregló unas cosas y estropeó otras. Con un fotograma por pl
 
 | Tarea | Primera opción | Por qué |
 |---|---|---|
-| Cara / hoja de personaje | Nano Banana Pro | Recomendación de Joey; castkit lo usa por defecto |
-| Vestuario, texturas, localización | Seedream 5 Pro / 5.5 | Materiales; admite HEX |
+| Cara / hoja de personaje | Nano Banana 3 | Identidad fiel y respeta las referencias en orden; castkit lo usa por defecto |
+| Vestuario, texturas, localización | Seedream 5.5 | Materiales; admite HEX y la referencia de cara como guía de estilo |
 | Fotograma de plano con varias referencias | Nano Banana Pro / 3 | Respeta varias referencias en orden |
 | Vídeo con diálogo o actuación | Seedance 2.5 | Lo mejor en diálogo según los vídeos |
 | Vídeo con VFX, vapor o cámara | HappyWan | Lo mejor en VFX y cámara; hasta 45 s |
@@ -241,6 +242,7 @@ Sirven de casos de prueba del linter y del detector de continuidad.
 | HANAMI 05 y otros: las cuchillas del ciervo salen distintas en cada plano en que se abre | Solo hay referencia del ciervo con la cara cerrada; las cuchillas solo existen en texto | Pendiente: una imagen de referencia del ciervo abierto, como estado del objeto, que se adjunte cuando el plano lo pide abierto |
 | HANAMI 07: la del yukata corre junto al canal y al llegar al zorro aparece a la derecha | shotcaller solo pasa al prompt las reglas de la biblia que cuentan algo («one», «exactly», «only»), así que el orden de los tres de izquierda a derecha nunca llegaba a Seedance | shotcaller añade a SCREEN POSITIONS las reglas de la biblia que hablan de izquierda y derecha (`isSideRule`), con su test |
 | Al añadir las reglas de lados, «La foto» volvió a superar los 12.000 caracteres | Las instrucciones fijas de estilo, piel, sonido y cortes repetían indicaciones | Se abrevian los bloques comunes y se deja una sola instrucción de cortes entre frases. El material de producción de HANAMI comprueba el límite en los ocho clips |
+| Una frase escrita en el diálogo de un plano que solo se genera como fotograma | El fotograma no lleva voz ni audio; la frase se ignora sin avisar | El linter lo avisa con `dialogue-in-still` y la procedencia marca la frase como `advisory`/`unused`; el diálogo solo se genera en el plano de vídeo |
 
 ---
 

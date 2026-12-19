@@ -30,13 +30,19 @@ const MEDIA_INDEX = path.join(MEDIA_DIR, "index.json");
 export const newId = (prefix: string) => `${prefix}_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
 export const now = () => new Date().toISOString();
 
-// Serialise writes per file so concurrent requests never clobber each other.
+// All workspace writes share one lock. A project edit and a library edit must
+// not interleave while an assistant change set is being checked and applied.
 const queues = new Map<string, Promise<unknown>>();
 function serial<T>(key: string, fn: () => Promise<T>): Promise<T> {
   const prev = queues.get(key) ?? Promise.resolve();
   const next = prev.then(fn, fn);
   queues.set(key, next.catch(() => undefined));
   return next;
+}
+
+/** Run work that reads and writes project/library files without another store write interleaving. */
+export function withStoreLock<T>(fn: () => Promise<T>): Promise<T> {
+  return serial("riui-workspace", fn);
 }
 
 async function readJson<T>(file: string, fallback: T): Promise<T> {
@@ -81,11 +87,42 @@ export async function saveProject(project: Project): Promise<Project> {
 
 /** Read-modify-write a project atomically. */
 export function updateProject(id: string, mutate: (p: Project) => void | Promise<void>): Promise<Project> {
-  return serial(`project:${id}`, async () => {
+  return withStoreLock(async () => {
     const project = await getProject(id);
     if (!project) throw new NotFound(`Project ${id} not found`);
     await mutate(project);
     return saveProject(project);
+  });
+}
+
+/**
+ * Apply one operation to a project and the shared library under the same
+ * write lock. If the second file cannot be written, the first one is restored.
+ */
+export async function updateWorkspace<T>(
+  projectId: string,
+  mutate: (project: Project, library: Library) => T | Promise<T>,
+): Promise<{ project: Project; library: Library; value: T }> {
+  return withStoreLock(async () => {
+    const project = await getProject(projectId);
+    if (!project) throw new NotFound(`Project ${projectId} not found`);
+    const library = await getLibrary();
+    const projectBefore = structuredClone(project);
+    const libraryBefore = structuredClone(library);
+    let value!: T;
+    try {
+      value = await mutate(project, library);
+      const savedProject = await saveProject(project);
+      ensureLibrarySlugs(library);
+      await writeJson(LIBRARY_FILE, library);
+      return { project: savedProject, library, value };
+    } catch (e) {
+      try {
+        await writeJson(path.join(PROJECTS_DIR, `${projectId}.json`), projectBefore);
+        await writeJson(LIBRARY_FILE, libraryBefore);
+      } catch {}
+      throw e;
+    }
   });
 }
 
@@ -142,7 +179,7 @@ export async function getLibrary(): Promise<Library> {
 }
 
 export function updateLibrary(mutate: (l: Library) => void | Promise<void>): Promise<Library> {
-  return serial("library", async () => {
+  return withStoreLock(async () => {
     const lib = await getLibrary();
     await mutate(lib);
     ensureLibrarySlugs(lib);

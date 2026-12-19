@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useProject } from "@/components/project-context";
 import { Topbar } from "@/components/topbar";
-import { Field, Input } from "@/components/ui";
+import { Field, Input, Picker } from "@/components/ui";
 import { ThemeSelect } from "@/components/theme";
 import { api } from "@/components/api";
 import { IMAGE_MODELS, VIDEO_MODELS } from "@/lib/providers/catalog";
@@ -47,24 +47,28 @@ export default function ProjectSettingsPage() {
             </div>
             <div className="card__body stack">
               <Field label="Imagen (fotogramas y referencias)" hint={im?.bestFor}>
-                <select className="select" value={s.imageModel} onChange={(e) => set({ imageModel: e.target.value })}>
-                  {IMAGE_MODELS.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.label}
-                      {ok(m.provider) ? "" : " — falta la clave"}
-                    </option>
-                  ))}
-                </select>
+                <Picker
+                  value={s.imageModel}
+                  onChange={(value) => set({ imageModel: value })}
+                  label="Imagen (fotogramas y referencias)"
+                  options={IMAGE_MODELS.map((m) => ({
+                    value: m.id,
+                    label: `${m.label}${ok(m.provider) ? "" : " — falta la clave"}`,
+                    hint: m.bestFor,
+                  }))}
+                />
               </Field>
               <Field label="Vídeo" hint={vm ? `${vm.bestFor} Skill: ${vm.skill}. ${vm.minDuration}–${vm.maxDuration} s.` : undefined}>
-                <select className="select" value={s.videoModel} onChange={(e) => set({ videoModel: e.target.value })}>
-                  {VIDEO_MODELS.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.label}
-                      {ok(m.provider) ? "" : " — falta la clave"}
-                    </option>
-                  ))}
-                </select>
+                <Picker
+                  value={s.videoModel}
+                  onChange={(value) => set({ videoModel: value })}
+                  label="Vídeo"
+                  options={VIDEO_MODELS.map((m) => ({
+                    value: m.id,
+                    label: `${m.label}${ok(m.provider) ? "" : " — falta la clave"}`,
+                    hint: m.bestFor,
+                  }))}
+                />
               </Field>
             </div>
           </div>
@@ -74,18 +78,20 @@ export default function ProjectSettingsPage() {
             </div>
             <div className="card__body grid2">
               <Field label="Relación de aspecto">
-                <select className="select" value={s.aspect} onChange={(e) => set({ aspect: e.target.value as ProjectSettings["aspect"] })}>
-                  {["16:9", "2.35:1", "4:3", "1:1", "9:16"].map((a) => (
-                    <option key={a}>{a}</option>
-                  ))}
-                </select>
+                <Picker
+                  value={s.aspect}
+                  onChange={(value) => set({ aspect: value as ProjectSettings["aspect"] })}
+                  label="Relación de aspecto"
+                  options={["16:9", "2.35:1", "4:3", "1:1", "9:16"].map((a) => ({ value: a, label: a }))}
+                />
               </Field>
               <Field label="Resolución de vídeo">
-                <select className="select" value={s.videoResolution} onChange={(e) => set({ videoResolution: e.target.value as ProjectSettings["videoResolution"] })}>
-                  {["480p", "720p", "1080p"].map((a) => (
-                    <option key={a}>{a}</option>
-                  ))}
-                </select>
+                <Picker
+                  value={s.videoResolution}
+                  onChange={(value) => set({ videoResolution: value as ProjectSettings["videoResolution"] })}
+                  label="Resolución de vídeo"
+                  options={["480p", "720p", "1080p"].map((a) => ({ value: a, label: a }))}
+                />
               </Field>
               <label className="row" style={{ gridColumn: "1 / -1", cursor: "pointer" }}>
                 <input type="checkbox" checked={s.draft} onChange={(e) => set({ draft: e.target.checked })} />

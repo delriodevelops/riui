@@ -1,10 +1,11 @@
-/**
+﻿/**
  * Model catalogue. One entry per model the app can drive, with what it can do
  * and how to price it. The rest of the app only ever reads capabilities from
  * here, so adding a model (or a whole provider) is one entry plus, if needed,
  * one adapter. Field names below were taken from Krea's OpenAPI spec
  * (api.krea.ai/openapi.json, read 2026-12-18).
  */
+import { PIXEL_ASPECTS } from "@/lib/domain/reference-aspects";
 
 export type PromptSkill = "scenecraft" | "happydirector" | "shotcaller" | "magicut" | "motion";
 
@@ -73,7 +74,7 @@ export const IMAGE_MODELS: ImageModel[] = [
     id: "google/nano-banana-3",
     provider: "krea",
     label: "Nano Banana 3",
-    bestFor: "Planos con varias referencias y ediciones precisas.",
+    bestFor: "Caras, hojas de personaje y planos con varias referencias: identidad fiel y ediciones precisas.",
     maxRefs: 14,
     size: "aspect+resolution",
     resolutions: ["1K", "2K", "4K"],
@@ -381,7 +382,34 @@ export function recommendImageModel(preferred: string, required: number, styleOn
 export function recommendReferenceModel(role: string, preferred: string, required: number) {
   const model = imageModel(preferred);
   if (model?.provider === "mock") return recommendImageModel(preferred, required);
-  const choice = role === "face" || role === "sheet" ? IMAGE_MODELS[0] :
-    role === "outfit" || role === "object" || role === "plate" ? IMAGE_MODELS.find((entry) => entry.id === "bytedance/seedream-5-5") : model;
-  return recommendImageModel(choice?.id ?? preferred, required);
+  const roleDefault = role === "face" || role === "sheet" ? "google/nano-banana-3" :
+    role === "outfit" || role === "object" || role === "plate" ? "bytedance/seedream-5-5" : undefined;
+  if (!roleDefault) return recommendImageModel(preferred, required);
+  const choice = IMAGE_MODELS.find((entry) => entry.id === roleDefault);
+  if (choice && choice.maxRefs >= required) {
+    const reason = role === "face" ? "Recomendado para la cara: identidad fiel."
+      : role === "outfit" ? "Recomendado para el vestuario: ropa y materiales."
+      : role === "sheet" ? "Recomendado para la hoja: conserva las referencias en orden."
+      : role === "plate" ? "Recomendado para localizaciones y planchas."
+      : "Recomendado para atrezo y objetos.";
+    return { model: choice, reason };
+  }
+  return recommendImageModel(roleDefault, required);
+}
+
+/** Aspect ratios a model accepts. Pixel-size models take the common list. */
+export function imageAspectOptions(model?: ImageModel | null): string[] {
+  if (model?.aspects?.length) return model.aspects;
+  return PIXEL_ASPECTS;
+}
+
+export function isImageAspectSupported(model: ImageModel, aspect: string): boolean {
+  if (model.size === "width+height") {
+    const match = /^(\d+):(\d+)$/.exec(aspect);
+    if (!match) return false;
+    const width = Number(match[1]);
+    const height = Number(match[2]);
+    return width > 0 && height > 0 && width <= 32 && height <= 32 && width / height >= 0.25 && width / height <= 4;
+  }
+  return imageAspectOptions(model).includes(aspect);
 }

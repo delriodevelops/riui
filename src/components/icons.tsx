@@ -30,6 +30,13 @@ const paths: Record<string, React.ReactNode> = {
   inbox: <><path d="M2.5 9.5 4 3.5h8l1.5 6v3h-11z" /><path d="M2.5 9.5h3.2l.8 1.5h3l.8-1.5h3.2" /></>,
   gallery: <><rect x="2" y="2" width="5" height="5" rx="1" /><rect x="9" y="2" width="5" height="5" rx="1" /><rect x="2" y="9" width="5" height="5" rx="1" /><rect x="9" y="9" width="5" height="5" rx="1" /></>,
   wand: <><path d="M3 13 10.5 5.5" /><path d="M11 2v2M14 5h-2M12.6 3.4l-1 1" /></>,
+  chat: <><path d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7l-3 2.5v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z" /></>,
+  clock: <><circle cx="8" cy="8" r="5.5" /><path d="M8 4.8V8l2.2 1.4" /></>,
+  minus: <path d="M3.5 8h9" />,
+  alert: <><path d="M8 2.2 14 13H2z" /><path d="M8 6v3.2M8 11.4v.1" /></>,
+  shield: <><path d="M8 2 13 3.8v3.7c0 3-2.1 5.2-5 6.3-2.9-1.1-5-3.3-5-6.3V3.8z" /><path d="m5.8 8 1.5 1.5 3-3" /></>,
+  info: <><circle cx="8" cy="8" r="5.5" /><path d="M8 7.2v3.4M8 5.1v.1" /></>,
+  diff: <><path d="M8 2.5v11M4 5h3M5.5 3.5v3M9 11h3M10.5 9.5v3" /></>,
 };
 
 export function Icon({ name, size = 16 }: { name: keyof typeof paths | string; size?: number }) {

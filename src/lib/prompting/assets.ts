@@ -1,5 +1,6 @@
 import type { Asset, Bible, RefRole, VisualVariant } from "@/lib/domain/types";
 import { baseRef, EMPTY_BIBLE } from "@/lib/domain/types";
+import { referenceAspect } from "@/lib/domain/reference-aspects";
 import { NO_TEXT_IMAGE } from "./blocks";
 import { joinParas, sentence } from "./context";
 
@@ -32,7 +33,7 @@ export function compileVisualVariant(asset: Asset, variant: VisualVariant, ancho
     hasFace && "The second image governs face and hair only. Do not copy its wardrobe, framing or light.",
     NO_TEXT_IMAGE,
   );
-  return { prompt, refs: hasFace ? [anchor, face] : [anchor], aspect: variant.role === "outfit" ? "3:4" : "16:9", skill: asset.kind === "character" ? "castkit" : "scenecraft", issues: [] };
+  return { prompt, refs: hasFace ? [anchor, face] : [anchor], aspect: referenceAspect(variant.role), skill: asset.kind === "character" ? "castkit" : "scenecraft", issues: [] };
 }
 
 const refOf = (a: Asset, role: RefRole) => baseRef(a, role)?.mediaId;
@@ -94,16 +95,15 @@ export function carries(character: Asset, prop: Asset): boolean {
   return text.includes(`@${prop.slug.toLowerCase()}`) || (handle.length > 3 && text.includes(handle));
 }
 
-export function compileAssetRef(asset: Asset, role: RefRole, bible: Bible = EMPTY_BIBLE, light?: string, from?: string, others: Asset[] = []): AssetCompiled {
+export function compileAssetRef(asset: Asset, role: RefRole, bible: Bible = EMPTY_BIBLE, light?: string, from?: string, others: Asset[] = [], aspectOverride?: string): AssetCompiled {
   if (light && (role === "plate" || role === "reverse")) return compileLightPlate(asset, role, bible, light, from);
   let prompt: string;
   let refs: (string | undefined)[] = [];
-  let aspect = "16:9";
+  let aspect = referenceAspect(role);
   let skill: AssetCompiled["skill"] = "castkit";
   switch (role) {
     case "face":
       prompt = compileFaceLock(asset);
-      aspect = "3:4";
       break;
     case "outfit":
     case "sheet": {
@@ -113,7 +113,6 @@ export function compileAssetRef(asset: Asset, role: RefRole, bible: Bible = EMPT
       if (props.length)
         prompt = joinParas(prompt, ...props.map((o) => `${cap(o.handle)} is exactly the object in its attached image — shape, proportions, colour and every detail; only the object is taken from that image.`));
       refs = [refOf(asset, "face"), ...(role === "sheet" ? [refOf(asset, "outfit")] : []), ...props.map((o) => refOf(o, "object"))];
-      if (role === "outfit") aspect = "3:4";
       break;
     }
     case "plate":
@@ -148,5 +147,5 @@ export function compileAssetRef(asset: Asset, role: RefRole, bible: Bible = EMPT
       message: role === "reverse" ? "Genera o sube antes la plancha principal: el contraplano se construye a partir de ella." : "Genera o sube antes la cara (y el vestuario para la hoja): castkit va en ese orden.",
       source: role === "reverse" ? "skill scenecraft" : "skill castkit",
     });
-  return { prompt, refs: attached, aspect, skill, issues };
+  return { prompt, refs: attached, aspect: aspectOverride || aspect, skill, issues };
 }

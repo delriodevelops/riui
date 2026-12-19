@@ -185,7 +185,19 @@ async function submitShot(input: ShotRequest, ready: Awaited<ReturnType<typeof p
     model: compiled.model,
     prompt,
     refs: compiled.refs.map((r) => r.mediaId),
-    params: { ...ready.params, projectId: project.id, shotId: shot.id, fingerprint: ready.fingerprint, continuity: ready.snapshot, dependencies: ready.dependencies, ...(prompt !== ready.sourcePrompt ? { sourcePrompt: ready.sourcePrompt } : {}), ...(input.repair ? { repair: input.repair } : {}) },
+    params: {
+      ...ready.params,
+      projectId: project.id,
+      shotId: shot.id,
+      fingerprint: ready.fingerprint,
+      continuity: ready.snapshot,
+      dependencies: ready.dependencies,
+      // The manifest travels with the generation so its prompt and attached
+      // references can be explained later even after the project data changes.
+      trace: ready.compiled.trace,
+      ...(prompt !== ready.sourcePrompt ? { sourcePrompt: ready.sourcePrompt } : {}),
+      ...(input.repair ? { repair: input.repair } : {}),
+    },
     cost: ready.cost,
     status: "queued",
     createdAt: now(),

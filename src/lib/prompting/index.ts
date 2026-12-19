@@ -8,9 +8,23 @@ import { compileHappydirector, compileMagicut, compileMotion, compileShotcaller,
 import { lintPrompt, lintShot, type Issue } from "./lint";
 import { plateIssues, shotRefs, type PromptContext, type RefSlot } from "./context";
 import { resolveShotMentions } from "./mentions";
+import { buildPromptTrace, type PromptTrace } from "./trace";
 
 export type { Issue } from "./lint";
 export type { RefSlot, PromptContext } from "./context";
+export type {
+  PromptTrace,
+  TraceArtifact,
+  TraceReference,
+  TraceReferenceOrigin,
+  TraceReferenceKind,
+  TraceSource,
+  TraceSourceKind,
+  TraceStatus,
+  TraceTarget,
+  TraceValue,
+} from "./trace";
+export { hashPrompt, TRACE_HASH, TRACE_SCHEMA } from "./trace";
 
 export interface Compiled {
   kind: "image" | "video";
@@ -26,13 +40,19 @@ export interface Compiled {
   refVideos: string[];
   issues: Issue[];
   chars: number;
+  /**
+   * Deterministic provenance manifest: which input fields produced this prompt
+   * and its attached references, in attachment order. Same data in browser
+   * preview and server compile.
+   */
+  trace: PromptTrace;
 }
 
 export function buildContext(project: Project, assets: Asset[] | Record<string, Asset>, shot: Shot): PromptContext {
   const map = Array.isArray(assets) ? Object.fromEntries(assets.map((a) => [a.id, a])) : assets;
   const base = shot.editOf ? project.shots.find((s) => s.id === shot.editOf) : undefined;
   const resolved = resolveShotMentions(project, map, carryLegacyStates(project, shot, map));
-  return { project, assets: map, shot: resolved.shot, continuity: continuityAt(project, shot, map), editBaseMediaId: base?.keyframe?.mediaId, setMediaId: shot.set?.status === "done" && shot.setApproved !== false ? shot.set.mediaId : undefined, extraRefs: resolved.extraRefs, unresolvedMentions: resolved.unresolved };
+  return { project, assets: map, shot: resolved.shot, rawShot: shot, continuity: continuityAt(project, shot, map), editBaseMediaId: base?.keyframe?.mediaId, setMediaId: shot.set?.status === "done" && shot.setApproved !== false ? shot.set.mediaId : undefined, extraRefs: resolved.extraRefs, unresolvedMentions: resolved.unresolved };
 }
 
 export function recommendShotImage(ctx: PromptContext, slot: "set" | "keyframe") {
@@ -145,7 +165,22 @@ export function compileShotImage(full: PromptContext, modelId = full.project.set
     ...lintShot(ctx.shot, ctx.project, ctx.assets, "image"),
     ...lintPrompt({ prompt, kind: "image", skill: "scenecraft", names: namesOf(ctx), refCount: refs.length, imageModel: model }),
   ];
-  return { kind: "image", model: modelId, skill: "scenecraft", prompt, refs, refAudios: [], refVideos: [], issues, chars: prompt.length };
+  const trace = buildPromptTrace({
+    kind: "image",
+    model: modelId,
+    skill: "scenecraft",
+    target: full.repair ? "repair" : "keyframe",
+    imageModel: model,
+    original: full,
+    ctx,
+    prompt,
+    refs,
+    startFrame: undefined,
+    refAudios: [],
+    refVideos: [],
+    issues,
+  });
+  return { kind: "image", model: modelId, skill: "scenecraft", prompt, refs, refAudios: [], refVideos: [], issues, chars: prompt.length, trace };
 }
 
 /** Compile the empty set of a shot: its location plate rephotographed from the shot's camera. */
@@ -159,7 +194,22 @@ export function compileShotSetImage(full: PromptContext, modelId = full.project.
     ...(refs.length ? [] : [{ rule: "set-without-plate", severity: "warning" as const, message: "El lugar de este plano no tiene plancha: el decorado se inventará desde el texto. Genera antes la plancha.", source: "biblia §3" }]),
     ...lintPrompt({ prompt, kind: "image", skill: "scenecraft", names: namesOf(ctx), refCount: refs.length, imageModel: model }),
   ];
-  return { kind: "image", model: modelId, skill: "scenecraft", prompt, refs, refAudios: [], refVideos: [], issues, chars: prompt.length };
+  const trace = buildPromptTrace({
+    kind: "image",
+    model: modelId,
+    skill: "scenecraft",
+    target: "set",
+    imageModel: model,
+    original: full,
+    ctx,
+    prompt,
+    refs,
+    startFrame: undefined,
+    refAudios: [],
+    refVideos: [],
+    issues,
+  });
+  return { kind: "image", model: modelId, skill: "scenecraft", prompt, refs, refAudios: [], refVideos: [], issues, chars: prompt.length, trace };
 }
 
 /** Compile the video prompt of a shot with the skill its video model calls for. */
@@ -191,17 +241,36 @@ export function compileShotVideo(full: PromptContext, modelId = full.project.set
     ...lintShot(flatCuts(ctx.shot), ctx.project, ctx.assets, "video"),
     ...lintPrompt({ prompt, kind: "video", skill: model.skill, names: namesOf(ctx), refCount: refs.length, videoModel: model, duration: ctx.shot.duration }),
   ];
+  const startFrame = startFrameOf(ctx.shot);
+  const refAudios = sp.audios.map((a) => a.mediaId);
+  const refVideos = sp.videos.map((v) => v.mediaId);
+  const trace = buildPromptTrace({
+    kind: "video",
+    model: modelId,
+    skill: model.skill,
+    target: "video",
+    videoModel: model,
+    original: full,
+    ctx,
+    prompt,
+    refs,
+    startFrame,
+    refAudios,
+    refVideos,
+    issues,
+  });
   return {
     kind: "video",
     model: modelId,
     skill: model.skill,
     prompt,
     refs,
-    startFrame: startFrameOf(ctx.shot),
-    refAudios: sp.audios.map((a) => a.mediaId),
-    refVideos: sp.videos.map((v) => v.mediaId),
+    startFrame,
+    refAudios,
+    refVideos,
     issues,
     chars: prompt.length,
+    trace,
   };
 }
 

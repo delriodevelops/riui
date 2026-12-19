@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Asset, AssetKind, RefRole, Resource } from "@/lib/domain/types";
 import { REF_ROLES_BY_KIND } from "@/lib/domain/types";
-import { IMAGE_MODELS, estimateImageCost, imageModel, recommendReferenceModel, VIDEO_MODELS, videoModel, VOICE_MODELS } from "@/lib/providers/catalog";
+import { aspectLabel, referenceAspect } from "@/lib/domain/reference-aspects";
+import { IMAGE_MODELS, estimateImageCost, imageModel, imageAspectOptions, recommendReferenceModel, VIDEO_MODELS, videoModel, VOICE_MODELS } from "@/lib/providers/catalog";
 import type { SweepCompiled } from "@/lib/prompting/sweep";
 import type { AssetCompiled } from "@/lib/prompting/assets";
 import type { Generation } from "@/lib/domain/types";
@@ -11,7 +12,7 @@ import { api, mediaUrl, money, uploadFile } from "./api";
 import { CharacterPreparation } from "./character-preparation";
 import { Icon } from "./icons";
 import { useToast } from "./toast";
-import { Copy, Disclosure, Field, Input, Issues, LinesField, Modal, TextArea, Thumb } from "./ui";
+import { Copy, Disclosure, Field, Input, Issues, LinesField, Modal, NativeDisclosure, Picker, RefThumbs, TechFacts, TextArea, Thumb } from "./ui";
 
 export const KIND_LABEL: Record<AssetKind, string> = { character: "Personaje", location: "Localización", prop: "Atrezo", style: "Estilo" };
 export const KIND_PLURAL: Record<AssetKind, string> = { character: "Personajes", location: "Localizaciones", prop: "Atrezo", style: "Estilo" };
@@ -421,15 +422,16 @@ function GenerateSweep({ asset, projectId, defaultModel, onClose, onStarted }: {
         </>
       }
     >
-      <Field label="Modelo de vídeo" hint={m?.bestFor}>
-        <select className="select" value={model} onChange={(e) => setModel(e.target.value)}>
-          {VIDEO_MODELS.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.label}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <div className="field">
+        <span className="label">Modelo de vídeo</span>
+        <Picker
+          value={model}
+          onChange={setModel}
+          label="Modelo de vídeo"
+          options={VIDEO_MODELS.map((x) => ({ value: x.id, label: x.label, hint: x.bestFor }))}
+        />
+        {m?.bestFor && <span className="hint">{m.bestFor}</span>}
+      </div>
       {!compiled ? (
         <div className="row muted">
           <span className="spinner" /> Compilando…
@@ -453,11 +455,18 @@ function GenerateSweep({ asset, projectId, defaultModel, onClose, onStarted }: {
 function GenerateRef({ asset, role, light, projectId, defaultModel, onClose, onStarted }: { asset: Asset; role: RefRole; light?: string; projectId?: string; defaultModel: string; onClose: () => void; onStarted: (g: Generation) => void }) {
   const toast = useToast();
   const [selectedModel, setModel] = useState<string>();
+  const [selectedAspect, setAspect] = useState<string>();
   const [compiled, setCompiled] = useState<AssetCompiled | null>(null);
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
+  const [techOpen, setTechOpen] = useState(false);
   const recommended = recommendReferenceModel(role, defaultModel, compiled?.refs.length ?? 0);
   const model = selectedModel ?? recommended.model.id;
+  const m = imageModel(model);
+  const aspectOptions = imageAspectOptions(m);
+  const defaultAspect = referenceAspect(role);
+  const fallbackAspect = aspectOptions.includes(defaultAspect) ? defaultAspect : aspectOptions[0] ?? defaultAspect;
+  const aspect = selectedAspect && aspectOptions.includes(selectedAspect) ? selectedAspect : fallbackAspect;
 
   useEffect(() => {
     api<AssetCompiled>(`/api/library/${asset.id}/generate`, { body: { role, light, model, projectId, preview: true } })
@@ -466,13 +475,20 @@ function GenerateRef({ asset, role, light, projectId, defaultModel, onClose, onS
         setPrompt(c.prompt);
       })
       .catch((e) => toast((e as Error).message, "err"));
-  }, [asset.id, role, light, projectId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [asset.id, role, light, projectId, model]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const m = imageModel(model);
+  const pickModel = (value: string) => {
+    setModel(value);
+    const nextOptions = imageAspectOptions(imageModel(value));
+    if (selectedAspect && nextOptions.length && !nextOptions.includes(selectedAspect)) {
+      setAspect(nextOptions.includes(defaultAspect) ? undefined : nextOptions[0]);
+    }
+  };
+  const cost = m ? estimateImageCost(m) : null;
   const go = async () => {
     setBusy(true);
     try {
-      const g = await api<Generation>(`/api/library/${asset.id}/generate`, { body: { role, light, model, projectId, prompt: prompt === compiled?.prompt ? undefined : prompt } });
+      const g = await api<Generation>(`/api/library/${asset.id}/generate`, { body: { role, light, model, aspect, projectId, prompt: prompt === compiled?.prompt ? undefined : prompt } });
       toast(`${ROLE[role].label} en cola`);
       onStarted(g);
     } catch (e) {
@@ -493,36 +509,78 @@ function GenerateRef({ asset, role, light, projectId, defaultModel, onClose, onS
             Cancelar
           </button>
           <button className="btn btn--primary" onClick={go} disabled={busy || !compiled}>
-            {busy ? <span className="spinner" /> : <Icon name="sparkle" size={14} />} Generar <span className="cost">{money(m ? estimateImageCost(m) : null)}</span>
+            {busy ? <span className="spinner" /> : <Icon name="sparkle" size={14} />} Generar <span className="cost">{money(cost)}</span>
           </button>
         </>
       }
     >
-      <details><summary>{m?.label ?? "Modelo"}</summary>
-      <Field label="Modelo" hint={selectedModel ? m?.bestFor : recommended.reason}>
-        <select className="select" value={model} onChange={(e) => setModel(e.target.value)}>
-          {IMAGE_MODELS.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.label}
-            </option>
-          ))}
-        </select>
-      </Field>
-      </details>
+      <div className="grid2">
+        <div className="field">
+          <span className="label">Modelo</span>
+          <Picker
+            value={model}
+            onChange={pickModel}
+            label="Modelo"
+            options={IMAGE_MODELS.map((x) => ({ value: x.id, label: x.label, hint: x.bestFor }))}
+          />
+          <span className="hint">{selectedModel ? m?.bestFor : recommended.reason}</span>
+        </div>
+        <div className="field">
+          <span className="label">Proporción</span>
+          <Picker
+            value={aspect}
+            onChange={setAspect}
+            label="Proporción"
+            options={aspectOptions.map((value) => ({
+              value,
+              label: aspectLabel(value),
+              hint: value === defaultAspect ? `Recomendado para ${ROLE[role].label.toLowerCase()}` : undefined,
+            }))}
+          />
+          <span className="hint">{aspectLabel(aspect)} · va en el modelo, no en el prompt.</span>
+        </div>
+      </div>
       {!compiled ? (
         <div className="row muted">
           <span className="spinner" /> Compilando con la skill…
         </div>
       ) : (
         <>
-          <div className="row">
+          <div className="row" style={{ flexWrap: "wrap" }}>
             <span className="badge badge--accent">skill · {compiled.skill}</span>
+            <span className="badge">{aspectLabel(aspect)}</span>
             <span className="hint">{compiled.refs.length} referencia{compiled.refs.length === 1 ? "" : "s"} adjunta{compiled.refs.length === 1 ? "" : "s"}</span>
             <span className="spacer" />
             <Copy text={prompt} />
           </div>
           <Issues issues={compiled.issues} />
-          <details><summary>Prompt técnico</summary><textarea className="textarea textarea--mono" rows={10} value={prompt} onChange={(e) => setPrompt(e.target.value)} aria-label="Prompt técnico" /></details>
+          <Disclosure
+            title="Prompt técnico"
+            peek={`${m?.label ?? model} · ${aspectLabel(aspect)} · ${compiled.skill} · ${compiled.refs.length} ref.`}
+            open={techOpen}
+            onToggle={() => setTechOpen((value) => !value)}
+            className="disc--box"
+          >
+            <TechFacts rows={[
+              { label: "Modelo", value: m?.label ?? model },
+              { label: "Proporción", value: aspectLabel(aspect) },
+              { label: "Skill", value: compiled.skill },
+              { label: "Referencias", value: `${compiled.refs.length}` },
+              { label: "Coste estimado", value: money(cost) },
+            ]} />
+            <div className="field">
+              <span className="label">Referencias adjuntas, en orden</span>
+              <RefThumbs ids={compiled.refs} />
+            </div>
+            <div className="field">
+              <span className="label">
+                <span>Prompt editable</span>
+                <span className="hint mono">{prompt.length} caracteres</span>
+              </span>
+              <textarea className="textarea textarea--mono" rows={10} value={prompt} onChange={(e) => setPrompt(e.target.value)} aria-label="Prompt técnico" />
+              <span className="hint">Puedes ajustarlo antes de generar. Si lo generas fuera, copia el prompt y adjunta las referencias en este orden.</span>
+            </div>
+          </Disclosure>
           <ElsewhereHint items={compiled.refs.map((id, i) => ({ id, label: `imagen ${i + 1}` }))} what={compiled.refs.length ? "estas imágenes en este orden" : "nada más (va solo con texto)"} upload="el botón de subir de esta referencia" />
         </>
       )}

@@ -204,6 +204,8 @@ export function lintShot(shot: Shot, project: Project, assets: Record<string, As
     if (!a) continue;
     if (!shot.assetIds.includes(d.assetId))
       issues.push({ rule: "dialogue-speaker-in-shot", severity: "error", message: `«${a.name}» tiene una frase pero no está en el plano.`, source: "biblia §4" });
+    if (kind === "image" && d.line.trim())
+      issues.push({ rule: "dialogue-in-still", severity: "warning", message: `«${a.name}» tiene una frase pero este fotograma no lleva voz ni audio: la frase se ignora. El diálogo solo se genera en el plano de vídeo.`, source: "biblia §4" });
     if (kind === "video" && !d.audioMediaId && !a.voice?.videoMediaId)
       issues.push({ rule: "dialogue-voice", severity: "warning", message: `La frase de «${a.name}» no tiene audio ni voz de referencia: el modelo inventará la voz y cambiará de un plano a otro. Genera la frase con ElevenLabs.`, source: "skill voicesheet-v1" });
   }

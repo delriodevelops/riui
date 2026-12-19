@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Asset, Cut, Generation, ReviewFact, ReviewStatus, Shot, ShotRepair, ShotReview } from "@/lib/domain/types";
 import { REVIEW_FACTS, SHOT_SIZES, startFrameOf } from "@/lib/domain/types";
+import { aspectLabel } from "@/lib/domain/reference-aspects";
 import { EDIT_FPS, keyframeOf, setOf, timecode, videoOf } from "@/lib/domain/timeline";
 import { IMAGE_MODELS, VIDEO_MODELS, estimateImageCost, estimateVideoCost, imageModel, videoModel } from "@/lib/providers/catalog";
 import { blockingIssues, buildContext, compileShotImage, compileShotRepair, compileShotSetImage, compileShotVideo, recommendShotImage, type Compiled } from "@/lib/prompting";
@@ -11,7 +12,8 @@ import { Icon } from "./icons";
 import { useProject } from "./project-context";
 import { useAssistant } from "./assistant";
 import { useToast } from "./toast";
-import { Copy, Disclosure, Field, Input, Issues, Modal, TextArea, Thumb } from "./ui";
+import { Copy, Disclosure, Field, Input, Issues, Modal, NativeDisclosure, Picker, RefThumbs, TechFacts, TextArea, Thumb } from "./ui";
+import { PromptOrigin } from "./prompt-trace";
 import { MentionChips, MentionTextArea } from "./mentions";
 import { SlugInput } from "./asset-editor";
 import { findMentions } from "@/lib/domain/mentions";
@@ -67,8 +69,9 @@ export function Studio() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       const t = e.target as HTMLElement;
-      if (t.closest("input, textarea, select, [contenteditable], dialog, .drawer")) return;
+      if (t.closest("input, textarea, select, [role=\"option\"], [contenteditable], dialog, .drawer")) return;
       const i = project.shots.findIndex((s) => s.id === selectedShotId);
       if (e.key === "ArrowRight" && i < project.shots.length - 1) selectShot(project.shots[i + 1].id);
       if (e.key === "ArrowLeft" && i > 0) selectShot(project.shots[i - 1].id);
@@ -374,40 +377,40 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
           </div>
           <input className="title-input" defaultValue={shot.title} key={shot.title} aria-label="Título del plano" onBlur={(e) => e.target.value.trim() && e.target.value !== shot.title && set({ title: e.target.value })} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
           <div className="row">
-            <select className="select select--sm" value={shot.size} onChange={(e) => set({ size: e.target.value as Shot["size"] })} aria-label="Tamaño de plano">
-              {SHOT_SIZES.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-            <select className="select select--sm" value={shot.duration} onChange={(e) => set({ duration: Number(e.target.value) })} aria-label="Duración">
-              {Array.from({ length: 15 }, (_, i) => i + 1).map((n) => (
-                <option key={n} value={n}>
-                  {n} s
-                </option>
-              ))}
-            </select>
+            <Picker
+              value={shot.size}
+              onChange={(value) => set({ size: value as Shot["size"] })}
+              label="Tamaño de plano"
+              size="sm"
+              options={SHOT_SIZES.map((s) => ({ value: s.id, label: s.label }))}
+            />
+            <Picker
+              value={String(shot.duration)}
+              onChange={(value) => set({ duration: Number(value) })}
+              label="Duración"
+              size="sm"
+              options={Array.from({ length: 15 }, (_, i) => ({ value: String(i + 1), label: `${i + 1} s` }))}
+            />
             {location && location.refs.some((r) => r.role === "reverse") && (
-              <select className="select select--sm" value={shot.view === "reverse" ? "reverse" : "master"} onChange={(e) => set({ view: e.target.value as Shot["view"] })} aria-label="Vista del lugar">
-                <option value="master">Vista principal</option>
-                <option value="reverse">Contraplano</option>
-              </select>
+              <Picker
+                value={shot.view === "reverse" ? "reverse" : "master"}
+                onChange={(value) => set({ view: value as Shot["view"] })}
+                label="Vista del lugar"
+                size="sm"
+                options={[
+                  { value: "master", label: "Vista principal" },
+                  { value: "reverse", label: "Contraplano" },
+                ]}
+              />
             )}
             {(project.bible.lightStates?.length ?? 0) > 1 && (
-              <select
-                className="select select--sm"
+              <Picker
                 value={project.bible.lightStates!.find((l) => l.name.toLowerCase() === shot.lightState?.toLowerCase())?.name ?? project.bible.lightStates![0].name}
-                onChange={(e) => set({ lightState: e.target.value })}
-                aria-label="Luz del plano"
-                title="Estado de luz de la biblia: el prompt lleva solo este"
-              >
-                {project.bible.lightStates!.map((l) => (
-                  <option key={l.name} value={l.name}>
-                    Luz: {l.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(value) => set({ lightState: value })}
+                label="Luz del plano"
+                size="sm"
+                options={project.bible.lightStates!.map((l) => ({ value: l.name, label: `Luz: ${l.name}` }))}
+              />
             )}
           </div>
         </div>
@@ -423,9 +426,17 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
             {view === "keyframe" && (
               <>
                 <Field label="Momento del fotograma">
-                  <select className="select select--sm" value={shot.stillBeat ?? "before"} onChange={(e) => set({ stillBeat: e.target.value as Shot["stillBeat"] })}>
-                    <option value="before">Al empezar</option><option value="during">Durante la acción</option><option value="after">Al terminar</option>
-                  </select>
+                  <Picker
+                    value={shot.stillBeat ?? "before"}
+                    onChange={(value) => set({ stillBeat: value as Shot["stillBeat"] })}
+                    label="Momento del fotograma"
+                    size="sm"
+                    options={[
+                      { value: "before", label: "Al empezar" },
+                      { value: "during", label: "Durante la acción" },
+                      { value: "after", label: "Al terminar" },
+                    ]}
+                  />
                 </Field>
                 <Field label="Acción del fotograma" hint="En inglés. Describe el instante elegido si difiere del inicio.">
                   <TextArea value={shot.stillAction ?? ""} onCommit={(stillAction) => set({ stillAction })} rows={2} />
@@ -465,13 +476,13 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
               <div key={i} className="stack-s" style={{ borderTop: "1px solid var(--line)", paddingTop: 10 }}>
                 <div className="row">
                   <span className="mono">Plano {i + 1}</span>
-                  <select className="select select--sm" value={c.size} onChange={(e) => setCut({ size: e.target.value as Cut["size"] })} aria-label={`Tamaño del plano ${i + 1}`}>
-                    {SHOT_SIZES.map((z) => (
-                      <option key={z.id} value={z.id}>
-                        {z.label}
-                      </option>
-                    ))}
-                  </select>
+                  <Picker
+                    value={c.size}
+                    onChange={(value) => setCut({ size: value as Cut["size"] })}
+                    label={`Tamaño del plano ${i + 1}`}
+                    size="sm"
+                    options={SHOT_SIZES.map((z) => ({ value: z.id, label: z.label }))}
+                  />
                   <Input type="number" value={c.duration} min={0.5} max={30} step={0.5} onCommit={(v) => Number(v) > 0 && setCut({ duration: Number(v) })} />
                   <span className="spacer" />
                   <button className="btn btn--ghost btn--icon btn--sm" aria-label={`Quitar el plano ${i + 1}`} title="Quitar" onClick={() => set({ cuts: shot.cuts!.filter((_, j) => j !== i) })}>
@@ -484,15 +495,30 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
                 {location && (
             <>
               <Field label="Vista de referencia" hint={resolveLocationView(project, shot, location).verified?.name ?? "RIUI elige una vista compatible con la luz."}>
-                <select className="select" value={shot.cameraViewId ?? ""} onChange={(e) => set({ cameraViewId: e.target.value || null })}>
-                  <option value="">Automática</option>
-                  {project.spatialViews?.filter((item) => item.assetId === location.id && (item.verified || item.id === shot.cameraViewId)).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                </select>
+                <Picker
+                  value={shot.cameraViewId ?? ""}
+                  onChange={(value) => set({ cameraViewId: value || null })}
+                  label="Vista de referencia"
+                  options={[
+                    { value: "", label: "Automática" },
+                    ...(project.spatialViews ?? [])
+                      .filter((item) => item.assetId === location.id && (item.verified || item.id === shot.cameraViewId))
+                      .map((item) => ({ value: item.id, label: item.name })),
+                  ]}
+                />
               </Field>
               <Field label="Lado del eje">
-                <select className="select" value={shot.axisSide ?? ""} onChange={(e) => set({ axisSide: (e.target.value || null) as Shot["axisSide"] })}>
-                  <option value="">Sin fijar</option><option value="A">Lado A</option><option value="B">Lado B</option><option value="on-axis">Sobre el eje</option>
-                </select>
+                <Picker
+                  value={shot.axisSide ?? ""}
+                  onChange={(value) => set({ axisSide: (value || null) as Shot["axisSide"] })}
+                  label="Lado del eje"
+                  options={[
+                    { value: "", label: "Sin fijar" },
+                    { value: "A", label: "Lado A" },
+                    { value: "B", label: "Lado B" },
+                    { value: "on-axis", label: "Sobre el eje" },
+                  ]}
+                />
               </Field>
               {shot.axisSide && <Field label="Motivo del cambio de eje"><Input value={shot.axisReason ?? ""} onCommit={(axisReason) => set({ axisReason })} /></Field>}
             </>
@@ -543,18 +569,22 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
               const inherited = ctx.continuity?.before[asset.id]?.appearance;
               const options = project.visualVariants?.filter((entry) => entry.assetId === asset.id) ?? [];
               return <Field key={asset.id} label={"Aspecto de " + asset.name}>
-                <select className="select" value={event?.next ?? (event ? "canonical" : "inherit")} onChange={(e) => {
-                  const value = e.target.value;
-                  const previous = (shot.stateEvents ?? []).filter((entry) => !(entry.entityId === asset.id && entry.field === "appearance" && entry.beat === "before"));
-                  set({ stateEvents: value === "inherit" ? previous : [...previous, {
-                    entityId: asset.id, field: "appearance", beat: "before", next: value === "canonical" ? null : value,
-                    evidence: "Decisión de apariencia en el plano «" + shot.title + "».",
-                  }] });
-                }}>
-                  <option value="inherit">Heredar {options.find((entry) => entry.id === inherited)?.name ?? "aspecto anterior"}</option>
-                  <option value="canonical">Volver a la referencia canónica</option>
-                  {options.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}{entry.approved ? "" : " · por revisar"}</option>)}
-                </select>
+                <Picker
+                  value={event?.next ?? (event ? "canonical" : "inherit")}
+                  onChange={(value) => {
+                    const previous = (shot.stateEvents ?? []).filter((entry) => !(entry.entityId === asset.id && entry.field === "appearance" && entry.beat === "before"));
+                    set({ stateEvents: value === "inherit" ? previous : [...previous, {
+                      entityId: asset.id, field: "appearance", beat: "before", next: value === "canonical" ? null : value,
+                      evidence: "Decisión de apariencia en el plano «" + shot.title + "».",
+                    }] });
+                  }}
+                  label={"Aspecto de " + asset.name}
+                  options={[
+                    { value: "inherit", label: `Heredar ${options.find((entry) => entry.id === inherited)?.name ?? "aspecto anterior"}` },
+                    { value: "canonical", label: "Volver a la referencia canónica" },
+                    ...options.map((entry) => ({ value: entry.id, label: `${entry.name}${entry.approved ? "" : " · por revisar"}` })),
+                  ]}
+                />
               </Field>;
             })}
             {moving.map((p) => (
@@ -581,16 +611,17 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
 
         <Disclosure title="Notas y referencia de edición" peek={shot.notes || "Sin notas"} open={open === "notes"} onToggle={() => toggle("notes")}>
           <Field label="Partir del fotograma de otro plano" hint="Mismo lugar al píxel; solo cambia lo que digas.">
-            <select className="select" value={shot.editOf ?? ""} onChange={(e) => set({ editOf: e.target.value || null })}>
-              <option value="">No, fotograma nuevo</option>
-              {project.shots
-                .filter((s) => s.id !== shot.id && s.keyframe?.mediaId)
-                .map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {pad(project.shots.indexOf(s) + 1)} · {s.title}
-                  </option>
-                ))}
-            </select>
+            <Picker
+              value={shot.editOf ?? ""}
+              onChange={(value) => set({ editOf: value || null })}
+              label="Partir del fotograma de otro plano"
+              options={[
+                { value: "", label: "No, fotograma nuevo" },
+                ...project.shots
+                  .filter((s) => s.id !== shot.id && s.keyframe?.mediaId)
+                  .map((s) => ({ value: s.id, label: `${pad(project.shots.indexOf(s) + 1)} · ${s.title}` })),
+              ]}
+            />
           </Field>
           <Field label={shot.editOf ? "Qué cambia" : "Notas para el modelo"} hint="En inglés. Con @ puedes traer un plano o material como referencia extra.">
             <MentionTextArea value={shot.notes} onCommit={(v) => setText("notes", v)} items={mentionables} ariaLabel={shot.editOf ? "Qué cambia" : "Notas para el modelo"} />
@@ -622,14 +653,15 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
           open={open === "prompt"}
           onToggle={() => toggle("prompt")}
         >
-          <Field label="Modelo">          <select className="select select--sm" style={{ width: "100%" }} value={model} onChange={(e) => setModels((m) => ({ ...m, [view]: e.target.value }))} aria-label="Modelo">
-            {(view !== "video" ? IMAGE_MODELS : VIDEO_MODELS).map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-          </Field>
+          <div className="field">
+            <span className="label">Modelo</span>
+            <Picker
+              value={model}
+              onChange={(value) => setModels((m) => ({ ...m, [view]: value }))}
+              label="Modelo"
+              options={(view !== "video" ? IMAGE_MODELS : VIDEO_MODELS).map((m) => ({ value: m.id, label: m.label, hint: m.bestFor }))}
+            />
+          </div>
           {"error" in compiled ? (
             <span className="hint">{compiled.error}</span>
           ) : (
@@ -651,17 +683,16 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
         ) : null}
         <div className="stack-s">
           {view === "video" && shot.keyframe?.mediaId && (
-            <select
-              className="select select--sm"
-              style={{ width: "100%" }}
+            <Picker
               value={shot.fromKeyframe === false ? "refs" : "keyframe"}
-              onChange={(e) => set({ fromKeyframe: e.target.value === "keyframe" })}
-              aria-label="Desde dónde se anima"
-              title="Lo recomendado es animar desde el fotograma: así el lugar no cambia entre planos (ley 6)"
-            >
-              <option value="keyframe">Animar desde el fotograma</option>
-              <option value="refs">Animar sin fotograma, solo con referencias</option>
-            </select>
+              onChange={(value) => set({ fromKeyframe: value === "keyframe" })}
+              label="Desde dónde se anima"
+              size="sm"
+              options={[
+                { value: "keyframe", label: "Animar desde el fotograma" },
+                { value: "refs", label: "Animar sin fotograma, solo con referencias" },
+              ]}
+            />
           )}
           {view === "video" && !shot.keyframe?.mediaId && <span className="hint">Inicio del clip · referencias y texto</span>}
           <span className="hint">{(view === "video" ? videoModel(model) : imageModel(model))?.label}{!models[view] && view !== "video" ? " · " + recommendation.reason : ""}</span>
@@ -679,10 +710,30 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
           <p>{quote.title} · {quote.modelLabel} · {money(quote.cost)}</p>
           <p className="hint">{quote.refs.length} imágenes · {quote.refAudios.length} audios · {quote.refVideos.length} vídeos de referencia{quote.startFrame ? " · fotograma inicial" : ""}</p>
           <Issues issues={quote.issues} />
-          <details><summary>Prompt y referencias</summary>
-            <ol>{quote.refs.map((ref, i) => <li key={i}><a href={mediaUrl(ref.mediaId)} target="_blank" rel="noreferrer">Imagen {i + 1}</a> · {ref.scope}</li>)}</ol>
-            <textarea className="textarea textarea--mono" value={quote.prompt} readOnly rows={8} aria-label="Prompt cotizado" />
-          </details>
+          <NativeDisclosure
+            title="Prompt y referencias"
+            peek={`${quote.modelLabel} · ${aspectLabel(project.settings.aspect)} · ${quote.refs.length} img.`}
+            className="disc--box"
+          >
+            <TechFacts rows={[
+              { label: "Modelo", value: quote.modelLabel },
+              { label: "Proporción", value: aspectLabel(project.settings.aspect) },
+              { label: "Referencias", value: `${quote.refs.length} · ${quote.refAudios.length} audio(s) · ${quote.refVideos.length} vídeo(s)` },
+              { label: "Coste estimado", value: money(quote.cost) },
+            ]} />
+            <div className="field">
+              <span className="label">Referencias adjuntas, en orden</span>
+              <RefThumbs ids={quote.refs.map((ref) => ref.mediaId)} />
+              {quote.refs.length > 0 && <ol>{quote.refs.map((ref, i) => <li key={i}><a href={mediaUrl(ref.mediaId)} target="_blank" rel="noreferrer">Imagen {i + 1}</a> · {ref.scope}</li>)}</ol>}
+            </div>
+            <div className="field">
+              <span className="label">
+                <span>Prompt cotizado</span>
+                <Copy text={quote.prompt} />
+              </span>
+              <textarea className="textarea textarea--mono" value={quote.prompt} readOnly rows={8} aria-label="Prompt cotizado" />
+            </div>
+          </NativeDisclosure>
         </div>}
       </Modal>
     </>
@@ -702,15 +753,24 @@ function FrameReview({ shot, generationId, open, onToggle, onChange, onRepair }:
     <Disclosure title="Revisión de continuidad" peek={failed ? failed + " discrepancias" : reviewed + "/" + REVIEW_FACTS.length + " revisados"} open={open} onToggle={onToggle}>
       {REVIEW_FACTS.map((fact) => (
         <Field key={fact} label={FACT_LABELS[fact]}>
-          <select className="select select--sm" value={review.checks[fact] ?? ""} onChange={(e) => {
-            const checks = { ...review.checks };
-            if (e.target.value) checks[fact] = e.target.value as ReviewStatus;
-            else delete checks[fact];
-            onChange({ ...review, checks });
-          }}>
-            <option value="">Pendiente</option><option value="pass">Correcto</option><option value="fail">Discrepancia</option>
-            <option value="unknown">Indeterminado</option><option value="not-visible">Fuera de cuadro</option>
-          </select>
+          <Picker
+            value={review.checks[fact] ?? ""}
+            onChange={(value) => {
+              const checks = { ...review.checks };
+              if (value) checks[fact] = value as ReviewStatus;
+              else delete checks[fact];
+              onChange({ ...review, checks });
+            }}
+            label={FACT_LABELS[fact]}
+            size="sm"
+            options={[
+              { value: "", label: "Pendiente" },
+              { value: "pass", label: "Correcto" },
+              { value: "fail", label: "Discrepancia" },
+              { value: "unknown", label: "Indeterminado" },
+              { value: "not-visible", label: "Fuera de cuadro" },
+            ]}
+          />
         </Field>
       ))}
       <Field label="Evidencia u observación"><TextArea value={review.notes ?? ""} onCommit={(notes) => onChange({ ...review, notes })} rows={2} /></Field>
@@ -743,13 +803,13 @@ function Dialogue({ shot, speakers, set }: { shot: Shot; speakers: Asset[]; set:
       {shot.dialogue.map((d, i) => (
         <div key={i} className="stack-s">
           <div className="row">
-            <select className="select select--sm" value={d.assetId} onChange={(e) => setLine(i, { assetId: e.target.value })} aria-label="Quién habla">
-              {speakers.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
+            <Picker
+              value={d.assetId}
+              onChange={(value) => setLine(i, { assetId: value })}
+              label="Quién habla"
+              size="sm"
+              options={speakers.map((s) => ({ value: s.id, label: s.name }))}
+            />
             <span className="spacer" />
             <button className="btn btn--sm" onClick={() => read(i)} disabled={!d.line.trim() || busy !== null} title="Leer con la voz del personaje">
               {busy === i ? <span className="spinner" /> : <Icon name="mic" size={13} />} {d.audioMediaId ? "Repetir voz" : "Voz"}
@@ -883,6 +943,7 @@ function PromptDetail({ compiled, shot, view, model, override, setOverride, read
           </>
         )}
       </div>
+      <PromptOrigin trace={compiled.trace} />
     </>
   );
 }

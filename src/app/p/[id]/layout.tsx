@@ -13,7 +13,7 @@ function Frame({ children }: { children: React.ReactNode }) {
       <Rail project={project} />
       <main className="main">{children}</main>
       {a.open && (
-        <Drawer title="Asistente" onClose={() => a.setOpen(false)}>
+        <Drawer title="Asistente" onClose={() => a.setOpen(false)} wide>
           <AssistantPanel />
         </Drawer>
       )}
