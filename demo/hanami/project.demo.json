@@ -1,0 +1,1376 @@
+{
+  "project": {
+    "id": "prj_4790b67dbcdd",
+    "name": "HANAMI · Demo",
+    "script": "HANAMI\nCorto de terror · 1 minuto y medio\n\nEXT. PASEO DEL CANAL, FESTIVAL DE LOS CEREZOS — NOCHE (23:40)\n\nUn paseo de piedra recto junto a un canal, en un barrio antiguo de Kioto. Cerezos en flor a ambos lados. Una fila de farolillos de papel cuelga de un cable sobre el lado del canal. Los puestos de comida ya han bajado la persiana. Al fondo, a 120 metros, un torii bermellón; a su derecha, un bosque oscuro de cedros.\n\nLUCÍA (impermeable amarillo, cámara instantánea al cuello), DANI (chaqueta vaquera negra, toalla roja del festival al cuello) y MARTA (yukata índigo con flores blancas) caminan hacia el torii, charlando y riendo. Ya no queda nadie.\n\nDANI\nOs lo juro, el pulpo se ha movido en el plato.\n\nMARTA\n(riendo)\n¡Qué asco, Dani!\n\nLucía se adelanta y se da la vuelta con la cámara.\n\nLUCÍA\n¡Esperad, esperad, que os hago una foto!\n\nDani y Marta posan abrazados. Dani pone una cara absurda.\n\nLUCÍA\nJuntitos… tres, dos…\n\nEl flash los ciega.\n\nDANI\n(riendo)\n¡Ay, joder, que me he quedado ciego!\n\nMARTA\n¡Avisa, tía!\n\nLa cámara escupe la foto. Lucía la agita en el aire para revelarla y los tres se juntan a mirarla.\n\nLUCÍA\nEspera, que sale… sale…\n\nEn la foto: Dani y Marta, riendo. Y detrás, entre dos cerezos, un ciervo de metal negro con la cara de porcelana blanca, mirando a cámara. Las sonrisas se apagan.\n\nDANI\n¿Qué es eso?\n\nMarta mira hacia atrás, por encima del hombro. Entre los troncos no hay nada.\n\nMARTA\n(en un susurro)\nAhí no hay nada.\n\nSe vuelven. El ciervo ya está en mitad del paseo, a ocho metros, bajo los farolillos. Ladea la cabeza con dos chasquidos, arrastra una pezuña. Torpe. Inofensivo.\n\nMARTA\n¡Ay, qué mono!\n\nEl ciervo inclina la cabeza en una reverencia lenta, a golpes de servo.\n\nDANI\n(medio riendo)\nEs como en Nara. Hay que devolver el saludo.\n\nDani se inclina. Luego da un paso y alarga la mano hacia la cabeza de porcelana.\n\nLUCÍA\nDani… no lo toques.\n\nLa cabeza sube de golpe. La cara se abre por la costura como dos puertas: dentro, un anillo de cuchillas de cromo que empieza a girar. En ese instante todos los farolillos se apagan a la vez.\n\nLUCÍA\n¡Corred!\n\nCorren. Detrás de los puestos, entre los troncos, desde el borde del canal, se levantan más caras blancas. Siete ciervos. Marta pierde una geta; Dani tira de ella.\n\nDel bosque junto al torii salta un zorro gigante de acero. Aterriza delante de ellos y la piedra se agrieta. Despliega nueve colas segmentadas. Sus ojos, dos farolillos, se encienden en rojo. Están atrapados.\n\nLUCÍA\n(en un susurro)\nNo mires. Dispara.\n\nLucía levanta la cámara hacia el zorro y dispara el flash.\n\nBLANCO. El sonido de la cámara escupiendo una foto.",
+    "bible": {
+      "logline": "Tres amigos se quedan los últimos en el festival nocturno de los cerezos y descubren que los ciervos de metal que hacen reverencias no saludan: eligen.",
+      "look": "Cinematic night horror, Japanese urban folklore, shot handheld throughout: one camera operator on foot, with small natural sway and breathing, reframing with the action and running with the characters when they run; never locked off, never a gimbal glide. Captured with a large-format anamorphic cinema look: oval bokeh from distant lanterns, soft frame-edge falloff, gentle horizontal flare only from visible lantern bulbs. Color-negative motion-picture film rendition with fine grain heaviest in the lifted shadows. Deep but lifted blacks, highlights rolling off softly; high micro contrast with razor texture in wet stone, cherry bark, lacquered metal, cracked porcelain and cotton fabric. A real photographic frame from a real camera on a real location — no CGI look, no plastic surfaces, no glossy AI sheen, no HDR overprocessing.",
+      "light": "Night, 23:40, clear sky, no rain. Moonlight from high behind the torii, a desaturated steel blue, never electric blue. Far beyond the torii, a few distant sodium street lamps glow dim orange and the low sky carries a faint warm city glow. The stone is damp and holds soft reflections. Low-key exposure like real night film photography: deep shadows, faces still readable. Colour: blue-black night, pale pink-white blossom, small warm practicals.",
+      "geography": "One straight stone promenade, 6 m wide and 120 m long, measured from the three friends' starting point (0 m) toward the vermilion torii at the far end (120 m). In the master view, looking down the promenade toward the torii: the canal runs along the LEFT, its water 1 m below a low granite edge; the lantern cable hangs over that left edge; the shuttered wooden food stalls stand in a row along the RIGHT. Cherry trees line both edges, one every 6 m, their canopies meeting overhead. The torii is 6 m tall, with a top crossbeam 7 m wide. Just right of the torii, behind the last stall, a dense grove of tall dark cedars rises 15 m, black against the moonlit sky; nothing in it can be seen until it moves. In the reverse view everything mirrors: canal and lanterns on the RIGHT, stalls on the LEFT, the moonlit torii behind camera.",
+      "rules": [
+        "Screen order in the master view, looking toward the torii: the woman in the yellow raincoat nearest the canal (left), the man in the black denim jacket in the middle, the woman in the indigo yukata nearest the stalls (right); they never swap sides. They move as a loose group at different depths and overlap, never lined up in a row.",
+        "Exactly one machine deer, then exactly seven identical ones once the others emerge as the friends run. Exactly one steel fox, never visible until it leaps out of the cedar grove beside the torii.",
+        "The machines move with mechanical precision: each step lands with a dry servo click; every move is stepped, never fluid like a real animal. At rest the first deer looks clumsy and harmless (a stiff head tilt, a shuffled hoof) until its face splits. They never run on two legs, never fly, never make animal sounds.",
+        "The paper lanterns are either all lit or all dark. They go dark all at once, in a single instant, never one by one, and never light again.",
+        "The instant camera ejects square instant photos from its front slot; it is the only camera in the film.",
+        "Petals fall only from the trees, slowly, a few at a time; they never swirl unless a body passes through them.",
+        "Audio is diegetic only: footsteps on stone, canal water, wind in the blossoms, servo clicks, camera shutter. No music in the clips."
+      ],
+      "forbidden": [
+        "No characters, kanji or letters on the lanterns, the stalls or the torii",
+        "No blood and no gore",
+        "No cute or cartoon robots",
+        "No fog, smoke or drifting particles other than falling petals",
+        "No other people on the promenade",
+        "No lit stall interiors",
+        "No tripods, light stands, film crew or camera equipment anywhere in frame"
+      ],
+      "lightStates": [
+        {
+          "name": "lanterns on",
+          "light": "One row of plain cream paper lanterns hangs on a cable 3 m above the canal edge, one lantern every 4 m; each glows warm amber (about 2200K) and lights the blossoms from below and anyone on the promenade from frame-left in the master view. About 10% of the frame is warm amber lantern light."
+        },
+        {
+          "name": "lanterns off",
+          "light": "Every paper lantern over the canal is dark. The moonlight from behind rims hair, antlers and blossoms; faces sit in cool shadow, lifted just enough by the faint warm city glow and the far sodium street lamps beyond the torii to stay readable. The dark lanterns still show as pale paper shapes. No warm light near the friends except the two lantern eyes of the steel fox when it is in frame."
+        },
+        {
+          "name": "lanterns going out",
+          "light": "At the first instant every paper lantern over the canal glows warm amber (about 2200K), one every 4 m on the cable 3 m above the canal edge. At the moment the action names, every lantern goes dark in the same instant, all at once, with one dull electrical clunk, never one by one; from then on only the steel-blue moonlight from behind the torii and the faint far city glow remain, rimming hair, antlers and blossoms.",
+          "transition": true
+        }
+      ]
+    },
+    "assetIds": [
+      "ast_8d3a73f37662",
+      "ast_563c0e399487",
+      "ast_e3bfeac67afe",
+      "ast_1b4af01770cd",
+      "ast_e25862653fa3",
+      "ast_d4460145ce9f",
+      "ast_f91c142e91e7"
+    ],
+    "shots": [
+      {
+        "id": "shot_a12915f74e4b",
+        "slug": "el-paseo",
+        "title": "El paseo",
+        "size": "PG",
+        "description": "Los tres caminan hacia el torii charlando y riendo. Lucía se adelanta: «¡Esperad, que os hago una foto!».",
+        "action": "The three friends walk toward the torii in a loose group at different depths. @dani, in the middle, tells a story with big open-hand gestures; @marta, nearest the stalls, laughs and shoves his shoulder; @lucia, nearest the canal, walks a step ahead and turns half back to listen, grinning. Mid-conversation, relaxed: @dani finishes his story with a shrug, @marta doubles over laughing and covers her mouth with the back of her wrist, @lucia laughs with her head thrown back. Their steps fall out of sync, petals drifting past. @lucia stops, steps out in front of the others, turns to face them and lifts the instant camera from her chest with both hands, eyes bright.",
+        "camera": "Handheld, chest height, following 3 m behind the group on the stalls side of the promenade, at walking pace, looking toward the torii, the stalls passing soft on the right edge.",
+        "lens": "35mm",
+        "duration": 12,
+        "assetIds": [
+          "ast_8d3a73f37662",
+          "ast_563c0e399487",
+          "ast_e3bfeac67afe",
+          "ast_1b4af01770cd",
+          "ast_f91c142e91e7"
+        ],
+        "view": "master",
+        "propStates": {},
+        "dialogue": [
+          {
+            "assetId": "ast_563c0e399487",
+            "line": "Os lo juro, el pulpo se ha movido en el plato.",
+            "delivery": "at the start, mock-serious, telling a story to his friends",
+            "audioMediaId": "med_821a75905862"
+          },
+          {
+            "assetId": "ast_e3bfeac67afe",
+            "line": "¡Qué asco, tío!",
+            "delivery": "laughing through it, at about 5 s",
+            "audioMediaId": "med_28d9ca5e704f"
+          },
+          {
+            "assetId": "ast_8d3a73f37662",
+            "line": "¡Esperad, esperad, que os hago una foto!",
+            "delivery": "bright, quick, in the last shot, to her two friends",
+            "audioMediaId": "med_937bbf7142d6"
+          }
+        ],
+        "notes": "",
+        "keyframeVersions": [],
+        "videoVersions": [
+          {
+            "id": "gen_cd68917e746c",
+            "kind": "video",
+            "provider": "upload",
+            "model": "subida manual",
+            "prompt": "",
+            "refs": [],
+            "params": {},
+            "status": "done",
+            "mediaId": "med_d5b7598dab18",
+            "cost": null,
+            "createdAt": "2026-12-18T19:24:09.707Z",
+            "finishedAt": "2026-12-18T19:24:09.707Z"
+          }
+        ],
+        "approved": false,
+        "lightState": "lanterns on",
+        "fromKeyframe": false,
+        "cuts": [
+          {
+            "size": "PG",
+            "camera": "Handheld, chest height, following 3 m behind the group on the stalls side of the promenade, at walking pace, looking toward the torii, the stalls passing soft on the right edge.",
+            "lens": "35mm",
+            "duration": 5,
+            "action": "The three friends walk toward the torii in a loose group at different depths. @dani, in the middle, tells a story with big open-hand gestures; @marta, nearest the stalls, laughs and shoves his shoulder; @lucia, nearest the canal, walks a step ahead and turns half back to listen, grinning."
+          },
+          {
+            "size": "PM",
+            "camera": "Handheld, from the stalls side of the promenade, 2 m from them, walking alongside them at their pace, looking across them toward the canal; their faces in three-quarter profile, the lanterns soft behind them.",
+            "lens": "40mm",
+            "duration": 4,
+            "action": "Mid-conversation, relaxed: @dani finishes his story with a shrug, @marta doubles over laughing and covers her mouth with the back of her wrist, @lucia laughs with her head thrown back. Their steps fall out of sync, petals drifting past."
+          },
+          {
+            "size": "PMC",
+            "camera": "Handheld, in front of @lucia at her eye level, 1.5 m away, drifting back as she stops.",
+            "lens": "50mm",
+            "duration": 3,
+            "action": "@lucia stops, steps out in front of the others, turns to face them and lifts the instant camera from her chest with both hands, eyes bright."
+          }
+        ],
+        "video": {
+          "id": "gen_cd68917e746c",
+          "kind": "video",
+          "provider": "upload",
+          "model": "subida manual",
+          "prompt": "",
+          "refs": [],
+          "params": {},
+          "status": "done",
+          "mediaId": "med_d5b7598dab18",
+          "cost": null,
+          "createdAt": "2026-12-18T19:24:09.707Z",
+          "finishedAt": "2026-12-18T19:24:09.707Z"
+        }
+      },
+      {
+        "id": "shot_ff54ea09151f",
+        "slug": "el-flash",
+        "title": "El flash",
+        "size": "PM",
+        "description": "Dani y Marta posan abrazados. El flash los ciega; se ríen. La cámara escupe la foto.",
+        "action": "3 m away, @dani and @marta pose close together, his arm around her shoulders, their heads leaning in; @dani pulls a goofy face, @marta laughs and elbows him, then both hold still for the picture. Two cherry trunks stand behind them. A hard white flash pops from frame-left. @dani and @marta flinch and screw their eyes shut; @marta presses her forearm over her eyes and laughs, @dani stumbles half a step, blinking, laughing. With a mechanical whirr the cream instant camera pushes a square white-bordered photo out of its front slot; the hand of @lucia pulls it free. The photo is still blank grey.",
+        "camera": "Handheld, over the right shoulder of @lucia: her yellow shoulder and the back of her black bob soft in the near foreground, the camera raised to her face; she and the camera look back along the promenade.",
+        "lens": "40mm",
+        "duration": 10,
+        "assetIds": [
+          "ast_8d3a73f37662",
+          "ast_563c0e399487",
+          "ast_e3bfeac67afe",
+          "ast_1b4af01770cd",
+          "ast_f91c142e91e7"
+        ],
+        "view": "reverse",
+        "propStates": {},
+        "dialogue": [
+          {
+            "assetId": "ast_8d3a73f37662",
+            "line": "Juntitos… tres, dos…",
+            "delivery": "playful, during the first shot, behind the camera",
+            "audioMediaId": "med_74c502096a9e"
+          },
+          {
+            "assetId": "ast_563c0e399487",
+            "line": "¡Ay, joder, que me he quedado ciego!",
+            "delivery": "laughing, blinking, right after the flash",
+            "audioMediaId": "med_2c0f8da6b533"
+          },
+          {
+            "assetId": "ast_e3bfeac67afe",
+            "line": "¡Avisa, tía!",
+            "delivery": "laughing, eyes still covered, just after him",
+            "audioMediaId": "med_817ccdea8b21"
+          }
+        ],
+        "notes": "",
+        "keyframeVersions": [],
+        "videoVersions": [
+          {
+            "id": "gen_a77bf8fb4190",
+            "kind": "video",
+            "provider": "upload",
+            "model": "subida manual",
+            "prompt": "",
+            "refs": [],
+            "params": {},
+            "status": "done",
+            "mediaId": "med_07c887f9322d",
+            "cost": null,
+            "createdAt": "2026-12-18T19:37:52.180Z",
+            "finishedAt": "2026-12-18T19:37:52.180Z"
+          }
+        ],
+        "approved": false,
+        "lightState": "lanterns on",
+        "fromKeyframe": false,
+        "cuts": [
+          {
+            "size": "PM",
+            "camera": "Handheld, over the right shoulder of @lucia: her yellow shoulder and the back of her black bob soft in the near foreground, the camera raised to her face; she and the camera look back along the promenade.",
+            "lens": "40mm",
+            "duration": 4,
+            "action": "3 m away, @dani and @marta pose close together, his arm around her shoulders, their heads leaning in; @dani pulls a goofy face, @marta laughs and elbows him, then both hold still for the picture. Two cherry trunks stand behind them."
+          },
+          {
+            "size": "PMC",
+            "camera": "Handheld, from just beside @lucia at her shoulder height, close on the two posing.",
+            "lens": "50mm",
+            "duration": 3,
+            "action": "A hard white flash pops from frame-left. @dani and @marta flinch and screw their eyes shut; @marta presses her forearm over her eyes and laughs, @dani stumbles half a step, blinking, laughing."
+          },
+          {
+            "size": "INSERTO",
+            "camera": "Handheld, close on the front of the instant camera held at chest height.",
+            "lens": "85mm",
+            "duration": 3,
+            "action": "With a mechanical whirr the cream instant camera pushes a square white-bordered photo out of its front slot; the hand of @lucia pulls it free. The photo is still blank grey."
+          }
+        ],
+        "video": {
+          "id": "gen_a77bf8fb4190",
+          "kind": "video",
+          "provider": "upload",
+          "model": "subida manual",
+          "prompt": "",
+          "refs": [],
+          "params": {},
+          "status": "done",
+          "mediaId": "med_07c887f9322d",
+          "cost": null,
+          "createdAt": "2026-12-18T19:37:52.180Z",
+          "finishedAt": "2026-12-18T19:37:52.180Z"
+        }
+      },
+      {
+        "id": "shot_051ef374f35e",
+        "slug": "la-foto",
+        "title": "La foto",
+        "size": "PM",
+        "description": "Lucía agita la foto para revelarla. Los tres se juntan. En la foto, detrás de Dani y Marta, un ciervo. Marta mira hacia atrás: no hay nada.",
+        "action": "@lucia flaps the square photo in the air to develop it; @dani and @marta come up on either side and huddle shoulder to shoulder over it, still smiling, heads bowed toward the picture. The square photo fills most of the frame and develops from grey: @dani and @marta posing, flash-lit, and behind them, small, between two cherry trunks, the machine deer with its white porcelain face, looking straight at the lens. The smiles fade. @dani leans closer to the photo, frowning; @lucia stops breathing, the photo still in her hand. @marta turns her head slowly and looks BACK over her own shoulder, toward the trees where they posed, her eyes searching. Past her shoulder: the gap between the two trunks is empty, a few petals falling.",
+        "camera": "Handheld, at chest height, 2 m in front of the three, swaying slightly as they gather.",
+        "lens": "35mm",
+        "duration": 13,
+        "assetIds": [
+          "ast_8d3a73f37662",
+          "ast_563c0e399487",
+          "ast_e3bfeac67afe",
+          "ast_1b4af01770cd",
+          "ast_f91c142e91e7",
+          "ast_e25862653fa3"
+        ],
+        "view": "reverse",
+        "propStates": {
+          "ast_e25862653fa3": "Only inside the instant photo, small, between two trunks behind the two posing friends; never in person in the frame."
+        },
+        "dialogue": [
+          {
+            "assetId": "ast_8d3a73f37662",
+            "line": "Espera, que sale… sale…",
+            "delivery": "half-laughing, while flapping the photo",
+            "audioMediaId": "med_8f7cdd467ce1"
+          },
+          {
+            "assetId": "ast_563c0e399487",
+            "line": "¿Qué es eso?",
+            "delivery": "quiet, puzzled, a real question, in the third shot",
+            "audioMediaId": "med_2d35d50264d6"
+          },
+          {
+            "assetId": "ast_e3bfeac67afe",
+            "line": "Ahí no hay nada.",
+            "delivery": "barely above a whisper, after looking back, unsure",
+            "audioMediaId": "med_3abd7babcb0d"
+          }
+        ],
+        "notes": "",
+        "keyframeVersions": [],
+        "videoVersions": [
+          {
+            "id": "gen_b04d3dec2391",
+            "kind": "video",
+            "provider": "upload",
+            "model": "subida manual",
+            "prompt": "",
+            "refs": [],
+            "params": {},
+            "status": "done",
+            "mediaId": "med_124303995a80",
+            "cost": null,
+            "createdAt": "2026-12-18T20:01:33.603Z",
+            "finishedAt": "2026-12-18T20:01:33.603Z"
+          }
+        ],
+        "approved": false,
+        "lightState": "lanterns on",
+        "fromKeyframe": false,
+        "cuts": [
+          {
+            "size": "PM",
+            "camera": "Handheld, at chest height, 2 m in front of the three, swaying slightly as they gather.",
+            "lens": "35mm",
+            "duration": 4,
+            "action": "@lucia flaps the square photo in the air to develop it; @dani and @marta come up on either side and huddle shoulder to shoulder over it, still smiling, heads bowed toward the picture."
+          },
+          {
+            "size": "INSERTO",
+            "camera": "Handheld, close over their shoulders on the photo held at chest height.",
+            "lens": "85mm",
+            "duration": 3,
+            "action": "The square photo fills most of the frame and develops from grey: @dani and @marta posing, flash-lit, and behind them, small, between two cherry trunks, the machine deer with its white porcelain face, looking straight at the lens."
+          },
+          {
+            "size": "PMC",
+            "camera": "Handheld, on the three faces lit from below by the pale photo, close.",
+            "lens": "50mm",
+            "duration": 3,
+            "action": "The smiles fade. @dani leans closer to the photo, frowning; @lucia stops breathing, the photo still in her hand."
+          },
+          {
+            "size": "PP",
+            "camera": "Handheld, close on @marta, then drifting past her shoulder.",
+            "lens": "50mm",
+            "duration": 3,
+            "action": "@marta turns her head slowly and looks BACK over her own shoulder, toward the trees where they posed, her eyes searching. Past her shoulder: the gap between the two trunks is empty, a few petals falling."
+          }
+        ],
+        "video": {
+          "id": "gen_b04d3dec2391",
+          "kind": "video",
+          "provider": "upload",
+          "model": "subida manual",
+          "prompt": "",
+          "refs": [],
+          "params": {},
+          "status": "done",
+          "mediaId": "med_124303995a80",
+          "cost": null,
+          "createdAt": "2026-12-18T20:01:33.603Z",
+          "finishedAt": "2026-12-18T20:01:33.603Z"
+        }
+      },
+      {
+        "id": "shot_43210f1f53b2",
+        "slug": "como-en-nara",
+        "title": "Como en Nara",
+        "size": "PG",
+        "description": "Al volverse, el ciervo ya está en el paseo. Se mueve torpe, inofensivo. Bajan la guardia. Hace una reverencia; Dani se la devuelve y alarga la mano para acariciarlo.",
+        "action": "The three turn back toward the torii and freeze: @ciervo stands in the middle of the promenade 8 m ahead, under the lanterns, as if it had always been there. It tilts its head with two stiff clicks and shuffles one hoof, a little clumsy, a petal stuck on its antler. Their fear melts. @marta presses her hands together under her chin and smiles; @dani lets out a breath and laughs; @lucia relaxes her shoulders. @ciervo lowers its head in a slow bow, in stepped increments, servos clicking. @dani laughs and bows back, deep and theatrical, hands on his thighs. @dani straightens and steps forward, reaching one open hand toward the bowed porcelain head; @marta and @lucia stay a step behind, smiling.",
+        "camera": "Handheld, chest height, behind the three friends, looking toward the torii.",
+        "lens": "35mm",
+        "duration": 14,
+        "assetIds": [
+          "ast_8d3a73f37662",
+          "ast_563c0e399487",
+          "ast_e3bfeac67afe",
+          "ast_1b4af01770cd",
+          "ast_e25862653fa3"
+        ],
+        "view": "master",
+        "propStates": {},
+        "dialogue": [
+          {
+            "assetId": "ast_e3bfeac67afe",
+            "line": "¡Ay, qué mono!",
+            "delivery": "delighted, soft, in the second shot",
+            "audioMediaId": "med_88d560cd8680"
+          },
+          {
+            "assetId": "ast_563c0e399487",
+            "line": "Es como en Nara. Hay que devolver el saludo.",
+            "delivery": "half-laughing, low, a statement, to his friends, just before he bows",
+            "audioMediaId": "med_f3b6441907f1"
+          },
+          {
+            "assetId": "ast_8d3a73f37662",
+            "line": "Eh… no lo toques.",
+            "delivery": "gentle, half-smiling, as he reaches out",
+            "audioMediaId": "med_ec83d06690b4"
+          }
+        ],
+        "notes": "",
+        "keyframeVersions": [],
+        "videoVersions": [
+          {
+            "id": "gen_8178efb2ea6f",
+            "kind": "video",
+            "provider": "upload",
+            "model": "subida manual",
+            "prompt": "",
+            "refs": [],
+            "params": {},
+            "status": "done",
+            "mediaId": "med_af3c11a7f97d",
+            "cost": null,
+            "createdAt": "2026-12-18T19:37:52.320Z",
+            "finishedAt": "2026-12-18T19:37:52.320Z"
+          }
+        ],
+        "approved": false,
+        "lightState": "lanterns on",
+        "fromKeyframe": false,
+        "cuts": [
+          {
+            "size": "PG",
+            "camera": "Handheld, chest height, behind the three friends, looking toward the torii.",
+            "lens": "35mm",
+            "duration": 4,
+            "action": "The three turn back toward the torii and freeze: @ciervo stands in the middle of the promenade 8 m ahead, under the lanterns, as if it had always been there. It tilts its head with two stiff clicks and shuffles one hoof, a little clumsy, a petal stuck on its antler."
+          },
+          {
+            "size": "PMC",
+            "camera": "Handheld, low, at the deer's eye height, facing the three friends from 3 m.",
+            "lens": "50mm",
+            "duration": 3,
+            "action": "Their fear melts. @marta presses her hands together under her chin and smiles; @dani lets out a breath and laughs; @lucia relaxes her shoulders."
+          },
+          {
+            "size": "PM",
+            "camera": "Handheld, side-on from the canal edge, the deer on the right, the friends on the left.",
+            "lens": "40mm",
+            "duration": 4,
+            "action": "@ciervo lowers its head in a slow bow, in stepped increments, servos clicking. @dani laughs and bows back, deep and theatrical, hands on his thighs."
+          },
+          {
+            "size": "PM",
+            "camera": "Handheld, behind @dani's shoulder on the canal side, moving in with him.",
+            "lens": "40mm",
+            "duration": 3,
+            "action": "@dani straightens and steps forward, reaching one open hand toward the bowed porcelain head; @marta and @lucia stay a step behind, smiling."
+          }
+        ],
+        "video": {
+          "id": "gen_8178efb2ea6f",
+          "kind": "video",
+          "provider": "upload",
+          "model": "subida manual",
+          "prompt": "",
+          "refs": [],
+          "params": {},
+          "status": "done",
+          "mediaId": "med_af3c11a7f97d",
+          "cost": null,
+          "createdAt": "2026-12-18T19:37:52.320Z",
+          "finishedAt": "2026-12-18T19:37:52.320Z"
+        }
+      },
+      {
+        "id": "shot_b42909ee1ce3",
+        "slug": "las-cuchillas",
+        "title": "Las cuchillas",
+        "size": "PP",
+        "description": "La cabeza sube de golpe. La cara se abre: un anillo de cuchillas. Todos los farolillos se apagan a la vez. «¡Corred!».",
+        "action": "The porcelain head snaps up level in one hard click, stopping just short of the hand. The face splits along its central seam; the two porcelain halves swing open like doors and twelve curved chrome blades unfold outward on their brass hub and start to spin with a rising metallic whine. In that same instant every lantern goes dark at once with one dull electrical clunk; only moonlight remains, glinting on the blades. In moonlight, @dani yanks his hand back and stumbles backward into @marta; @lucia grabs @marta's sleeve and pulls, already turning to run.",
+        "camera": "Handheld, close on the bowed porcelain face from the side, the open hand of @dani entering the edge of frame 30 cm away.",
+        "lens": "65mm",
+        "duration": 9,
+        "assetIds": [
+          "ast_563c0e399487",
+          "ast_8d3a73f37662",
+          "ast_e3bfeac67afe",
+          "ast_1b4af01770cd",
+          "ast_e25862653fa3"
+        ],
+        "view": "master",
+        "propStates": {},
+        "dialogue": [
+          {
+            "assetId": "ast_8d3a73f37662",
+            "line": "¡Corred!",
+            "delivery": "a sharp, breathless shout, in the last shot",
+            "audioMediaId": "med_21f6d37c9094"
+          }
+        ],
+        "notes": "",
+        "keyframeVersions": [],
+        "videoVersions": [
+          {
+            "id": "gen_ebc593cd3b01",
+            "kind": "video",
+            "provider": "upload",
+            "model": "subida manual",
+            "prompt": "",
+            "refs": [],
+            "params": {},
+            "status": "done",
+            "mediaId": "med_c3fb938de8fb",
+            "cost": null,
+            "createdAt": "2026-12-18T19:47:02.167Z",
+            "finishedAt": "2026-12-18T19:47:02.167Z"
+          },
+          {
+            "id": "gen_4acb6739a2b6",
+            "kind": "video",
+            "provider": "upload",
+            "model": "subida manual",
+            "prompt": "",
+            "refs": [],
+            "params": {},
+            "status": "done",
+            "mediaId": "med_19f9c9f7be30",
+            "cost": null,
+            "createdAt": "2026-12-18T19:46:25.111Z",
+            "finishedAt": "2026-12-18T19:46:25.111Z"
+          }
+        ],
+        "approved": false,
+        "lightState": "lanterns going out",
+        "fromKeyframe": false,
+        "cuts": [
+          {
+            "size": "PP",
+            "camera": "Handheld, close on the bowed porcelain face from the side, the open hand of @dani entering the edge of frame 30 cm away.",
+            "lens": "65mm",
+            "duration": 3,
+            "action": "The porcelain head snaps up level in one hard click, stopping just short of the hand."
+          },
+          {
+            "size": "PP",
+            "camera": "Handheld, close and frontal on the deer's face, a small jolt as it opens.",
+            "lens": "65mm",
+            "duration": 3,
+            "action": "The face splits along its central seam; the two porcelain halves swing open like doors and twelve curved chrome blades unfold outward on their brass hub and start to spin with a rising metallic whine. In that same instant every lantern goes dark at once with one dull electrical clunk; only moonlight remains, glinting on the blades."
+          },
+          {
+            "size": "PM",
+            "camera": "Handheld, behind the deer's shoulder looking at the friends, shaking as it steps back.",
+            "lens": "35mm",
+            "duration": 3,
+            "action": "In moonlight, @dani yanks his hand back and stumbles backward into @marta; @lucia grabs @marta's sleeve and pulls, already turning to run."
+          }
+        ],
+        "video": {
+          "id": "gen_ebc593cd3b01",
+          "kind": "video",
+          "provider": "upload",
+          "model": "subida manual",
+          "prompt": "",
+          "refs": [],
+          "params": {},
+          "status": "done",
+          "mediaId": "med_c3fb938de8fb",
+          "cost": null,
+          "createdAt": "2026-12-18T19:47:02.167Z",
+          "finishedAt": "2026-12-18T19:47:02.167Z"
+        }
+      },
+      {
+        "id": "shot_c8273709d6b2",
+        "slug": "corred",
+        "title": "Corred",
+        "size": "PM",
+        "description": "Corren. En el contraplano, más ciervos salen de detrás de los puestos y de todas partes.",
+        "action": "The three sprint toward camera in a ragged group, breathing hard; behind them the open-faced deer clatters after them in stiff, jerky strides, blades spinning. White porcelain faces rise everywhere: one deer lifts its head from behind a stall shutter on the left, another steps out between two cherry trunks, another climbs up over the canal edge on the right, others further back: seven in all, at different depths, each joining the chase in stepped strides. @marta loses one wooden sandal on the stone and stumbles; @dani grabs her wrist and hauls her on; @lucia glances back over her shoulder, wide-eyed, and keeps running.",
+        "camera": "Handheld, running backward 3 m in front of the three as they sprint toward the lens, low and shaking with each stride.",
+        "lens": "28mm",
+        "duration": 12,
+        "assetIds": [
+          "ast_8d3a73f37662",
+          "ast_563c0e399487",
+          "ast_e3bfeac67afe",
+          "ast_1b4af01770cd",
+          "ast_e25862653fa3"
+        ],
+        "view": "reverse",
+        "propStates": {
+          "ast_e25862653fa3": "One machine deer at first, chasing in stiff stepped strides; from the second shot six more identical machine deer emerge: seven in total."
+        },
+        "dialogue": [],
+        "notes": "",
+        "keyframeVersions": [],
+        "videoVersions": [
+          {
+            "id": "gen_2fed8e60266a",
+            "kind": "video",
+            "provider": "upload",
+            "model": "subida manual",
+            "prompt": "",
+            "refs": [],
+            "params": {},
+            "status": "done",
+            "mediaId": "med_1c7d75cb02a4",
+            "cost": null,
+            "createdAt": "2026-12-18T19:42:10.310Z",
+            "finishedAt": "2026-12-18T19:42:10.310Z"
+          }
+        ],
+        "approved": false,
+        "lightState": "lanterns off",
+        "fromKeyframe": false,
+        "cuts": [
+          {
+            "size": "PM",
+            "camera": "Handheld, running backward 3 m in front of the three as they sprint toward the lens, low and shaking with each stride.",
+            "lens": "28mm",
+            "duration": 4,
+            "action": "The three sprint toward camera in a ragged group, breathing hard; behind them the open-faced deer clatters after them in stiff, jerky strides, blades spinning."
+          },
+          {
+            "size": "PG",
+            "camera": "Handheld, at head height, looking back along the promenade from just behind the running friends.",
+            "lens": "35mm",
+            "duration": 4,
+            "action": "White porcelain faces rise everywhere: one deer lifts its head from behind a stall shutter on the left, another steps out between two cherry trunks, another climbs up over the canal edge on the right, others further back: seven in all, at different depths, each joining the chase in stepped strides."
+          },
+          {
+            "size": "PMC",
+            "camera": "Handheld, running beside them, close, chaotic.",
+            "lens": "40mm",
+            "duration": 4,
+            "action": "@marta loses one wooden sandal on the stone and stumbles; @dani grabs her wrist and hauls her on; @lucia glances back over her shoulder, wide-eyed, and keeps running."
+          }
+        ],
+        "video": {
+          "id": "gen_2fed8e60266a",
+          "kind": "video",
+          "provider": "upload",
+          "model": "subida manual",
+          "prompt": "",
+          "refs": [],
+          "params": {},
+          "status": "done",
+          "mediaId": "med_1c7d75cb02a4",
+          "cost": null,
+          "createdAt": "2026-12-18T19:42:10.310Z",
+          "finishedAt": "2026-12-18T19:42:10.310Z"
+        }
+      },
+      {
+        "id": "shot_aa422168a672",
+        "slug": "el-zorro",
+        "title": "El zorro",
+        "size": "PG",
+        "description": "Del bosque junto al torii salta un zorro gigante de acero. Aterriza delante de ellos. Nueve colas, ojos rojos. Atrapados.",
+        "action": "@lucia, @dani and @marta run toward the torii, @lucia nearest the canal a stride ahead. On the torii's right the dark cedar grove shakes; branches burst and @kitsune leaps out of the trees in one long arc across the moonlight, its nine tails trailing behind it. Two huge steel forepaws slam down on the stone; a crack runs through it and fallen petals blow flat. The white trainers of @lucia, the black boots of @dani and one bare white tabi sock of @marta skid to a stop at the edge of frame. @kitsune rises to its full height between the friends and the torii, the nine tails fanning open behind it like a wall; its two lantern eyes light deep red. @marta grabs @dani's arm, @dani steps back half in front of her, @lucia stands frozen, chest heaving, one hand closing on the camera at her chest.",
+        "camera": "Handheld, running behind the three, looking toward the torii 25 m ahead.",
+        "lens": "28mm",
+        "duration": 11,
+        "assetIds": [
+          "ast_8d3a73f37662",
+          "ast_563c0e399487",
+          "ast_e3bfeac67afe",
+          "ast_1b4af01770cd",
+          "ast_d4460145ce9f"
+        ],
+        "view": "master",
+        "propStates": {},
+        "dialogue": [],
+        "notes": "",
+        "keyframeVersions": [],
+        "videoVersions": [
+          {
+            "id": "gen_ad133151f531",
+            "kind": "video",
+            "provider": "upload",
+            "model": "subida manual",
+            "prompt": "",
+            "refs": [],
+            "params": {},
+            "status": "done",
+            "mediaId": "med_b8d7561c00a7",
+            "cost": null,
+            "createdAt": "2026-12-18T19:47:02.326Z",
+            "finishedAt": "2026-12-18T19:47:02.326Z"
+          }
+        ],
+        "approved": false,
+        "lightState": "lanterns off",
+        "fromKeyframe": false,
+        "cuts": [
+          {
+            "size": "PG",
+            "camera": "Handheld, running behind the three, looking toward the torii 25 m ahead.",
+            "lens": "28mm",
+            "duration": 4,
+            "action": "@lucia, @dani and @marta run toward the torii, @lucia nearest the canal a stride ahead. On the torii's right the dark cedar grove shakes; branches burst and @kitsune leaps out of the trees in one long arc across the moonlight, its nine tails trailing behind it."
+          },
+          {
+            "size": "PD",
+            "camera": "Handheld, very low, almost on the stone, in front of the torii.",
+            "lens": "35mm",
+            "duration": 3,
+            "action": "Two huge steel forepaws slam down on the stone; a crack runs through it and fallen petals blow flat. The white trainers of @lucia, the black boots of @dani and one bare white tabi sock of @marta skid to a stop at the edge of frame."
+          },
+          {
+            "size": "PG",
+            "camera": "Handheld, low behind the three friends, tilting up.",
+            "lens": "24mm",
+            "duration": 4,
+            "action": "@kitsune rises to its full height between the friends and the torii, the nine tails fanning open behind it like a wall; its two lantern eyes light deep red. @marta grabs @dani's arm, @dani steps back half in front of her, @lucia stands frozen, chest heaving, one hand closing on the camera at her chest."
+          }
+        ],
+        "video": {
+          "id": "gen_ad133151f531",
+          "kind": "video",
+          "provider": "upload",
+          "model": "subida manual",
+          "prompt": "",
+          "refs": [],
+          "params": {},
+          "status": "done",
+          "mediaId": "med_b8d7561c00a7",
+          "cost": null,
+          "createdAt": "2026-12-18T19:47:02.326Z",
+          "finishedAt": "2026-12-18T19:47:02.326Z"
+        }
+      },
+      {
+        "id": "shot_04b660ea7676",
+        "slug": "dispara",
+        "title": "Dispara",
+        "size": "PMC",
+        "description": "Lucía, bañada en rojo: «No mires. Dispara.» Levanta la cámara y dispara el flash. Blanco.",
+        "action": "@lucia, breathing hard, whispers to @marta beside her without taking her eyes off the fox, and lifts the instant camera to her eye. She presses the shutter: the flash floods the whole frame to pure white and holds white.",
+        "camera": "Handheld, close on @lucia, lit only by the red glow from above frame, @marta's shoulder soft at the edge.",
+        "lens": "50mm",
+        "duration": 7,
+        "assetIds": [
+          "ast_8d3a73f37662",
+          "ast_e3bfeac67afe",
+          "ast_f91c142e91e7",
+          "ast_d4460145ce9f",
+          "ast_1b4af01770cd"
+        ],
+        "view": "master",
+        "propStates": {},
+        "dialogue": [
+          {
+            "assetId": "ast_8d3a73f37662",
+            "line": "No mires. Dispara.",
+            "delivery": "a hard whisper, steady, a statement, to her friend beside her, never to the camera",
+            "audioMediaId": "med_528ccd7355be"
+          }
+        ],
+        "notes": "",
+        "keyframeVersions": [],
+        "videoVersions": [
+          {
+            "id": "gen_88883c719649",
+            "kind": "video",
+            "provider": "upload",
+            "model": "subida manual",
+            "prompt": "",
+            "refs": [],
+            "params": {},
+            "status": "done",
+            "mediaId": "med_19f9c9f7be30",
+            "cost": null,
+            "createdAt": "2026-12-18T19:46:33.916Z",
+            "finishedAt": "2026-12-18T19:46:33.916Z"
+          }
+        ],
+        "approved": false,
+        "lightState": "lanterns off",
+        "fromKeyframe": false,
+        "cuts": [
+          {
+            "size": "PMC",
+            "camera": "Handheld, close on @lucia, lit only by the red glow from above frame, @marta's shoulder soft at the edge.",
+            "lens": "50mm",
+            "duration": 3,
+            "action": "@lucia, breathing hard, whispers to @marta beside her without taking her eyes off the fox, and lifts the instant camera to her eye."
+          },
+          {
+            "size": "PP",
+            "camera": "Handheld, over the shoulder of @lucia toward the fox, the two red lantern eyes filling the background.",
+            "lens": "40mm",
+            "duration": 4,
+            "action": "She presses the shutter: the flash floods the whole frame to pure white and holds white."
+          }
+        ],
+        "video": {
+          "id": "gen_88883c719649",
+          "kind": "video",
+          "provider": "upload",
+          "model": "subida manual",
+          "prompt": "",
+          "refs": [],
+          "params": {},
+          "status": "done",
+          "mediaId": "med_19f9c9f7be30",
+          "cost": null,
+          "createdAt": "2026-12-18T19:46:33.916Z",
+          "finishedAt": "2026-12-18T19:46:33.916Z"
+        }
+      }
+    ],
+    "resources": [
+      {
+        "id": "res_89db29f5d095",
+        "slug": "paseo-del-canal-0",
+        "name": "Paseo del canal · frente (plancha)",
+        "mediaId": "med_cb9297ef19b5",
+        "type": "image",
+        "note": "the cherry-blossom canal promenade, facing 0° clockwise from its master view",
+        "sweep": {
+          "assetId": "ast_1b4af01770cd",
+          "angle": 0
+        },
+        "createdAt": "2026-12-18T15:46:17.102Z"
+      },
+      {
+        "id": "res_9ea9f612ac3c",
+        "slug": "paseo-del-canal-315",
+        "name": "Paseo del canal · 315°",
+        "mediaId": "med_8ae2fa76f78f",
+        "type": "image",
+        "note": "the cherry-blossom canal promenade, facing 315° clockwise from its master view",
+        "sweep": {
+          "assetId": "ast_1b4af01770cd",
+          "angle": 315
+        },
+        "createdAt": "2026-12-18T15:46:17.102Z"
+      },
+      {
+        "id": "res_244d323afd16",
+        "slug": "paseo-del-canal-270",
+        "name": "Paseo del canal · izquierda",
+        "mediaId": "med_4a1ebbe92dbd",
+        "type": "image",
+        "note": "the cherry-blossom canal promenade, facing 270° clockwise from its master view",
+        "sweep": {
+          "assetId": "ast_1b4af01770cd",
+          "angle": 270
+        },
+        "createdAt": "2026-12-18T15:46:17.102Z"
+      },
+      {
+        "id": "res_69d23501a771",
+        "slug": "paseo-del-canal-225",
+        "name": "Paseo del canal · 225°",
+        "mediaId": "med_b96d11d35d29",
+        "type": "image",
+        "note": "the cherry-blossom canal promenade, facing 225° clockwise from its master view",
+        "sweep": {
+          "assetId": "ast_1b4af01770cd",
+          "angle": 225
+        },
+        "createdAt": "2026-12-18T15:46:17.102Z"
+      },
+      {
+        "id": "res_b6eed26b395f",
+        "slug": "paseo-del-canal-180",
+        "name": "Paseo del canal · contraplano",
+        "mediaId": "med_47854e3e22fc",
+        "type": "image",
+        "note": "the cherry-blossom canal promenade, facing 180° clockwise from its master view",
+        "sweep": {
+          "assetId": "ast_1b4af01770cd",
+          "angle": 180
+        },
+        "createdAt": "2026-12-18T15:46:17.102Z"
+      }
+    ],
+    "settings": {
+      "imageModel": "google/nano-banana-pro",
+      "videoModel": "bytedance/seedance-2-6",
+      "aspect": "16:9",
+      "videoResolution": "720p",
+      "draft": false,
+      "voiceSheets": false
+    },
+    "createdAt": "2026-12-18T14:10:09.027Z",
+    "updatedAt": "2026-12-18T20:01:33.604Z"
+  },
+  "assets": [
+    {
+      "id": "ast_8d3a73f37662",
+      "slug": "lucia",
+      "handle": "the woman in the yellow raincoat",
+      "description": "A Spanish woman, 165 cm, slim, olive skin with faint freckles across the nose, dark brown eyes, thick straight black hair cut in a blunt chin-length bob with a short fringe. A mustard-yellow hooded rubberised raincoat, knee-length, open at the front, hood down; underneath a plain charcoal crew-neck sweater, black straight jeans, white canvas trainers. A cream instant camera hangs at her chest from a black strap around her neck.",
+      "locks": [
+        "Exactly one instant camera, always on its strap at her chest or in her hands",
+        "Raincoat hood always down",
+        "No jewellery"
+      ],
+      "refs": [
+        {
+          "role": "sheet",
+          "mediaId": "med_d5ad5ae7902b"
+        },
+        {
+          "role": "outfit",
+          "mediaId": "med_87deabae4711"
+        },
+        {
+          "role": "face",
+          "mediaId": "med_a2be3d151684"
+        }
+      ],
+      "tags": [],
+      "createdAt": "2026-12-18T14:10:40.781Z",
+      "updatedAt": "2026-12-18T18:00:47.936Z",
+      "kind": "character",
+      "name": "Lucía",
+      "voice": {
+        "design": "Female, young adult, native Castilian Spanish accent. Clear mid-range voice with a slightly husky edge, quick and decisive; when afraid she gets quieter and harder, never shrill. Close-mic, natural breath audible.",
+        "sample": "[cheerful] ¡Quietos, que sale borrosa! El pingüino Wenceslao hizo kilómetros bajo exhaustiva lluvia y frío. [serious] Espera. [whispers] ¿Lo ves? Detrás de ti. [firm] No te muevas. Mírame a mí.",
+        "provider": "upload",
+        "clipMediaId": "med_f59560022109",
+        "videoMediaId": "med_a3b917cc3b2d",
+        "sheetVideoMediaId": "med_d7449bf091c4"
+      }
+    },
+    {
+      "id": "ast_563c0e399487",
+      "slug": "dani",
+      "handle": "the man in the black denim jacket",
+      "description": "A Spanish man, 182 cm, lean with broad shoulders, light tan skin, short dark beard trimmed close, brown eyes, wavy dark brown hair pushed back, slightly long at the nape. A faded black denim trucker jacket over a plain white T-shirt, dark olive cargo trousers, black leather boots. A red cotton festival towel hangs around his neck, both ends loose over his chest.",
+      "locks": [
+        "The red towel is always around his neck",
+        "Jacket always worn open",
+        "One plain steel watch on the left wrist"
+      ],
+      "refs": [
+        {
+          "role": "sheet",
+          "mediaId": "med_310157c5da50"
+        },
+        {
+          "role": "outfit",
+          "mediaId": "med_3cd10e3d94c7"
+        },
+        {
+          "role": "face",
+          "mediaId": "med_a7bdd6518301"
+        }
+      ],
+      "tags": [],
+      "createdAt": "2026-12-18T14:10:44.073Z",
+      "updatedAt": "2026-12-18T18:12:44.223Z",
+      "kind": "character",
+      "name": "Dani",
+      "voice": {
+        "design": "Male, young adult, native Castilian Spanish accent from Madrid. Warm medium-low baritone with a slight gravel, relaxed and jokey by default, the humour turning thin and nervous under pressure. Natural pace, close-mic intimacy, no radio polish.",
+        "sample": "[laughs softly] Vale, vale, escuchad: el viejo juez fue a Cádiz con whisky y kiwis. [nervous] ¿Habéis oído eso? [whispers] No pasa nada… seguro que es un chiste del festival. [sighs] Venga, una foto más y nos vamos.",
+        "provider": "upload",
+        "clipMediaId": "med_e91a6269d6c0",
+        "videoMediaId": "med_5a50ca9ee7aa",
+        "sheetVideoMediaId": "med_79d7f33b3614"
+      }
+    },
+    {
+      "id": "ast_e3bfeac67afe",
+      "slug": "marta",
+      "handle": "the woman in the indigo yukata",
+      "description": "A Spanish woman, 170 cm, pale skin, light hazel eyes, long wavy auburn hair gathered in a loose low bun with a few strands free at the temples. A rented cotton yukata in deep indigo printed with small white cherry blossoms, tied with a plain mustard obi sash in a simple flat knot at the back; white tabi socks and plain wooden geta sandals with black straps.",
+      "locks": [
+        "Hair always in the low bun",
+        "Wooden geta sandals click on the stone when she walks",
+        "Empty hands, no bag"
+      ],
+      "refs": [
+        {
+          "role": "sheet",
+          "mediaId": "med_806a3a7c8086"
+        },
+        {
+          "role": "outfit",
+          "mediaId": "med_35c4ead44927"
+        },
+        {
+          "role": "face",
+          "mediaId": "med_a419754aa47c"
+        }
+      ],
+      "tags": [],
+      "createdAt": "2026-12-18T14:10:47.323Z",
+      "updatedAt": "2026-12-18T18:53:28.852Z",
+      "kind": "character",
+      "name": "Marta",
+      "voice": {
+        "design": "Female, young adult, native Castilian Spanish accent. Soft, bright mid-high voice with an easy laugh that breaks through her words; warm and teasing, going breathy and small when scared, never shrill. Close-mic, natural breath audible.",
+        "sample": "[laughs] ¡Ay, para, que me meo! Mira, mira cómo mueve la cabeza, qué mono. [whispers] Ahí no hay nada… ¿verdad? [scared] Lucía, vámonos ya.",
+        "provider": "upload",
+        "clipMediaId": "med_2a07a9f67d89",
+        "videoMediaId": "med_d06863f38c17",
+        "sheetVideoMediaId": "med_bc1e7677251b"
+      }
+    },
+    {
+      "id": "ast_1b4af01770cd",
+      "slug": "paseo-del-canal",
+      "handle": "the cherry-blossom canal promenade",
+      "description": "A straight old-Kyoto stone promenade at night, 6 m wide and 120 m long, paved with worn grey granite slabs, damp and reflective. Along the left edge a low granite kerb drops 1 m to a narrow, still canal with black water. Cherry trees in full pale-pink bloom stand one every 6 m along both edges, dark twisted trunks, canopies meeting overhead in a tunnel of blossom. A row of plain cream paper lanterns hangs from a sagging black cable 3 m above the canal edge, one every 4 m. Along the right edge, a row of closed wooden festival food stalls with their shutters down and their canvas awnings rolled. At the far end, a vermilion torii gate 6 m tall with two black-footed pillars and a double crossbeam, moonlit from behind.",
+      "locks": [
+        "Canal on the left, stalls on the right in the master view",
+        "The lanterns hang only over the canal edge",
+        "Exactly one torii, at the far end"
+      ],
+      "refs": [
+        {
+          "role": "reverse",
+          "mediaId": "med_3e0862acbeea",
+          "view": "reverse"
+        },
+        {
+          "role": "reverse",
+          "mediaId": "med_ea062295478f",
+          "view": "reverse",
+          "light": "lanterns off"
+        },
+        {
+          "role": "plate",
+          "mediaId": "med_32e820b17eda",
+          "view": "master",
+          "light": "lanterns off"
+        },
+        {
+          "role": "sweep",
+          "mediaId": "med_faa07a08cd30",
+          "view": "360"
+        },
+        {
+          "role": "plate",
+          "mediaId": "med_4a9bf0bb5b99",
+          "view": "master"
+        }
+      ],
+      "tags": [],
+      "createdAt": "2026-12-18T14:10:59.363Z",
+      "updatedAt": "2026-12-18T18:44:12.487Z",
+      "kind": "location",
+      "name": "Paseo del canal",
+      "scale": "120 m long, 6 m wide; trees 7 m tall; lanterns 40 cm tall at 3 m height; torii 6 m tall, 5 m between pillars."
+    },
+    {
+      "id": "ast_e25862653fa3",
+      "slug": "ciervo",
+      "handle": "the machine deer",
+      "description": "A life-size machine sika deer: black lacquered steel plates, brass pistons at the joints, thin legs, steel hooves. Head: a one-piece white glazed porcelain deer-face mask, two empty black almond eye holes, hairline cracks, a vertical centre seam. Branching brass antlers with cherry blossoms caught in the tips.",
+      "locks": [
+        "Eye holes always empty and black, never glowing",
+        "The face stays intact until it splits along its seam; the halves swing open like doors over exactly twelve curved 15 cm chrome blades on a brass hub, which spin"
+      ],
+      "refs": [
+        {
+          "role": "object",
+          "mediaId": "med_9444f68d1ca0"
+        }
+      ],
+      "tags": [],
+      "createdAt": "2026-12-18T14:11:04.351Z",
+      "updatedAt": "2026-12-18T19:50:36.386Z",
+      "kind": "prop",
+      "name": "Ciervo mecánico",
+      "scale": "1.5 m tall to the antler tips, shoulder at a person's waist (about 95 cm), 1.4 m long."
+    },
+    {
+      "id": "ast_d4460145ce9f",
+      "slug": "kitsune",
+      "handle": "the steel fox",
+      "description": "A colossal mechanical fox of brushed dark steel and vermilion-lacquered plates. Long narrow muzzle, tall pointed ears, a lean body in a low crouch. Nine long segmented tails, each built from overlapping steel vertebrae, unfold behind it like a fan. Its two eyes are round paper lanterns set into the skull; they stay unlit and dark until the moment they light up deep red from inside.",
+      "locks": [
+        "Exactly nine tails, no more, no fewer.",
+        "Its eyes are the only red light source after the lanterns go out."
+      ],
+      "refs": [
+        {
+          "role": "object",
+          "mediaId": "med_d822642883c2"
+        }
+      ],
+      "tags": [],
+      "createdAt": "2026-12-18T14:11:08.253Z",
+      "updatedAt": "2026-12-18T15:39:45.165Z",
+      "kind": "prop",
+      "name": "Kitsune de acero",
+      "scale": "Its body is 7 m long; its head alone is taller than a person (2 m); each tail is 6 m long."
+    },
+    {
+      "id": "ast_f91c142e91e7",
+      "slug": "camara",
+      "handle": "the cream instant camera",
+      "description": "A small cream-yellow plastic instant camera with soft rounded corners and a chunky, toy-like body. A large round lens barrel with a thick ring sits left of centre with a small black lens in it, a small round viewfinder at the top left. It hangs on a black fabric neck strap. It ejects small square-cornered instant photos with a white border from a slot on top, which develop from grey to a full image in a few seconds.",
+      "locks": [
+        "No logo, no lettering anywhere on the camera or the photos"
+      ],
+      "refs": [
+        {
+          "role": "object",
+          "mediaId": "med_0bbec499e760"
+        }
+      ],
+      "tags": [],
+      "createdAt": "2026-12-18T14:11:11.355Z",
+      "updatedAt": "2026-12-18T18:59:41.401Z",
+      "kind": "prop",
+      "name": "Cámara instantánea",
+      "scale": "About 12 cm wide, smaller than a hand span; each photo 5 × 8 cm, the size of a credit card."
+    }
+  ],
+  "media": {
+    "med_d5ad5ae7902b": {
+      "file": "voces/hojas/lucia_sheet.jpg",
+      "type": "image",
+      "mime": "image/jpeg"
+    },
+    "med_87deabae4711": {
+      "file": "material/lucia-outfit.jpg",
+      "type": "image",
+      "mime": "image/jpeg"
+    },
+    "med_a2be3d151684": {
+      "file": "voces/hojas/lucia_face.jpg",
+      "type": "image",
+      "mime": "image/jpeg"
+    },
+    "med_f59560022109": {
+      "file": "voces/voz_lucia.mp3",
+      "type": "audio",
+      "mime": "audio/mpeg"
+    },
+    "med_a3b917cc3b2d": {
+      "file": "voces/hojas/lucia_voice.mp4",
+      "type": "video",
+      "mime": "video/mp4"
+    },
+    "med_d7449bf091c4": {
+      "file": "voces/hojas/hoja_voz_lucia.mp4",
+      "type": "video",
+      "mime": "video/mp4"
+    },
+    "med_310157c5da50": {
+      "file": "voces/hojas/dani_sheet.jpg",
+      "type": "image",
+      "mime": "image/jpeg"
+    },
+    "med_3cd10e3d94c7": {
+      "file": "material/dani-outfit.jpg",
+      "type": "image",
+      "mime": "image/jpeg"
+    },
+    "med_a7bdd6518301": {
+      "file": "voces/hojas/dani_face.jpg",
+      "type": "image",
+      "mime": "image/jpeg"
+    },
+    "med_e91a6269d6c0": {
+      "file": "voces/voz_dani.mp3",
+      "type": "audio",
+      "mime": "audio/mpeg"
+    },
+    "med_5a50ca9ee7aa": {
+      "file": "voces/hojas/dani_voice.mp4",
+      "type": "video",
+      "mime": "video/mp4"
+    },
+    "med_79d7f33b3614": {
+      "file": "voces/hojas/hoja_voz_dani.mp4",
+      "type": "video",
+      "mime": "video/mp4"
+    },
+    "med_806a3a7c8086": {
+      "file": "voces/hojas/marta_sheet.png",
+      "type": "image",
+      "mime": "image/png"
+    },
+    "med_35c4ead44927": {
+      "file": "material/marta-outfit.jpg",
+      "type": "image",
+      "mime": "image/jpeg"
+    },
+    "med_a419754aa47c": {
+      "file": "voces/hojas/marta_face.png",
+      "type": "image",
+      "mime": "image/png"
+    },
+    "med_2a07a9f67d89": {
+      "file": "voces/voz_marta.mp3",
+      "type": "audio",
+      "mime": "audio/mpeg"
+    },
+    "med_d06863f38c17": {
+      "file": "voces/hojas/marta_voice.mp4",
+      "type": "video",
+      "mime": "video/mp4"
+    },
+    "med_bc1e7677251b": {
+      "file": "voces/hojas/hoja_voz_marta.mp4",
+      "type": "video",
+      "mime": "video/mp4"
+    },
+    "med_3e0862acbeea": {
+      "file": "planchas/paseo-del-canal_reverse.png",
+      "type": "image",
+      "mime": "image/png"
+    },
+    "med_ea062295478f": {
+      "file": "planchas/paseo-del-canal_reverse_lanterns-off.png",
+      "type": "image",
+      "mime": "image/png"
+    },
+    "med_32e820b17eda": {
+      "file": "planchas/paseo-del-canal_plate_lanterns-off.png",
+      "type": "image",
+      "mime": "image/png"
+    },
+    "med_faa07a08cd30": {
+      "file": "material/paseo-del-canal-sweep.mp4",
+      "type": "video",
+      "mime": "video/mp4"
+    },
+    "med_4a9bf0bb5b99": {
+      "file": "planchas/paseo-del-canal_plate.jpg",
+      "type": "image",
+      "mime": "image/jpeg"
+    },
+    "med_9444f68d1ca0": {
+      "file": "clips/referencias/ciervo_object.jpg",
+      "type": "image",
+      "mime": "image/jpeg"
+    },
+    "med_d822642883c2": {
+      "file": "clips/referencias/kitsune_object.jpg",
+      "type": "image",
+      "mime": "image/jpeg"
+    },
+    "med_0bbec499e760": {
+      "file": "clips/referencias/camara_object.png",
+      "type": "image",
+      "mime": "image/png"
+    },
+    "med_cb9297ef19b5": {
+      "file": "material/paseo-del-canal-0.png",
+      "type": "image",
+      "mime": "image/png"
+    },
+    "med_8ae2fa76f78f": {
+      "file": "material/paseo-del-canal-315.png",
+      "type": "image",
+      "mime": "image/png"
+    },
+    "med_4a1ebbe92dbd": {
+      "file": "material/paseo-del-canal-270.png",
+      "type": "image",
+      "mime": "image/png"
+    },
+    "med_b96d11d35d29": {
+      "file": "material/paseo-del-canal-225.png",
+      "type": "image",
+      "mime": "image/png"
+    },
+    "med_47854e3e22fc": {
+      "file": "material/paseo-del-canal-180.png",
+      "type": "image",
+      "mime": "image/png"
+    },
+    "med_821a75905862": {
+      "file": "voces/linea_01_0.mp3",
+      "type": "audio",
+      "mime": "audio/mpeg"
+    },
+    "med_28d9ca5e704f": {
+      "file": "voces/linea_01_1.mp3",
+      "type": "audio",
+      "mime": "audio/mpeg"
+    },
+    "med_937bbf7142d6": {
+      "file": "voces/linea_01_2.mp3",
+      "type": "audio",
+      "mime": "audio/mpeg"
+    },
+    "med_d5b7598dab18": {
+      "file": "clips/generados/clip01_el-paseo.mp4",
+      "type": "video",
+      "mime": "video/mp4"
+    },
+    "med_74c502096a9e": {
+      "file": "voces/linea_02_0.mp3",
+      "type": "audio",
+      "mime": "audio/mpeg"
+    },
+    "med_2c0f8da6b533": {
+      "file": "voces/linea_02_1.mp3",
+      "type": "audio",
+      "mime": "audio/mpeg"
+    },
+    "med_817ccdea8b21": {
+      "file": "voces/linea_02_2.mp3",
+      "type": "audio",
+      "mime": "audio/mpeg"
+    },
+    "med_07c887f9322d": {
+      "file": "clips/generados/clip02_el-flash.mp4",
+      "type": "video",
+      "mime": "video/mp4"
+    },
+    "med_8f7cdd467ce1": {
+      "file": "voces/linea_03_0.mp3",
+      "type": "audio",
+      "mime": "audio/mpeg"
+    },
+    "med_2d35d50264d6": {
+      "file": "voces/linea_03_1.mp3",
+      "type": "audio",
+      "mime": "audio/mpeg"
+    },
+    "med_3abd7babcb0d": {
+      "file": "voces/linea_03_2.mp3",
+      "type": "audio",
+      "mime": "audio/mpeg"
+    },
+    "med_124303995a80": {
+      "file": "clips/generados/clip03_la-foto.mp4",
+      "type": "video",
+      "mime": "video/mp4"
+    },
+    "med_88d560cd8680": {
+      "file": "voces/linea_04_0.mp3",
+      "type": "audio",
+      "mime": "audio/mpeg"
+    },
+    "med_f3b6441907f1": {
+      "file": "voces/linea_04_1.mp3",
+      "type": "audio",
+      "mime": "audio/mpeg"
+    },
+    "med_ec83d06690b4": {
+      "file": "voces/linea_04_2.mp3",
+      "type": "audio",
+      "mime": "audio/mpeg"
+    },
+    "med_af3c11a7f97d": {
+      "file": "clips/generados/clip04_como-en-nara.mp4",
+      "type": "video",
+      "mime": "video/mp4"
+    },
+    "med_21f6d37c9094": {
+      "file": "voces/linea_05_0.mp3",
+      "type": "audio",
+      "mime": "audio/mpeg"
+    },
+    "med_c3fb938de8fb": {
+      "file": "clips/generados/clip05_las-cuchillas.mp4",
+      "type": "video",
+      "mime": "video/mp4"
+    },
+    "med_19f9c9f7be30": {
+      "file": "clips/generados/clip08_dispara.mp4",
+      "type": "video",
+      "mime": "video/mp4"
+    },
+    "med_1c7d75cb02a4": {
+      "file": "clips/generados/clip06_corred.mp4",
+      "type": "video",
+      "mime": "video/mp4"
+    },
+    "med_b8d7561c00a7": {
+      "file": "clips/generados/clip07_el-zorro.mp4",
+      "type": "video",
+      "mime": "video/mp4"
+    },
+    "med_528ccd7355be": {
+      "file": "voces/linea_08_0.mp3",
+      "type": "audio",
+      "mime": "audio/mpeg"
+    }
+  }
+}

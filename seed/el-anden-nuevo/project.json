@@ -1,0 +1,420 @@
+{
+  "name": "EL ANDÉN",
+  "script": "EL ANDÉN\n\nEXT. ANDÉN DE PORTOMAR - AMANECER\n\nUn andén de pueblo costero al amanecer. El mar rompe bajo el muro encalado. Un tren de vapor espera con la portezuela abierta junto al cartel de hierro.\n\nJunto al banco de madera, VERA sostiene una grabadora de casete. Su hermana NORA tiene la bolsa de lona a los pies y no le quita ojo al tren.\n\nNORA\n¿Y si no vuelvo?\n\nVera da dos pasos y le pone la grabadora entre las manos.\n\nVERA\nGrábame la ciudad.\n\nNora aprieta el botón rojo. La cinta empieza a girar. Se lleva la grabadora a la boca.\n\nNORA\nLo primero que grabe será tu despedida.\n\nEl silbato rasga el aire. Nora coge la bolsa y camina hasta la portezuela. Sube al estribo con la grabadora en alto, apuntándole a Vera.\n\nLas ruedas arrancan. Vera levanta la mano y se queda quieta junto al banco. El tren se aleja hacia el amanecer con Nora en la portezuela.\n\nNORA (desde el tren)\n¡Hasta luego!\n\nEl último vagón cruza el andén. Solo quedan el mar y una mano que baja despacio.",
+  "bible": {
+    "logline": "En el andén costero de Portomar, Vera le entrega a su hermana Nora una grabadora antes de que salga el tren. Nora pulsa REC y convierte la despedida en su primera grabación.",
+    "look": "Intimate coastal drama on fine-grained 35 mm color-negative film. Salt-bleached pastels, cool teal shadows and a low pale-gold sunrise rim; worn paint, damp stone, navy wool, ochre corduroy. Patient and locked for the farewell, a soft handheld breath on the follows.",
+    "light": "Dawn, sun just above the sea horizon in the south-east, low and pale gold. Master view: sun low at frame-right behind the iron railing, backlighting the platform and rimming coats, hair and recorder while faces stay in soft cool shadow; long shadows rake left across the stones. Reverse view: sun behind camera on the left, falling softly across the faces. No sun disk, no lit lamps, no lit windows. Colour: 65% cool salt-white, grey stone and sea-tinted shadow, 25% pale warm gold, 10% ochre corduroy and recorder red.",
+    "geography": "Single platform, west to east, 40 m of grey stone flags, 90 cm above the rails. The sea lies south beyond a low whitewashed wall and black iron railing; the single track lies north. Master view, looking east: train and rails screen-left, bench, clock, wall and sea screen-right, the low sun at frame-right. Reverse view, looking west: train screen-right, bench, wall and sea screen-left. Distances from the bench: hanging station clock at 0 m; green-black iron column with a blank enamel plate at 10 m; open coach door of the stopped train at 14 m; locomotive front buffer at 34 m; platform end at 40 m. The train faces and departs east toward the open end: in the master view it moves away toward screen-left; in the reverse view it runs out past camera on screen-right.",
+    "rules": [
+      "In the master view the woman in the ochre jacket stands screen-left and the woman in the navy jumper screen-right; in the reverse view the woman in the navy jumper is screen-left and the woman in the ochre jacket screen-right",
+      "Exactly one portable cassette recorder passes from the woman in the navy jumper to the woman in the ochre jacket at the bench and stays in her hands until the train leaves",
+      "Exactly one off-white canvas duffel stands at the woman in the ochre jacket's feet at 2 m until the whistle, then she carries it",
+      "The train is full-size: coach roofs rise to almost twice a person's height and the driving wheels are as tall as a person",
+      "The train stays still until she is on the coach step with one hand on the grab rail, and only then rolls east",
+      "The single coach door stays open at 14 m while the train is stopped",
+      "The station clock's hands stay at ten minutes to seven",
+      "Sound stays diegetic: sea, idle engine, a departure whistle, the record-key click, footsteps, carriage wheels and the spoken lines; no music"
+    ],
+    "forbidden": [
+      "a second recorder or duffel appears",
+      "the train looks small, toy-like or model-like",
+      "anyone steps onto the rails or the track",
+      "the recorder leaves the woman in the ochre jacket's hands once she takes it",
+      "the train moves while she is still climbing the step",
+      "letters, numbers or labels on the enamel plate, the clock, the train or the recorder",
+      "any other person appears on the platform"
+    ]
+  },
+  "settings": {
+    "imageModel": "google/nano-banana-pro",
+    "videoModel": "bytedance/seedance-2-6",
+    "aspect": "16:9",
+    "videoResolution": "1080p",
+    "draft": false,
+    "voiceSheets": false
+  },
+  "assets": [
+    {
+      "key": "vera",
+      "kind": "character",
+      "name": "Vera",
+      "handle": "the woman in the navy jumper",
+      "description": "A woman of medium height, 166 cm tall, strong shoulders, warm fair skin with freckles across nose and cheeks, square face, pale grey eyes, light brown hair in a short chin-length bob tucked behind one ear, a small healed scar through one eyebrow. A thick navy hand-knitted wool jumper with sleeves pushed to the elbows, faded olive cotton work trousers, scuffed brown leather lace-up boots, bare hands, no jewellery.",
+      "scale": "166 cm tall",
+      "locks": [
+        "Hair stays in the chin-length bob",
+        "Sleeves stay up at the elbows",
+        "Bare hands, no jewellery"
+      ],
+      "voice": {
+        "provider": "elevenlabs",
+        "voiceId": "CS57JcynCr2pHsVpogbW",
+        "design": "Warm, grounded woman's voice, low-middle register, slightly husky and unhurried, soft coastal lilt.",
+        "sample": "Abre la ventana, que entra la mañana. Si te vas, llévate el pan y no mires atrás; aquí te espero con el café caliente.",
+        "file": "voices/vera_sample.mp3",
+        "videoFile": "voices/vera_guia.mp4"
+      },
+      "refs": [
+        {
+          "role": "sheet",
+          "file": "vera_sheet-01.jpg"
+        },
+        {
+          "role": "face",
+          "file": "vera_face-01.jpg"
+        },
+        {
+          "role": "outfit",
+          "file": "vera_outfit-01.jpg"
+        }
+      ]
+    },
+    {
+      "key": "nora",
+      "kind": "character",
+      "name": "Nora",
+      "handle": "the woman in the ochre jacket",
+      "description": "A slender woman, 171 cm tall, fair skin with light freckles, long oval face, dark brown eyes, long dark brown hair in a single loose braid falling forward over one shoulder. A hip-length ochre-yellow corduroy jacket worn open over a cream cotton shirt, dark indigo straight-leg jeans, off-white canvas plimsolls, bare hands, a thin silver ring on one thumb.",
+      "scale": "171 cm tall",
+      "locks": [
+        "Hair stays in one loose braid over one shoulder",
+        "The ochre corduroy jacket hangs open",
+        "Bare hands except for the thin silver ring"
+      ],
+      "voice": {
+        "provider": "elevenlabs",
+        "voiceId": "iHGx33VgO2KQ1Fdw6noG",
+        "design": "Clear, bright young woman's voice, light and quick, slightly breathy when moved.",
+        "sample": "Lo primero que grabe será tu despedida. Quiero que se oiga el mar, el tren y tu voz cuando digas mi nombre.",
+        "file": "voices/nora_sample.mp3",
+        "videoFile": "voices/nora_guia.mp4"
+      },
+      "refs": [
+        {
+          "role": "sheet",
+          "file": "nora_sheet-01.jpg"
+        },
+        {
+          "role": "face",
+          "file": "nora_face-01.jpg"
+        },
+        {
+          "role": "outfit",
+          "file": "nora_outfit-01.jpg"
+        }
+      ]
+    },
+    {
+      "key": "estacion",
+      "kind": "location",
+      "name": "El andén de Portomar",
+      "handle": "the coastal station platform of Portomar",
+      "description": "A small coastal terminus platform at dawn: 40 m of damp grey stone flags above the rails, a slatted wooden bench under a narrow glazed iron canopy with a round double-faced station clock hanging above it, a low whitewashed sea wall topped by a black iron railing with the open sea and a low sun beyond it, a green-black cast-iron column with a blank enamel plate, a single track along the north side where a soot-black tank engine and two oxblood-red coaches wait beside the platform, dry sea grass between the stones at the open east end.",
+      "scale": "the platform stands 90 cm above the rails; the coach roofs rise to almost twice a person's height; the engine's chimney reaches twice a person's height above the platform",
+      "locks": [
+        "Sea, wall and iron railing lie south, opposite the track",
+        "The hanging station clock reads ten minutes to seven",
+        "No letters or numbers on plate, bench, clock or coaches",
+        "Coaches oxblood red with a cream band; engine soot black"
+      ],
+      "refs": [
+        {
+          "role": "plate",
+          "file": "estacion_master-01.jpg",
+          "view": "master"
+        },
+        {
+          "role": "reverse",
+          "file": "estacion_reverse-01.jpg",
+          "view": "reverse"
+        }
+      ]
+    },
+    {
+      "key": "grabadora",
+      "kind": "prop",
+      "name": "La grabadora",
+      "handle": "the cassette recorder",
+      "description": "One small cassette recorder in matte charcoal-grey plastic, rounded rectangular body 22 cm wide, silver-grey perforated speaker grille at the upper left, clear cassette window with two white reels, a row of four square piano keys along the lower edge with one red record key, a thin black wrist strap on one side, short silver aerial folded flat on top. No brand, labels, letters or numbers.",
+      "scale": "about 22 cm wide, 13 cm tall and 5 cm deep, fitting in two open hands",
+      "locks": [
+        "The red record key is the only coloured key",
+        "There is no brand, label or lettering on it"
+      ],
+      "refs": [
+        {
+          "role": "object",
+          "file": "grabadora_object-01.jpg"
+        }
+      ]
+    },
+    {
+      "key": "bolsa",
+      "kind": "prop",
+      "name": "La bolsa",
+      "handle": "the off-white canvas duffel",
+      "description": "One soft off-white canvas duffel bag, 55 cm long, two dark brown leather handles, a dull brass zipper along the top, a faded navy stripe along both sides and one blank leather tag. Soft and half full, no brand, letters or numbers.",
+      "scale": "about 55 cm long and 28 cm tall",
+      "locks": [
+        "There are no letters, numbers or words on the bag or its blank tag"
+      ],
+      "refs": [
+        {
+          "role": "object",
+          "file": "bolsa_object-01.jpg"
+        }
+      ]
+    },
+    {
+      "key": "tren",
+      "kind": "prop",
+      "name": "El tren",
+      "handle": "the steam tank engine",
+      "description": "A full-size branch-line steam train: a soot-black tank engine with tall plain chimney, side tanks, closed cab, large spoked driving wheels with polished coupling rods, pulling two short oxblood-red coaches with cream window bands and dark iron roofs. Every surface plain: no plates, numbers or lettering.",
+      "scale": "full-size: the chimney reaches twice a person's height above the platform; the coach roofs rise to almost twice a person's height; the driving wheels are as tall as a person",
+      "locks": [
+        "No numbers, plates or lettering anywhere",
+        "Exactly two coaches behind the engine"
+      ],
+      "refs": [
+        {
+          "role": "object",
+          "file": "tren_object-01.jpg"
+        }
+      ]
+    }
+  ],
+  "shots": [
+    {
+      "title": "El andén",
+      "size": "PG",
+      "view": "master",
+      "lens": "22mm",
+      "duration": 5,
+      "description": "Amanece en Portomar. Vera espera junto al banco con la grabadora en la mano; Nora mira el tren con la bolsa a los pies.",
+      "camera": "Locked-off wide establishing shot from the west end of the platform, camera at chest height 6 m west of the bench, looking east along the platform toward the open end. The sea and the iron railing run along frame-right; the stopped train fills frame-left.",
+      "action": "0-2 s: the woman in the navy jumper stands beside the bench at 0 m, holding the charcoal recorder low in one hand; the woman in the ochre jacket stands two metres east at 2 m, nearer the track, with the off-white canvas duffel upright at her feet; the stopped train waits with its open coach door at 14 m. 2-5 s: the sea moves below the whitewashed wall and a thin white puff leaves the engine's cylinder valve; the woman in the ochre jacket shifts her weight toward the train; the woman in the navy jumper turns the recorder once in her hand and takes one step east toward her sister. Nobody else is on the platform.",
+      "assets": [
+        "vera",
+        "nora",
+        "estacion",
+        "grabadora",
+        "bolsa",
+        "tren"
+      ],
+      "states": {
+        "vera": "beside the bench at 0 m on the wall side, the recorder low in one hand",
+        "nora": "at 2 m, one step nearer the track, the duffel at her feet",
+        "grabadora": "switched off, in the woman in the navy jumper's hand",
+        "bolsa": "upright at 2 m beside the woman in the ochre jacket",
+        "tren": "stopped with the open coach door at 14 m"
+      },
+      "endStates": {
+        "vera": "one step east of the bench at 1 m, facing her sister",
+        "nora": "at 2 m, looking east at the open coach door",
+        "grabadora": "switched off, in the woman in the navy jumper's hand",
+        "bolsa": "upright at 2 m beside the woman in the ochre jacket",
+        "tren": "stopped with the open coach door at 14 m"
+      }
+    },
+    {
+      "title": "La grabadora",
+      "size": "PM",
+      "view": "master",
+      "lens": "40mm",
+      "duration": 5,
+      "description": "Vera se acerca a su hermana y le tiende la grabadora. Ninguna de las dos habla todavía.",
+      "camera": "Medium two-shot from the platform centre 3 m west of the two sisters, camera at chest height, looking east: the woman in the ochre jacket on screen-left, the woman in the navy jumper on screen-right, the bench and canopy behind them on frame-right, the stopped coach soft on frame-left.",
+      "action": "0-2 s: the woman in the navy jumper takes the last step to 2 m and stands facing her sister, turning the charcoal recorder in her hands. 2-5 s: she lifts the recorder and holds it out at chest height between them; the woman in the ochre jacket looks down at the recorder, then up at her sister's face, her hands still at her sides, lips pressed. The recorder stays switched off. The duffel stays below the frame at their feet.",
+      "assets": [
+        "vera",
+        "nora",
+        "estacion",
+        "grabadora",
+        "tren"
+      ],
+      "states": {
+        "vera": "at 2 m facing her sister, the recorder held out at chest height",
+        "nora": "at 2 m facing her sister, hands at her sides",
+        "grabadora": "switched off, held out between the two women",
+        "bolsa": "upright at 2 m below the frame",
+        "tren": "stopped with the open coach door at 14 m"
+      },
+      "endStates": {
+        "vera": "at 2 m facing her sister, the recorder held out between them",
+        "nora": "at 2 m facing her sister, eyes on her face",
+        "grabadora": "switched off, held out between the two women",
+        "tren": "stopped with the open coach door at 14 m"
+      }
+    },
+    {
+      "title": "El traspaso",
+      "size": "PMC",
+      "view": "reverse",
+      "lens": "65mm",
+      "duration": 11,
+      "description": "Nora pregunta si no volverá. Vera le pone la grabadora en las manos y le pide que le grabe la ciudad. Nora pulsa REC.",
+      "camera": "Reverse medium close-up on the woman in the ochre jacket from the platform side at 3 m, eye height, looking west: she is on screen-right, the woman in the navy jumper soft on screen-left, wall and sea behind.",
+      "action": "The woman in the ochre jacket faces her sister at 2 m, the recorder held out from screen-left. She looks from it to her sister's face and speaks, low: \"¿Y si no vuelvo?\" The woman in the navy jumper stays soft on screen-left, the recorder steady.",
+      "cuts": [
+        {
+          "size": "PMC",
+          "camera": "Reverse medium close-up on the woman in the ochre jacket from the platform side at 3 m, eye height, looking west: she is on screen-right, the woman in the navy jumper soft on screen-left, wall and sea behind.",
+          "lens": "65mm",
+          "duration": 4,
+          "action": "The woman in the ochre jacket faces her sister at 2 m, the recorder held out from screen-left. She looks from it to her sister's face and speaks, low: \"¿Y si no vuelvo?\" The woman in the navy jumper stays soft on screen-left, the recorder steady."
+        },
+        {
+          "size": "PM",
+          "camera": "Medium two-shot from the wall side 3 m west of the sisters, chest height, looking east: the woman in the ochre jacket on screen-left, the woman in the navy jumper on screen-right, bench and canopy behind.",
+          "lens": "40mm",
+          "duration": 3.5,
+          "action": "The woman in the navy jumper folds both hands around her sister's hands and the recorder and says softly into her eyes: \"Grábame la ciudad.\" The woman in the ochre jacket nods once, lips trembling."
+        },
+        {
+          "size": "PP",
+          "camera": "Tight close-up on the recorder and the hands holding it, chest height in the master view, bench and sea blurred behind.",
+          "lens": "70mm",
+          "duration": 3.5,
+          "action": "The recorder rests in the woman in the ochre jacket's hands; her thumb presses the red record key with one click and the white reels turn. She lifts it to her lips and says firmly: \"Lo primero que grabe será tu despedida.\""
+        }
+      ],
+      "assets": [
+        "vera",
+        "nora",
+        "estacion",
+        "grabadora",
+        "tren"
+      ],
+      "states": {
+        "vera": "at 2 m facing her sister, the recorder held out between them",
+        "nora": "at 2 m facing her sister",
+        "grabadora": "switched off, held between the two women",
+        "bolsa": "upright at 2 m below the frame",
+        "tren": "stopped with the open coach door at 14 m"
+      },
+      "endStates": {
+        "vera": "at 2 m on the wall side, one hand on her sister's shoulder",
+        "nora": "at 2 m beside the bench, the recorder at her lips, recording",
+        "grabadora": "recording, in the woman in the ochre jacket's hands",
+        "tren": "stopped with the open coach door at 14 m"
+      },
+      "dialogue": [
+        {
+          "asset": "nora",
+          "line": "¿Y si no vuelvo?",
+          "delivery": "low and steady, to her sister",
+          "audio": "voices/linea_01.mp3"
+        },
+        {
+          "asset": "vera",
+          "line": "Grábame la ciudad.",
+          "delivery": "soft and certain, into her sister's eyes",
+          "audio": "voices/linea_02.mp3"
+        },
+        {
+          "asset": "nora",
+          "line": "Lo primero que grabe será tu despedida.",
+          "delivery": "firmly, after the record key clicks",
+          "audio": "voices/linea_03.mp3"
+        }
+      ]
+    },
+    {
+      "title": "El silbato",
+      "size": "PA",
+      "view": "master",
+      "lens": "35mm",
+      "duration": 6,
+      "description": "El silbato de salida suena. Nora coge la bolsa y camina hasta la portezuela con la grabadora en la mano.",
+      "camera": "Locked-off medium-long shot on the wall side 4 m west of the bench, camera at chest height, looking east along the platform: the two sisters and the bench in the near middle ground at frame-right, the open coach door far at 14 m on frame-left, the sea beyond the iron railing on frame-right.",
+      "action": "0-2 s: a departure whistle sounds from the engine; the woman in the ochre jacket crouches, takes the off-white canvas duffel by its leather handles and straightens, the recorder still recording in her other hand. 2-6 s: she walks east along the platform from 2 m to the open coach door at 14 m, the duffel in one hand and the recorder held against her chest in the other; the woman in the navy jumper steps back beside the bench at 0 m and watches her go, her jaw tight. The train stays still.",
+      "assets": [
+        "vera",
+        "nora",
+        "estacion",
+        "grabadora",
+        "bolsa",
+        "tren"
+      ],
+      "states": {
+        "vera": "at 2 m facing east, watching her sister",
+        "nora": "at 2 m beside the bench, recorder in one hand, crouching for the duffel",
+        "grabadora": "switched on and recording, in the woman in the ochre jacket's hand",
+        "bolsa": "upright at 2 m beside the woman in the ochre jacket",
+        "tren": "stopped with the open coach door at 14 m"
+      },
+      "endStates": {
+        "vera": "beside the bench at 0 m on the wall side, watching the coach door",
+        "nora": "at 14 m at the open coach door, duffel in one hand and the recorder recording in the other",
+        "grabadora": "switched on and recording, in the woman in the ochre jacket's hand beside the open coach door",
+        "bolsa": "carried in the woman in the ochre jacket's hand at 14 m",
+        "tren": "stopped with the open coach door at 14 m"
+      }
+    },
+    {
+      "title": "Hasta luego",
+      "size": "PMC",
+      "view": "reverse",
+      "lens": "50mm",
+      "duration": 6,
+      "description": "Nora sube al estribo y graba a su hermana mientras el tren arranca. Vera levanta la mano.",
+      "camera": "Reverse medium close-up tracking with the open coach doorway as the train departs, camera at chest height on the platform side of the door, framing the woman in the ochre jacket in the doorway on screen-right; the platform, the bench and the whitewashed wall slide away westward behind her on screen-left.",
+      "action": "0-2 s: standing in the open coach doorway at 14 m with one boot on the iron step and one hand on the grab rail, the woman in the ochre jacket raises the recorder in her other hand, pointing it back at the platform and at the woman in the navy jumper. 2-3.5 s: she calls out over the noise, smiling: \"¡Hasta luego!\" 3.5-6 s: the coach begins to roll east and the platform slides away behind her; the woman in the navy jumper, beside the bench at 0 m, lifts one hand; the woman in the ochre jacket keeps the recorder raised, recording the platform as it recedes.",
+      "assets": [
+        "vera",
+        "nora",
+        "estacion",
+        "grabadora",
+        "bolsa",
+        "tren"
+      ],
+      "states": {
+        "vera": "beside the bench at 0 m on the wall side",
+        "nora": "in the open coach doorway at 14 m, one boot on the iron step, one hand on the grab rail",
+        "grabadora": "switched on and recording, in the woman in the ochre jacket's raised hand",
+        "bolsa": "set just inside the coach doorway at her feet",
+        "tren": "stopped with the open coach door at 14 m"
+      },
+      "endStates": {
+        "vera": "beside the bench at 0 m on the wall side, one hand raised",
+        "nora": "in the open coach doorway, the recorder raised and recording, the coach rolling east",
+        "grabadora": "switched on and recording, raised in the woman in the ochre jacket's hand",
+        "bolsa": "just inside the coach doorway at her feet",
+        "tren": "rolling east, away from the bench"
+      },
+      "dialogue": [
+        {
+          "asset": "nora",
+          "line": "¡Hasta luego!",
+          "delivery": "called out over the noise, smiling, to her sister on the platform",
+          "audio": "voices/linea_04.mp3"
+        }
+      ]
+    },
+    {
+      "title": "La cinta",
+      "size": "PG",
+      "view": "master",
+      "lens": "32mm",
+      "duration": 7,
+      "description": "El tren se aleja hacia el amanecer. Vera baja la mano y se queda sola en el andén.",
+      "camera": "Locked-off wide shot from the west end of the platform 6 m west of the bench, camera at chest height, looking east: the woman in the navy jumper stands beside the bench at 0 m on frame-right, the whitewashed wall and sea run along frame-right, the last oxblood coach shrinks away toward the open end on frame-left.",
+      "action": "0-2 s: the last oxblood coach rolls away east past the green-black column at 10 m, the click of the wheels fading over the sea. 2-5 s: the woman in the navy jumper stands beside the bench with one hand still raised, watching the train grow smaller along the cliff. 5-7 s: she slowly lowers her hand to her side and turns her face toward the sea; the platform is empty and the hanging clock still reads ten minutes to seven.",
+      "assets": [
+        "vera",
+        "estacion",
+        "tren"
+      ],
+      "states": {
+        "vera": "beside the bench at 0 m on the wall side, one hand raised",
+        "tren": "already rolling east toward the open end; the last coach passes the 10 m column"
+      },
+      "endStates": {
+        "vera": "beside the bench at 0 m on the wall side, her hand lowered, facing the sea",
+        "tren": "small in the distance at the far east end, leaving the platform empty"
+      }
+    }
+  ]
+}

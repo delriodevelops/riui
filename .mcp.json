@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "riui": {
+      "type": "http",
+      "url": "http://localhost:3210/api/mcp"
+    }
+  }
+}
