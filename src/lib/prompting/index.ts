@@ -1,9 +1,10 @@
 import { firstCutShot, startFrameOf, syncCutsDuration, type Asset, type Project, type Shot } from "@/lib/domain/types";
-import { imageModel, videoModel } from "@/lib/providers/catalog";
+import { carryLegacyStates, continuityAt, type EntityState } from "@/lib/domain/continuity";
+import { imageModel, recommendImageModel, videoModel } from "@/lib/providers/catalog";
 import { compileKeyframe, compileShotSet } from "./scenecraft";
 import { compileHappydirector, compileMagicut, compileMotion, compileShotcaller, cutTimes, speechRefs, videoRefs } from "./video";
 import { lintPrompt, lintShot, type Issue } from "./lint";
-import type { PromptContext, RefSlot } from "./context";
+import { plateIssues, shotRefs, type PromptContext, type RefSlot } from "./context";
 import { resolveShotMentions } from "./mentions";
 
 export type { Issue } from "./lint";
@@ -28,19 +29,51 @@ export interface Compiled {
 export function buildContext(project: Project, assets: Asset[] | Record<string, Asset>, shot: Shot): PromptContext {
   const map = Array.isArray(assets) ? Object.fromEntries(assets.map((a) => [a.id, a])) : assets;
   const base = shot.editOf ? project.shots.find((s) => s.id === shot.editOf) : undefined;
-  const resolved = resolveShotMentions(project, map, inheritPlaces(project, shot));
-  return { project, assets: map, shot: resolved.shot, editBaseMediaId: base?.keyframe?.mediaId, setMediaId: shot.set?.status === "done" ? shot.set.mediaId : undefined, extraRefs: resolved.extraRefs, unresolvedMentions: resolved.unresolved };
+  const resolved = resolveShotMentions(project, map, carryLegacyStates(project, shot, map));
+  return { project, assets: map, shot: resolved.shot, continuity: continuityAt(project, shot, map), editBaseMediaId: base?.keyframe?.mediaId, setMediaId: shot.set?.status === "done" && shot.setApproved !== false ? shot.set.mediaId : undefined, extraRefs: resolved.extraRefs, unresolvedMentions: resolved.unresolved };
 }
 
-/**
- * A shot starts where the previous one left each person and prop (its endStates), unless it says
- * otherwise. Only what this shot shows or keeps off screen is carried over.
- */
-export function inheritPlaces(project: Project, shot: Shot): Shot {
-  const prev = project.shots[project.shots.findIndex((s) => s.id === shot.id) - 1];
-  const ends = prev?.endStates ?? {};
-  const carried = Object.entries(ends).filter(([id, v]) => v.trim() && !shot.propStates[id]?.trim() && (shot.assetIds.includes(id) || project.assetIds.includes(id)));
-  return carried.length ? { ...shot, propStates: { ...Object.fromEntries(carried), ...shot.propStates } } : shot;
+export function recommendShotImage(ctx: PromptContext, slot: "set" | "keyframe") {
+  const count = slot === "set"
+    ? Number(ctx.shot.assetIds.some((id) =>
+      ctx.assets[id]?.kind === "location" && ctx.assets[id].refs.some((ref) => ref.role === "plate" || ref.role === "reverse")))
+    : shotRefs(ctx).filter((ref) => ref.role !== "style" && ref.role !== "extra").length;
+  return recommendImageModel(ctx.project.settings.imageModel, count);
+}
+
+export { carryLegacyStates as inheritPlaces } from "@/lib/domain/continuity";
+
+const stateText = (state: EntityState, assets: PromptContext["assets"]) => [
+  state.condition && "Condition: " + state.condition,
+  state.holder === null ? "Nobody holds it" : state.holder && assets[state.holder] && "Held by " + assets[state.holder].handle,
+  state.location && assets[state.location] && "Located at " + assets[state.location].handle,
+  state.presence === "absent" && "Absent from the scene",
+].filter(Boolean).join(". ");
+
+function withContinuity(ctx: PromptContext, kind: "image" | "video"): PromptContext {
+  if (!ctx.continuity) return ctx;
+  const selected = kind === "image" ? ctx.shot.stillBeat ?? "before" : "before";
+  const opening = { ...ctx.shot.propStates };
+  const ending = { ...ctx.shot.endStates };
+  for (const id of ctx.shot.assetIds) {
+    const before = stateText(ctx.continuity[selected][id] ?? {}, ctx.assets);
+    const after = stateText(ctx.continuity.after[id] ?? {}, ctx.assets);
+    if (before) opening[id] = [opening[id], before].filter(Boolean).join(". ");
+    if (kind === "video" && after && after !== before) ending[id] = [ending[id], after].filter(Boolean).join(". ");
+  }
+  return { ...ctx, shot: { ...ctx.shot, propStates: opening, endStates: ending } };
+}
+
+function continuityIssues(ctx: PromptContext): Issue[] {
+  return (ctx.continuity?.conflicts ?? []).map((issue) => ({
+    rule: "continuity-event",
+    severity: "warning",
+    source: "RIUI (continuidad del guion)",
+    message: (ctx.assets[issue.entityId]?.name ?? issue.entityId) + " · " +
+      (issue.reason === "unconfirmed-precondition" ? "falta confirmar el estado anterior." :
+        issue.reason === "conflicting-precondition" ? "el cambio contradice el último estado conocido." :
+        "el cambio menciona una entidad o un valor inválido.") + " «" + issue.evidence + "»",
+  }));
 }
 
 /** A mention that points at nothing would reach the model as a stray word. */
@@ -57,7 +90,10 @@ function mentionIssues(ctx: PromptContext): Issue[] {
 const namesOf = (ctx: PromptContext) => Object.values(ctx.assets).filter((a) => a.kind === "character").map((a) => a.name);
 
 /** A still sees one instant: a multi-shot clip is framed like its first cut. */
-const stillCtx = (ctx: PromptContext): PromptContext => (ctx.shot.cuts?.length ? { ...ctx, shot: firstCutShot(ctx.shot) } : ctx);
+const stillCtx = (ctx: PromptContext): PromptContext => {
+  const shot = ctx.shot.cuts?.length ? firstCutShot(ctx.shot) : ctx.shot;
+  return { ...ctx, shot: { ...shot, action: shot.stillAction || shot.action } };
+};
 
 /** All the action of a clip in one text, cuts marked, for compilers and rules that read a single action. */
 function flatCuts(shot: Shot): Shot {
@@ -69,11 +105,18 @@ function flatCuts(shot: Shot): Shot {
 
 /** Compile the keyframe (image) prompt of a shot for the project's image model. */
 export function compileShotImage(full: PromptContext, modelId = full.project.settings.imageModel): Compiled {
-  const ctx = stillCtx(full);
   const model = imageModel(modelId);
+  const ctx = { ...withContinuity(stillCtx(full), "image"), maxImageRefs: model?.maxRefs, styleImageRefs: model?.refsField === "style_images", referenceIssues: [] as Issue[] };
   const { prompt, refs } = compileKeyframe(ctx);
   const issues = [
     ...mentionIssues(ctx),
+    ...continuityIssues(ctx),
+    ...ctx.referenceIssues,
+    ...(ctx.shot.set?.status === "done" && ctx.shot.setApproved === false ? [{
+      rule: "set-review", severity: "warning" as const, source: "biblia §7",
+      message: "El decorado está pendiente de revisión. Apruébalo para usarlo como base del fotograma.",
+    }] : []),
+    ...(!ctx.setMediaId && !ctx.editBaseMediaId ? plateIssues(ctx) : []),
     ...lintShot(ctx.shot, ctx.project, ctx.assets, "image"),
     ...lintPrompt({ prompt, kind: "image", skill: "scenecraft", names: namesOf(ctx), refCount: refs.length, imageModel: model }),
   ];
@@ -82,10 +125,12 @@ export function compileShotImage(full: PromptContext, modelId = full.project.set
 
 /** Compile the empty set of a shot: its location plate rephotographed from the shot's camera. */
 export function compileShotSetImage(full: PromptContext, modelId = full.project.settings.imageModel): Compiled {
-  const ctx = stillCtx(full);
   const model = imageModel(modelId);
+  const ctx = { ...stillCtx(full), maxImageRefs: model?.maxRefs, styleImageRefs: model?.refsField === "style_images", referenceIssues: [] as Issue[] };
   const { prompt, refs } = compileShotSet(ctx);
   const issues: Issue[] = [
+    ...ctx.referenceIssues,
+    ...plateIssues(ctx),
     ...(refs.length ? [] : [{ rule: "set-without-plate", severity: "warning" as const, message: "El lugar de este plano no tiene plancha: el decorado se inventará desde el texto. Genera antes la plancha.", source: "biblia §3" }]),
     ...lintPrompt({ prompt, kind: "image", skill: "scenecraft", names: namesOf(ctx), refCount: refs.length, imageModel: model }),
   ];
@@ -97,7 +142,7 @@ export function compileShotVideo(full: PromptContext, modelId = full.project.set
   const model = videoModel(modelId);
   if (!model) throw new Error(`Modelo de vídeo desconocido: ${modelId}`);
   // Only shotcaller calls shots; the other compilers read the cuts as one timed action.
-  const synced = { ...full.shot };
+  const synced = { ...withContinuity(full, "video").shot };
   syncCutsDuration(synced);
   const ctx = { ...full, shot: model.skill === "shotcaller" ? synced : flatCuts(synced) };
   const prompt =
@@ -108,10 +153,14 @@ export function compileShotVideo(full: PromptContext, modelId = full.project.set
         : model.skill === "magicut"
           ? compileMagicut(ctx, model)
           : compileMotion(ctx, model);
-  const refs = videoRefs(ctx, model);
+  const referenceIssues: Issue[] = [];
+  const refs = videoRefs({ ...ctx, referenceIssues }, model);
   const sp = speechRefs(ctx, model);
   const issues = [
     ...mentionIssues(ctx),
+    ...continuityIssues(ctx),
+    ...referenceIssues,
+    ...(!startFrameOf(ctx.shot) ? plateIssues(ctx) : []),
     ...lintShot(flatCuts(ctx.shot), ctx.project, ctx.assets, "video"),
     ...lintPrompt({ prompt, kind: "video", skill: model.skill, names: namesOf(ctx), refCount: refs.length, videoModel: model, duration: ctx.shot.duration }),
   ];

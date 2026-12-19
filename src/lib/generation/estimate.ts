@@ -1,5 +1,6 @@
 import type { Asset, Project, RefRole } from "@/lib/domain/types";
 import { IMAGE_MODELS, VIDEO_MODELS, imageModel, videoModel, type ImageModel, type VideoModel } from "@/lib/providers/catalog";
+import { buildContext, recommendShotImage } from "@/lib/prompting";
 import { sweepDuration } from "@/lib/prompting/sweep";
 
 /**
@@ -128,7 +129,10 @@ export function estimateProject(project: Project, assets: Record<string, Asset>,
 
   project.shots.forEach((s, i) => {
     const n = String(i + 1).padStart(2, "0");
-    if (s.fromKeyframe !== false && s.keyframe?.status !== "done") image("keyframes", `Plano ${n}: fotograma`, { shotId: s.id });
+    if (s.fromKeyframe !== false && s.keyframe?.status !== "done") {
+      const { model } = recommendShotImage(buildContext(project, assets, s), "keyframe");
+      image("keyframes", "Plano " + n + ": fotograma", { shotId: s.id, provider: model.provider, model: model.id, usd: model.price });
+    }
   });
   project.shots.forEach((s, i) => {
     const n = String(i + 1).padStart(2, "0");

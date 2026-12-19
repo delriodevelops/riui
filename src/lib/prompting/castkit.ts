@@ -33,9 +33,14 @@ export function wardrobeOnly(description: string): string {
   return (kept.length ? kept : sentences).join(" ");
 }
 
+const referenceMouth = (asset: Asset) =>
+  asset.dentalReference === "slightly-parted"
+    ? "lips very slightly parted, revealing a natural sliver of upper teeth, without smiling"
+    : "lips closed";
+
 export function compileFaceLock(asset: Asset): string {
   return joinParas(
-    `A chest-up character reference photograph of one person, head dead-on to camera, squared and level, eyes directly into the lens, neutral relaxed expression, lips closed. ${sentence(faceOnly(asset.description))}`,
+    `A chest-up character reference photograph of one person, head dead-on to camera, squared and level, eyes directly into the lens, neutral relaxed expression, ${referenceMouth(asset)}. ${sentence(faceOnly(asset.description))}`,
     "A plain neutral top with no logos. No jewelry, no makeup beyond natural skin.",
     GREY_BACKDROP,
     "Flat, soft, even frontal light with no shadows on the face. Every facial plane, the eyes, brows, nose, lips and hairline read at maximum detail.",
@@ -59,7 +64,7 @@ export function compileSheet(asset: Asset): string {
     "A three-panel character reference sheet of one person on a single wide canvas, every panel frontal and level:",
     "LEFT PANEL — full-body front view WITHOUT the head: the figure cropped cleanly at the neck so the collar reads as an empty opening, showing the complete outfit and footwear.",
     "CENTRE PANEL — full-body back view, the same outfit seen from behind, the hair visible, skin tone identical to the front.",
-    "RIGHT PANEL — tight chest-up face lock, the head dead-on to camera, eyes into the lens, neutral expression, lips closed; no three-quarter turn, no tilt.",
+    `RIGHT PANEL — tight chest-up face lock, the head dead-on to camera, eyes into the lens, neutral expression, ${referenceMouth(asset)}; no three-quarter turn, no tilt.`,
     "The face, skin and hair come from the attached face reference; the outfit comes from the attached outfit reference. Their backdrops and lighting are not used.",
     sentence(asset.description),
     asset.locks.length > 0 && asset.locks.map(sentence).join(" "),

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import type { ShotQuote } from "@/lib/generation/service";
 import { useState } from "react";
 import { useProject } from "@/components/project-context";
 import { useAssistant } from "@/components/assistant";
@@ -12,6 +13,7 @@ import { Dropzone, IntakeCard, stageText, useIntake } from "@/components/intake"
 import { TODO_GROUPS, todos, type Todo, type TodoGroup } from "@/lib/domain/todo";
 import { pipeline } from "@/components/pipeline";
 import { BudgetCard, useEstimate } from "@/components/budget-card";
+import { buildContext, recommendShotImage } from "@/lib/prompting";
 import { estimateImageCost, estimateVideoCost, imageModel, videoModel } from "@/lib/providers/catalog";
 
 const ASK: Record<string, string> = {
@@ -32,6 +34,8 @@ export default function FlowPage() {
   const steps = pipeline(ctx);
   const next = steps.find((s) => !s.done);
   const [confirm, setConfirm] = useState<null | "frames" | "videos">(null);
+  const [quotes, setQuotes] = useState<ShotQuote[]>([]);
+  const [quoteErrors, setQuoteErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const intake = useIntake();
@@ -52,18 +56,41 @@ export default function FlowPage() {
   const vm = videoModel(project.settings.videoModel);
   const noFrame = project.shots.filter((s) => !s.keyframe || s.keyframe.status === "failed");
   const toFilm = project.shots.filter((s) => s.approved && s.keyframe?.mediaId && (!s.video || s.video.status === "failed"));
-  const frameCost = im ? (estimateImageCost(im) === null ? null : (estimateImageCost(im) ?? 0) * noFrame.length) : null;
+  const framePrices = noFrame.map((shot) => estimateImageCost(recommendShotImage(buildContext(project, ctx.assetMap, shot), "keyframe").model));
+  const frameCost = framePrices.some((price) => price === null) ? null : framePrices.reduce<number>((total, price) => total + (price ?? 0), 0);
   const videoCost = vm ? toFilm.reduce<number | null>((sum, s) => (sum === null || estimateVideoCost(vm, s.duration) === null ? null : sum + (estimateVideoCost(vm, s.duration) ?? 0)), 0) : null;
 
+  const prepareBatch = async (target: "frames" | "videos") => {
+    setQuotes([]);
+    setQuoteErrors([]);
+    setConfirm(target);
+    setBusy(true);
+    try {
+      const list = target === "frames" ? noFrame : toFilm;
+      const results = await Promise.all(list.map(async (shot) => {
+        try {
+          return { quote: await ctx.quoteShot(shot.id, target === "frames" ? "keyframe" : "video") };
+        } catch (e) {
+          return { error: shot.title + " · " + (e as Error).message };
+        }
+      }));
+      setQuotes(results.flatMap((result) => result.quote ? [result.quote] : []));
+      setQuoteErrors(results.flatMap((result) => result.error ? [result.error] : []));
+    } finally {
+      setBusy(false);
+    }
+  };
   const runBatch = async () => {
     setBusy(true);
-    const list = confirm === "frames" ? noFrame : toFilm;
-    for (const s of list) await ctx.generateShot(s.id, confirm === "frames" ? "keyframe" : "video");
-    setBusy(false);
-    setConfirm(null);
+    try {
+      for (const quote of quotes) if (!await ctx.generateShot(quote)) break;
+    } finally {
+      setBusy(false);
+      setConfirm(null);
+    }
   };
 
-  const batchCost = confirm === "frames" ? frameCost : videoCost;
+  const batchCost = quotes.some((quote) => quote.cost === null) ? null : quotes.reduce((total, quote) => total + (quote.cost ?? 0), 0);
   const batchProvider = (confirm === "frames" ? im : vm)?.provider;
   const left = estimate.data?.balances.find((b) => b.provider === batchProvider && b.unit === "usd");
   const overBudget = batchCost && left?.remaining != null && batchCost > left.remaining ? left : null;
@@ -90,7 +117,7 @@ export default function FlowPage() {
               </div>
               <div className="stack-s" style={{ justifyItems: "end" }}>
                 {batch ? (
-                  <button className="btn btn--primary btn--lg" onClick={() => setConfirm(batch)}>
+                  <button className="btn btn--primary btn--lg" onClick={() => prepareBatch(batch)}>
                     {batch === "frames" ? `Generar ${noFrame.length} fotogramas` : `Animar ${toFilm.length} planos`}
                     <span className="cost">{money(batch === "frames" ? frameCost : videoCost)}</span>
                   </button>
@@ -194,14 +221,14 @@ export default function FlowPage() {
             <button className="btn btn--ghost" onClick={() => setConfirm(null)} disabled={busy}>
               Cancelar
             </button>
-            <button className="btn btn--primary" onClick={runBatch} disabled={busy}>
-              {busy ? <span className="spinner" /> : null} Confirmar · {money(confirm === "frames" ? frameCost : videoCost)}
+            <button className="btn btn--primary" onClick={runBatch} disabled={busy || !quotes.length}>
+              {busy ? <span className="spinner" /> : null} Confirmar · {money(batchCost)}
             </button>
           </>
         }
       >
         <p className="muted" style={{ margin: 0 }}>
-          Se lanzarán con <b>{confirm === "frames" ? im?.label : vm?.label}</b>. Los prompts se compilan con las skills y la biblia; los planos con errores del linter se saltan y te avisaré.
+          {busy ? "Preparando cotizaciones…" : quotes.length + " planos preparados para confirmar."}
         </p>
         {overBudget && (
           <div className="issue">
@@ -213,11 +240,10 @@ export default function FlowPage() {
           </div>
         )}
         <ul style={{ margin: 0, paddingLeft: 18, fontSize: "var(--fs-s)" }}>
-          {(confirm === "frames" ? noFrame : toFilm).map((s) => (
-            <li key={s.id}>
-              {s.title} <span className="faint mono">{s.duration}s</span>
-            </li>
+          {quotes.map((quote) => (
+            <li key={quote.shotId}>{quote.title} · {quote.modelLabel} · {money(quote.cost)}</li>
           ))}
+          {quoteErrors.map((error) => <li key={error} className="muted">{error}</li>)}
         </ul>
       </Modal>
     </>

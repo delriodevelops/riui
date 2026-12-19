@@ -267,7 +267,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--subtle
 .inspector { grid-column: 2; grid-row: 1 / span 2; border-left: 1px solid var(--line); background: var(--bg); min-height: 0; display: flex; flex-direction: column; }
 .inspector__scroll { flex: 1; overflow: auto; }
 .inspector__head { padding: 20px 20px 4px; display: grid; gap: 10px; }
-.inspector__main { padding: 10px 20px 20px; display: grid; gap: 16px; }
+.inspector__main { padding: 10px 20px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .inspector__foot { border-top: 1px solid var(--line); padding: 14px 20px; display: grid; gap: 8px; background: var(--bg); }
 .meta-row { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: var(--fs-s); }
 
@@ -463,6 +463,10 @@ dialog.modal[open] { animation: rise 220ms var(--ease); }
 .board { background: #fff; color: #111; min-height: 100vh; padding: 32px; font-size: 12px; }
 .board header { display: flex; justify-content: space-between; align-items: end; border-bottom: 2px solid #111; padding-bottom: 10px; margin-bottom: 18px; }
 .board h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
+.board__controls { color-scheme: light; display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 8px; }
+.board__controls .btn { color: #fff; background: #171716; border-color: #171716; }
+.board__controls .btn:hover { background: #333; }
+.board__controls .btn:focus-visible { outline: 2px solid #171716; outline-offset: 3px; }
 .board__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 16px; }
 .board__shot { break-inside: avoid; display: grid; gap: 6px; }
 .board__frame { aspect-ratio: 16 / 9; background: #e9e9e9; border: 1px solid #ccc; overflow: hidden; display: grid; place-items: center; color: #999; }
@@ -471,7 +475,13 @@ dialog.modal[open] { animation: rise 220ms var(--ease); }
 .board__shot h4 span { font-family: var(--font-mono); color: #777; font-weight: 500; }
 .board__shot p { margin: 0; color: #333; line-height: 1.45; }
 .board__shot small { font-family: var(--font-mono); color: #666; font-size: 10px; }
-@media print { .no-print { display: none !important; } .board { padding: 0; } @page { size: A4 landscape; margin: 12mm; } }
+@media print {
+  body:has(.board) * { visibility: hidden; }
+  body:has(.board) .board, body:has(.board) .board * { visibility: visible; }
+  .no-print { display: none !important; }
+  .board { padding: 0; }
+  @page { size: A4 landscape; margin: 12mm; }
+}
 
 @media (max-width: 1180px) {
   :root { --inspector-w: 340px; --rail-w: 64px; }

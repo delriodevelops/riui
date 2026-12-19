@@ -1,7 +1,7 @@
 import { handle, type Ctx } from "@/lib/http/handle";
 import { ShotPatch } from "@/lib/http/schemas";
-import { assertSlugFree, NotFound, updateProject } from "@/lib/store/store";
-import { syncCutsDuration } from "@/lib/domain/types";
+import { assertSlugFree, BadRequest, NotFound, updateProject } from "@/lib/store/store";
+import { setKeyframeApproval, syncCutsDuration } from "@/lib/domain/types";
 
 type P = { id: string; shotId: string };
 
@@ -13,7 +13,13 @@ export async function PATCH(req: Request, { params }: Ctx<P>) {
     return updateProject(id, (p) => {
       const s = p.shots.find((x) => x.id === shotId);
       if (!s) throw new NotFound("Plano no encontrado");
-      const { editOf, ...rest } = patch;
+      const { editOf, review, approved, setApproved, ...rest } = patch;
+      if (review) {
+        if (s.keyframe?.id !== review.generationId || s.keyframe.status !== "done") throw new BadRequest("El fotograma cambió. Vuelve a abrir la revisión.");
+        s.reviews = { ...s.reviews, [review.generationId]: review };
+      }
+      if (approved !== undefined) setKeyframeApproval(s, approved);
+      if (setApproved !== undefined && s.set?.status === "done") s.setApproved = setApproved;
       Object.assign(s, rest);
       syncCutsDuration(s);
       if (editOf !== undefined) s.editOf = editOf ?? undefined;

@@ -19,6 +19,16 @@ Las skills son guías de prompting de Joey, más una de dirección para Nano Ban
 | [motiondojo-v1](motiondojo-v1/SKILL.md) | Coreografía de movimiento (Genjutsu) | Conocimiento del asistente |
 | [story-bible-builder](story-bible-builder/SKILL.md) | Biblia de historia y entrevista de personajes | Conocimiento del asistente al analizar el guion |
 
+## Investigación aplicada
+
+El asistente puede consultar las cinco guías originales de RIUI en inglés. La planificación de continuidad y la resolución de referencias tienen sus comprobaciones en dominio y prompting.
+
+- [Continuity planning](riui-continuity-planning/SKILL.md) y [spatial continuity](riui-spatial-continuity/SKILL.md).
+- [Asset memory](riui-asset-memory/SKILL.md) y [reference routing](riui-reference-routing/SKILL.md).
+- [Visual QC](riui-visual-qc/SKILL.md).
+
+Las guías de integración, experiencia de producto y evaluación viven en [las skills de desarrollo](../.agents/skills). El [plan de fases](../docs/RIUI_ROADMAP.md) documenta cuándo se aplica cada técnica.
+
 ## Añadir o actualizar una skill
 
 1. **Copiar la carpeta aquí,** con su `SKILL.md` y los archivos que la acompañen.

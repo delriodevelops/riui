@@ -1,4 +1,6 @@
 import { plateFor, type Asset, type AssetRef, type Project, type Shot } from "@/lib/domain/types";
+import type { continuityAt } from "@/lib/domain/continuity";
+import type { Issue } from "./lint";
 import { SHOT_SIZES } from "@/lib/domain/types";
 
 /**
@@ -19,6 +21,10 @@ export interface PromptContext {
   extraRefs?: RefSlot[];
   /** @mentions that point at nothing in the project. */
   unresolvedMentions?: string[];
+  continuity?: ReturnType<typeof continuityAt>;
+  referenceIssues?: Issue[];
+  maxImageRefs?: number;
+  styleImageRefs?: boolean;
 }
 
 /** One attached image, in the order the prompt refers to it. */
@@ -95,6 +101,50 @@ export function shotRefs(ctx: PromptContext): RefSlot[] {
   }
   for (const r of ctx.extraRefs ?? []) slots.push(r);
   return slots;
+}
+
+/** Preserve skill order within the chosen references. Optional style and extras yield first. */
+export function fitImageRefs(slots: RefSlot[], limit: number, issues?: Issue[]): RefSlot[] {
+  const optional = (slot: RefSlot) => slot.role === "style" || slot.role === "extra";
+  const required = slots.filter((slot) => !optional(slot));
+  const allowedExtras = Math.max(0, limit - required.length);
+  const kept = new Set([...required.slice(0, limit), ...slots.filter(optional).slice(0, allowedExtras)]);
+  if (kept.size < slots.length) issues?.push({
+    rule: "reference-budget", severity: "warning", source: "catálogo",
+    message: required.length > limit
+      ? "El modelo admite " + limit + " referencias y el plano necesita " + required.length + ". Elige un modelo compatible o revisa los elementos del encuadre."
+      : "Se han omitido referencias adicionales para respetar el límite del modelo.",
+  });
+  return slots.filter((slot) => kept.has(slot));
+}
+
+export function imageScopes(ctx: PromptContext, slots: RefSlot[]): RefSlot[] {
+  const refs = fitImageRefs(slots, ctx.maxImageRefs ?? Infinity, ctx.referenceIssues);
+  if (!ctx.styleImageRefs) return refs;
+  if (refs.some((ref) => ref.role !== "style")) ctx.referenceIssues?.push({
+    rule: "style-only-conditioning", severity: "warning", source: "catálogo",
+    message: "Este modelo recibe imágenes de estilo. Para conservar identidad, geometría o un decorado, elige un modelo con referencias de contenido.",
+  });
+  return refs.map((ref) => ({ ...ref, scope: "visual style only: palette, texture and grade" }));
+}
+
+export function plateIssues(ctx: PromptContext): Issue[] {
+  const { shot, project } = ctx;
+  const light = shot.lightState?.trim().toLowerCase();
+  const baseLight = project.bible.lightStates?.[0]?.name.toLowerCase();
+  return byKind(ctx, "location").flatMap((asset) => {
+    const ref = plateFor(asset, shot.view === "reverse" ? "reverse" : "master", shot.lightState);
+    const issues: Issue[] = [];
+    if (shot.view === "reverse" && ref?.role !== "reverse") issues.push({
+      rule: "reverse-fallback", severity: "warning", source: "biblia §3",
+      message: asset.name + " no tiene un contraplano para esta vista. Revisa los hitos antes de aprobar.",
+    });
+    if (ref && light && light !== baseLight && ref.light?.toLowerCase() !== light) issues.push({
+      rule: "plate-light-fallback", severity: "warning", source: "biblia §3",
+      message: "La plancha de " + asset.name + " usa otra luz. Revisa el resultado frente al estado «" + shot.lightState + "».",
+    });
+    return issues;
+  });
 }
 
 /** Asset text that travels into every prompt the asset appears in. */

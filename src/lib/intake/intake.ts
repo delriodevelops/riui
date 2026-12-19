@@ -9,6 +9,8 @@ import type { ChatImage, ToolSpec } from "@/lib/llm/types";
 import { voiceVideo } from "@/lib/generation/voice";
 import { getLibrary, getMedia, getProject, mediaPath, newAsset, newId, newShot, now, updateLibrary, updateProject } from "@/lib/store/store";
 import { DEFAULT_ROLE } from "./resources";
+import { StateEventInput, STATE_EVENT_TOOL } from "@/lib/http/schemas";
+import { readDocument } from "./documents";
 
 /**
  * Intake: the user drops whatever they have (an idea, notes, a script, photos
@@ -78,6 +80,9 @@ const Plan = z.object({
         lens: z.string().nullish(),
         duration: z.number().min(1).max(15).catch(5),
         assets: z.array(z.string()).default([]),
+        stateEvents: z.array(StateEventInput).max(40).nullish(),
+        stillBeat: z.enum(["before", "during", "after"]).nullish(),
+        stillAction: z.string().nullish(),
       }),
     )
     .default([]),
@@ -155,6 +160,9 @@ const ORGANIZE: ToolSpec = {
             lens: s,
             duration: { type: "number" },
             assets: { ...sArr, description: "Slugs de los assets que salen." },
+            stateEvents: STATE_EVENT_TOOL,
+            stillBeat: { type: "string", enum: ["before", "during", "after"] },
+            stillAction: { type: "string", description: "Only when the still shows a different instant from the opening: visible still action in English." },
           },
         },
       },
@@ -205,6 +213,7 @@ Cómo clasificar:
 Reglas de oficio (biblia de producción): descripciones en inglés, solo lo visible, sin nombres ni edades; handle visual en inglés; medidas reales para lo grande; posiciones ancladas al lugar con distancias; recuentos de objetos únicos.
 No inventes lo que no está en el material: si falta algo importante (por ejemplo, el vestuario o la voz), déjalo vacío; la app lo detecta y le propone al usuario cómo completarlo.
 Si el proyecto no tiene guion, escribe un borrador corto a partir de la idea (o usa scriptFromDoc si un documento ya es el guion). Si no tiene planos y hay historia, propón 4–6 planos de borrador.
+Propón cambios narrativos solo con cita del guion. Distingue estar fuera de cuadro de desaparecer del mundo. En stateEvents usa los slugs declarados como entityId y para holder o location. Si el guion ya enumera 4–6 planos, respétalos.
 Cada archivo #n va en un solo sitio: en files de un asset, en voiceFile o en resources.`;
 
 /* ---------------- applying the plan ---------------- */
@@ -213,13 +222,26 @@ export async function runIntake(projectId: string, input: IntakeInput): Promise<
   const [project, lib] = await Promise.all([getProject(projectId), getLibrary()]);
   if (!project) throw new Error("Proyecto no encontrado");
   const medias = (await Promise.all(input.files.map(async (f) => ({ ...f, media: await getMedia(f.mediaId) })))).filter((f): f is typeof f & { media: Media } => !!f.media);
-  const docs = input.docs.filter((d) => d.text.trim());
-
   const llm = input.organize === false ? null : getLLM(input.provider);
+  const docs = input.docs.filter((d) => d.text.trim());
+  const scans: ChatImage[] = [];
+  const pageLabels = new Map<number, string>();
+  const documents: { name: string; warning?: string }[] = [];
+  for (const file of medias.filter((f) => f.media.type === "document")) {
+    const extracted = await readDocument(file.media, file.media.originalName || file.name, llm ? Math.max(0, 6 - scans.length) : 0);
+    documents.push({ name: file.name, warning: extracted.warning });
+    if (input.organize !== false && (extracted.text || extracted.pages.length)) {
+      const labels = extracted.pages.map((page, i) => "Página " + page.page + " · imagen adjunta " + (scans.length + i + 1));
+      if (labels.length) pageLabels.set(docs.length, labels.join("\n"));
+      scans.push(...extracted.pages.map((page) => page.image));
+      docs.push({ name: file.name, text: extracted.text });
+    }
+  }
+
   let plan: Plan | null = null;
   let note = "";
   if (llm && (medias.length || docs.length || input.notes.trim())) {
-    const images: ChatImage[] = [];
+    const images: ChatImage[] = [...scans];
     const fileLines: string[] = [];
     for (const [i, f] of medias.entries()) {
       let shown = "";
@@ -237,7 +259,7 @@ export async function runIntake(projectId: string, input: IntakeInput): Promise<
       .map((d, i) => {
         const t = d.text.slice(0, Math.max(0, budget));
         budget -= t.length;
-        return `=== DOCUMENTO ${i}: «${d.name}» ===\n${t}`;
+        return ["=== DOCUMENTO " + i + ": «" + d.name + "» ===", t, pageLabels.get(i)].filter(Boolean).join("\n");
       })
       .join("\n\n");
     const content = [
@@ -260,7 +282,7 @@ export async function runIntake(projectId: string, input: IntakeInput): Promise<
     note = "No hay modelo de lenguaje configurado: he guardado todo como material sin clasificar. Añade la clave de un modelo de lenguaje en Ajustes para que lo organice la IA.";
   }
 
-  return applyPlan(project, lib.assets, medias, docs, input.notes, plan, note);
+  return applyPlan(project, lib.assets, medias, docs, input.notes, plan, note, documents);
 }
 
 async function applyPlan(
@@ -271,6 +293,7 @@ async function applyPlan(
   notes: string,
   plan: Plan | null,
   note: string,
+  documents: NonNullable<IntakeReport["documents"]>,
 ): Promise<IntakeReport> {
   const created: string[] = [];
   const used = new Set<number>();
@@ -280,9 +303,13 @@ async function applyPlan(
   let script: string | undefined;
   if (!project.script.trim()) {
     const fromDoc = plan?.scriptFromDoc ?? null;
-    if (fromDoc !== null && docs[fromDoc]) script = docs[fromDoc].text.trim();
+    if (fromDoc !== null && docs[fromDoc]?.text.trim()) script = docs[fromDoc].text;
     else if (plan?.script?.trim()) script = plan.script.trim();
-    else if (!plan && (docs.length || notes.trim())) script = [notes.trim(), ...docs.map((d) => d.text.trim())].filter(Boolean).join("\n\n");
+    else if (!plan) {
+      const readable = docs.filter((d) => d.text.trim());
+      script = readable.length === 1 && !notes.trim() ? readable[0].text
+        : [notes.trim(), ...readable.map((d) => d.text)].filter(Boolean).join("\n\n");
+    }
     if (script) created.push(plan?.script && fromDoc === null ? "Borrador de guion" : "Guion");
   }
 
@@ -384,9 +411,15 @@ async function applyPlan(
   const leftovers = files.map((f, i) => ({ f, i })).filter(({ i }) => !used.has(i));
 
   /* shots */
+  const candidateShots = plan?.shots ?? [];
+  const validCount = candidateShots.length >= 4 && candidateShots.length <= 6;
+  if (candidateShots.length && !validCount && !project.shots.length) {
+    note = [note, "El desglose no quedó dentro de 4–6 planos. Revisa el guion antes de guardar el storyboard."].filter(Boolean).join(" ");
+  }
+  const assetId = (value: string) => assetBySlug.get(slugify(value.replace(/^@/, ""), "")) ?? value;
   const shotsToAdd =
-    project.shots.length === 0
-      ? (plan?.shots ?? []).slice(0, 8).map((ps) =>
+    project.shots.length === 0 && validCount
+      ? candidateShots.map((ps) =>
           newShot({
             title: ps.title,
             size: ps.size as never,
@@ -395,6 +428,13 @@ async function applyPlan(
             camera: ps.camera ?? "",
             lens: ps.lens ?? "",
             duration: Math.round(ps.duration),
+            stillBeat: ps.stillBeat ?? undefined,
+            stillAction: ps.stillAction ?? undefined,
+            stateEvents: ps.stateEvents?.map((event) => {
+              const reference = event.field === "holder" || event.field === "location";
+              const resolve = (value: string | null | undefined) => reference && typeof value === "string" ? assetId(value) : value;
+              return { ...event, entityId: assetId(event.entityId), expected: resolve(event.expected), next: resolve(event.next)! };
+            }),
             assetIds: [...new Set(ps.assets.map((x) => assetBySlug.get(slugify(x.replace(/^@/, ""), "")) ?? "").filter(Boolean))],
           }),
         )
@@ -410,19 +450,25 @@ async function applyPlan(
     }
     for (const a of newAssets) if (!p.assetIds.includes(a.id)) p.assetIds.push(a.id);
     const taken = takenSlugs(p, lib.assets);
+    const existing = new Set(p.resources.map((resource) => resource.mediaId));
+    let added = 0;
     for (const { f, i } of leftovers) {
+      if (existing.has(f.mediaId)) continue;
+      existing.add(f.mediaId);
+      added++;
       const meta = resourceMeta.get(i);
       const name = meta?.name?.trim() || f.name.replace(/\.[^.]+$/, "") || "Recurso";
       const slug = uniqueSlug(name, taken);
       taken.add(slug);
       p.resources.push({ id: newId("res"), slug, name, mediaId: f.mediaId, type: f.media.type, note: meta?.note?.trim() ?? "", file: f.name, createdAt: now() });
     }
-    p.shots.push(...shotsToAdd);
+    if (!p.shots.length) p.shots.push(...shotsToAdd);
     p.lastIntake = {
       at: now(),
       summary: [plan?.summary?.trim(), note].filter(Boolean).join(" ") || "Material añadido.",
       questions: (plan?.questions ?? []).slice(0, 3),
-      created: [...created, ...(leftovers.length ? [`${leftovers.length} archivo${leftovers.length === 1 ? "" : "s"} como material con @`] : [])],
+      ...(documents.length ? { documents } : {}),
+      created: [...created, ...(added ? [`${added} archivo${added === 1 ? "" : "s"} como material con @`] : [])],
     };
   });
   return (await getProject(project.id))!.lastIntake!;

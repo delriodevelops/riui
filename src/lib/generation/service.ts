@@ -1,11 +1,12 @@
 import "server-only";
 import path from "node:path";
+import { createHash, randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
-import { startFrameOf, type AssetRef, type Generation, type RefRole } from "@/lib/domain/types";
+import { setKeyframeApproval, type AssetRef, type Generation, type RefRole } from "@/lib/domain/types";
 import { estimateImageCost, estimateVideoCost, imageModel, videoModel } from "@/lib/providers/catalog";
 import { getProvider } from "@/lib/providers/registry";
 import type { InputImage } from "@/lib/providers/types";
-import { blockingIssues, buildContext, compileShotImage, compileShotSetImage, compileShotVideo } from "@/lib/prompting";
+import { blockingIssues, buildContext, compileShotImage, compileShotSetImage, compileShotVideo, recommendShotImage } from "@/lib/prompting";
 import { compileSweep } from "@/lib/prompting/sweep";
 import {
   BadRequest,
@@ -52,13 +53,14 @@ export async function allGenerations(): Promise<Generation[]> {
 
 let chain: Promise<unknown> = Promise.resolve();
 function writeRecord(id: string, rec: Record_ | null) {
-  chain = chain.then(async () => {
+  const write = async () => {
     const all = await readAll();
     if (rec) all[id] = rec;
     else delete all[id];
     await fs.mkdir(DATA_DIR, { recursive: true });
     await fs.writeFile(FILE, JSON.stringify(all, null, 2));
-  });
+  };
+  chain = chain.then(write, write);
   return chain;
 }
 
@@ -74,33 +76,100 @@ async function cacheUploads(provider: string, uploaded: Record<string, string>) 
 
 /* ---------- shots ---------- */
 
-export async function startShotGeneration(input: {
+interface ShotRequest {
   projectId: string;
   shotId: string;
   slot: "set" | "keyframe" | "video";
   model?: string;
   promptOverride?: string;
-}): Promise<Generation> {
-  const project = await getProject(input.projectId);
+}
+
+export interface ShotQuote {
+  quoteId: string;
+  shotId: string;
+  title: string;
+  model: string;
+  modelLabel: string;
+  provider: string;
+  cost: number | null;
+  prompt: string;
+  refs: { mediaId: string; scope: string }[];
+  startFrame?: string;
+  refAudios: string[];
+  refVideos: string[];
+  issues: ReturnType<typeof compileShotImage>["issues"];
+}
+
+async function prepareShot(input: ShotRequest) {
+  const [project, lib] = await Promise.all([getProject(input.projectId), getLibrary()]);
   if (!project) throw new BadRequest("Proyecto no encontrado");
   const shot = project.shots.find((s) => s.id === input.shotId);
   if (!shot) throw new BadRequest("Plano no encontrado");
-  const lib = await getLibrary();
   const ctx = buildContext(project, lib.assets, shot);
-
   const isImage = input.slot !== "video";
+  const chosen = input.model ?? (input.slot === "video" ? undefined : recommendShotImage(ctx, input.slot).model.id);
   const compiled =
-    input.slot === "set" ? compileShotSetImage(ctx, input.model) : isImage ? compileShotImage(ctx, input.model) : compileShotVideo(ctx, input.model);
-  // The linter advises; only what the provider would reject anyway stops here (AGENTS.md §1, law 7).
-  const blocking = blockingIssues(compiled.issues);
-  if (!input.promptOverride && blocking.length) throw new BadRequest(blocking.map((i) => i.message).join(" "));
-  const prompt = input.promptOverride?.trim() || compiled.prompt;
-
+    input.slot === "set" ? compileShotSetImage(ctx, chosen) : isImage ? compileShotImage(ctx, chosen) : compileShotVideo(ctx, chosen);
   const model = isImage ? imageModel(compiled.model) : videoModel(compiled.model);
-  if (!model) throw new BadRequest(`Modelo desconocido: ${compiled.model}`);
+  if (!model) throw new BadRequest("Modelo desconocido: " + compiled.model);
   const provider = getProvider(model.provider);
-  if (!provider.available()) throw new BadRequest(`${provider.label} no está configurado: añade su clave en Ajustes`);
+  const prompt = input.promptOverride?.trim() || compiled.prompt;
+  const blocking = blockingIssues(compiled.issues).filter((issue) => issue.rule !== "prompt-limit" || !input.promptOverride?.trim());
+  const video = isImage ? undefined : videoModel(compiled.model);
+  const { aspect, videoResolution: resolution, draft } = project.settings;
+  const cost = video ? estimateVideoCost(video, shot.duration) : estimateImageCost(imageModel(compiled.model)!);
+  const params = video ? { aspect, duration: shot.duration, resolution, draft } : { aspect };
+  if (blocking.length) throw new BadRequest(blocking.map((issue) => issue.message).join(" "));
+  if (video?.promptLimit && input.promptOverride?.trim()) {
+    const tags = prompt.match(/@image[0-9]+/g)?.length ?? 0;
+    if (prompt.length + tags * (video.tagCost ?? 0) > video.promptLimit) {
+      throw new BadRequest("El prompt supera el límite del modelo.");
+    }
+  }
+  if (!provider.available()) throw new BadRequest(provider.label + " no está configurado: añade su clave en Ajustes");
+  const snapshot = ctx.continuity;
+  // Include creative data as well as the concrete request. A manual override can
+  // otherwise hide a change to the storyboard or the reference authorities.
+  const fingerprint = createHash("sha256").update(JSON.stringify({
+    slot: input.slot, series: shot.cuts, brief: shot.description, action: shot.action, camera: shot.camera,
+    lens: shot.lens, snapshot, params, compiled, prompt, provider: provider.id, cost,
+  })).digest("hex");
+  return { project, shot, isImage, compiled, model, provider, prompt, cost, params, fingerprint, snapshot };
+}
 
+interface PendingShotQuote { input: ShotRequest; fingerprint: string; expires: number }
+const globalQuotes = globalThis as typeof globalThis & { riuiShotQuotes?: Map<string, PendingShotQuote> };
+const shotQuotes = (globalQuotes.riuiShotQuotes ??= new Map());
+const SHOT_QUOTE_TTL = 15 * 60 * 1000;
+
+export async function quoteShot(input: ShotRequest): Promise<ShotQuote> {
+  const ready = await prepareShot(input);
+  const time = Date.now();
+  for (const [id, quote] of shotQuotes) if (quote.expires <= time) shotQuotes.delete(id);
+  const quoteId = "qs_" + randomUUID();
+  shotQuotes.set(quoteId, { input: { ...input }, fingerprint: ready.fingerprint, expires: time + SHOT_QUOTE_TTL });
+  return {
+    quoteId, shotId: input.shotId, title: ready.shot.title, model: ready.model.id, modelLabel: ready.model.label,
+    provider: ready.provider.label, cost: ready.cost, prompt: ready.prompt, refs: ready.compiled.refs,
+    startFrame: ready.compiled.startFrame, refAudios: ready.compiled.refAudios, refVideos: ready.compiled.refVideos,
+    issues: ready.compiled.issues,
+  };
+}
+
+export async function confirmShotQuote(quoteId: string, scope?: Pick<ShotRequest, "projectId" | "shotId">): Promise<Generation> {
+  const quote = shotQuotes.get(quoteId);
+  if (!quote || quote.expires <= Date.now() ||
+    (scope && (scope.projectId !== quote.input.projectId || scope.shotId !== quote.input.shotId))) {
+    throw new BadRequest("Cotización caducada o desconocida. Vuelve a preparar la generación.");
+  }
+  shotQuotes.delete(quoteId);
+  const ready = await prepareShot(quote.input);
+  if (ready.fingerprint !== quote.fingerprint) throw new BadRequest("El plano, sus referencias o el coste cambiaron. Vuelve a preparar la generación.");
+  return submitShot(quote.input, ready);
+}
+
+async function submitShot(input: ShotRequest, ready: Awaited<ReturnType<typeof prepareShot>>): Promise<Generation> {
+  const { project, shot, compiled, provider, prompt, isImage } = ready;
   const refs = await Promise.all(compiled.refs.map((r) => inputImage(r.mediaId, provider.id)));
   const generation: Generation = {
     id: newId("gen"),
@@ -109,7 +178,8 @@ export async function startShotGeneration(input: {
     model: compiled.model,
     prompt,
     refs: compiled.refs.map((r) => r.mediaId),
-    params: {},
+    params: { ...ready.params, projectId: project.id, shotId: shot.id, fingerprint: ready.fingerprint, continuity: ready.snapshot },
+    cost: ready.cost,
     status: "queued",
     createdAt: now(),
   };
@@ -117,15 +187,12 @@ export async function startShotGeneration(input: {
   let submitted;
   if (isImage) {
     submitted = await provider.submitImage({ model: compiled.model, prompt, refs, aspect: project.settings.aspect });
-    generation.cost = estimateImageCost(imageModel(compiled.model)!);
   } else {
-    const vm = videoModel(compiled.model)!;
     // Law 6 is the recommended path: without a keyframe the clip is built from references and text.
-    const startId = startFrameOf(shot);
+    const startId = compiled.startFrame;
     const startFrame = startId ? await inputImage(startId, provider.id) : undefined;
     generation.startFrame = startId;
     generation.refs = [...generation.refs, ...compiled.refAudios, ...compiled.refVideos];
-    generation.params = { duration: shot.duration, resolution: project.settings.videoResolution, draft: project.settings.draft };
     submitted = await provider.submitVideo({
       model: compiled.model,
       prompt,
@@ -139,20 +206,25 @@ export async function startShotGeneration(input: {
       draft: project.settings.draft,
       audio: true,
     });
-    generation.cost = estimateVideoCost(vm, shot.duration);
   }
   generation.jobId = submitted.jobId;
-  await cacheUploads(provider.id, submitted.uploaded);
+  await writeRecord(generation.id, { generation, target: { type: "shot", projectId: project.id, shotId: shot.id, slot: input.slot } });
+  await cacheUploads(provider.id, submitted.uploaded).catch(() => undefined);
 
   await updateProject(project.id, (p) => {
     const s = p.shots.find((x) => x.id === shot.id)!;
-    if (input.slot === "set") s.set = generation;
+    if (input.slot === "set") {
+      s.set = generation;
+      s.setApproved = false;
+    }
     else if (isImage) {
-      s.keyframe = generation;
-      s.approved = false;
+      if (s.approved && s.keyframe?.status === "done") s.keyframeCandidate = generation;
+      else {
+        s.keyframe = generation;
+        s.approved = false;
+      }
     } else s.video = generation;
   });
-  await writeRecord(generation.id, { generation, target: { type: "shot", projectId: project.id, shotId: shot.id, slot: input.slot } });
   return generation;
 }
 
@@ -247,7 +319,17 @@ export async function startSweepGeneration(input: { assetId: string; projectId?:
 
 /* ---------- polling ---------- */
 
-export async function pollGeneration(id: string): Promise<Generation> {
+const polls = new Map<string, Promise<Generation>>();
+
+export function pollGeneration(id: string): Promise<Generation> {
+  const pending = polls.get(id);
+  if (pending) return pending;
+  const task = pollOnce(id).finally(() => polls.delete(id));
+  polls.set(id, task);
+  return task;
+}
+
+async function pollOnce(id: string): Promise<Generation> {
   const rec = (await readAll())[id];
   if (!rec) throw new BadRequest("Generación no encontrada");
   const g = rec.generation;
@@ -295,6 +377,7 @@ async function attach({ generation: g, target }: Record_) {
         if (target.slot === "keyframe") s.keyframe = { ...g };
         else s.video = { ...g };
       }
+      if (target.slot === "keyframe" && s.keyframeCandidate?.id === g.id) s.keyframeCandidate = { ...g };
       if (g.status === "done") {
         const versions = target.slot === "keyframe" ? s.keyframeVersions : s.videoVersions;
         if (!versions.some((v) => v.id === g.id)) versions.unshift({ ...g });
@@ -321,8 +404,12 @@ export async function useVersion(projectId: string, shotId: string, slot: "keyfr
     const v = versions.find((x) => x.id === generationId);
     if (!v) throw new BadRequest("Versión no encontrada");
     if (slot === "keyframe") {
-      s.keyframe = { ...v };
-      s.approved = false;
+      if (s.keyframe?.id !== v.id) {
+        if (s.approved) setKeyframeApproval(s, true);
+        s.keyframe = { ...v };
+        s.approved = s.approvedKeyframes?.includes(v.id) ?? false;
+      }
+      if (s.keyframeCandidate?.id === v.id) delete s.keyframeCandidate;
     } else s.video = { ...v };
   });
 }
@@ -351,7 +438,9 @@ export async function attachUpload(projectId: string, shotId: string, slot: "set
     if (!s) throw new BadRequest("Plano no encontrado");
     if (slot === "set") {
       s.set = g;
+      s.setApproved = false;
     } else if (slot === "keyframe") {
+      if (s.approved) setKeyframeApproval(s, true);
       s.keyframe = g;
       s.keyframeVersions.unshift(g);
       s.approved = false;

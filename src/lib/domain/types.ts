@@ -5,6 +5,8 @@
  * truth: they are compiled from this data by src/lib/prompting.
  */
 
+import type { StateBeat, StateEvent } from "./continuity";
+
 export type AssetKind = "character" | "location" | "prop" | "style";
 
 /** What a reference image is for. Each role contributes one thing and nothing else. */
@@ -27,7 +29,8 @@ export const REF_ROLES_BY_KIND: Record<AssetKind, RefRole[]> = {
 
 export interface Media {
   id: string;
-  type: "image" | "video" | "audio";
+  type: "image" | "video" | "audio" | "document";
+  originalName?: string;
   file: string; // file name inside data/media
   mime: string;
   width?: number;
@@ -83,6 +86,8 @@ export interface Asset {
   tags: string[];
   /** Characters only: how they sound (voicesheet-v1). */
   voice?: Voice;
+  /** Reference pose only. The shot and dialogue still determine mouth movement. */
+  dentalReference?: "closed" | "slightly-parted";
   createdAt: string;
   updatedAt: string;
 }
@@ -200,6 +205,15 @@ export interface Generation {
   finishedAt?: string;
 }
 
+export const REVIEW_FACTS = ["identity", "wardrobe", "place", "light", "props", "position", "composition"] as const;
+export type ReviewFact = (typeof REVIEW_FACTS)[number];
+export type ReviewStatus = "pass" | "fail" | "unknown" | "not-visible";
+export interface ShotReview {
+  generationId: string;
+  checks: Partial<Record<ReviewFact, ReviewStatus>>;
+  notes?: string;
+}
+
 export interface Shot {
   id: string;
   /** Unique in the project; @slug points at this shot's keyframe. */
@@ -223,6 +237,12 @@ export interface Shot {
   lightState?: string;
   /** State of each prop in this shot (assetId -> state), e.g. envelope: "in her hands". */
   propStates: Record<string, string>;
+  /** Script changes in the order they happen within each beat. */
+  stateEvents?: StateEvent[];
+  resetContinuity?: boolean;
+  /** A storyboard may choose a representative instant later than the clip opening. */
+  stillBeat?: StateBeat;
+  stillAction?: string;
   /**
    * Where each person or prop ends up by the last frame (assetId -> place), anchored to the location.
    * The next shot starts from here when it does not say otherwise.
@@ -258,6 +278,12 @@ export interface Shot {
   video?: Generation;
   videoVersions: Generation[];
   approved: boolean;
+  approvedKeyframes?: string[];
+  /** A completed legacy set has no review flag. New sets await review. */
+  setApproved?: boolean;
+  /** A regeneration can finish alongside the currently approved keyframe. */
+  keyframeCandidate?: Generation;
+  reviews?: Record<string, ShotReview>;
 }
 
 /**
@@ -292,6 +318,14 @@ export function firstCutShot(shot: Shot): Shot {
 export const startFrameOf = (shot: Pick<Shot, "keyframe" | "fromKeyframe">): string | undefined =>
   shot.fromKeyframe === false ? undefined : shot.keyframe?.mediaId;
 
+export function setKeyframeApproval(shot: Shot, approved: boolean) {
+  shot.approved = approved;
+  if (!shot.keyframe?.mediaId) return;
+  const id = shot.keyframe.id;
+  const previous = shot.approvedKeyframes ?? [];
+  shot.approvedKeyframes = approved ? [...new Set([...previous, id])] : previous.filter((entry) => entry !== id);
+}
+
 export interface Resource {
   id: string;
   slug: string;
@@ -315,6 +349,7 @@ export interface IntakeReport {
   questions: string[];
   /** Short lines: "Personaje «Elena» con 2 referencias"… */
   created: string[];
+  documents?: { name: string; warning?: string }[];
 }
 
 export interface ProjectSettings {

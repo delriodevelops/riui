@@ -306,3 +306,14 @@ Revisión completa de sus 9 proyectos públicos en Higgsfield, generación por g
 **Multiplano: permitido, no recomendado por defecto.** Casi todo el vídeo final de Joey son secuencias de 3 a 14 planos en una sola generación de Seedance, sin fotograma inicial, sostenidas por referencias, una cabecera de tiempos («shot 1 runs 0–2 s…») y bloqueos de raccord. En nuestras pruebas de EL ANDÉN el espacio se reinventaba en cada corte, así que el camino por defecto sigue siendo un fotograma por plano. Decisión (18/12): la ley 6 es una recomendación, no una prohibición. Se puede animar sin fotograma o escribir un multiplano editando el prompt; el linter avisa y comprueba que los tiempos sumen la duración, que no haya menos de 2,5 s por plano ni más de 10 planos.
 
 **El asistente de mejora de prompts** sigue [`improver-checklist.md`](research/joey-higgsfield/improver-checklist.md): clasifica la pieza, ordena los bloques según el modelo, aplica la tabla síntoma → arreglo y, en vez de dejar un prompt editado a mano, lleva cada arreglo a los datos del plano o de la biblia, para que el prompt se siga compilando desde ellos (ley 3).
+
+
+## 11. Continuidad y comprobación de la entrega
+
+- **[investigación R1–R3]** El último cambio declarado de una entidad se conserva fuera de cuadro. El guion o el usuario aporta el cambio y su evidencia. Los estados de antes, durante y después alimentan el fotograma y el clip según el instante seleccionado. Si el guion no confirma un valor, se conserva la incertidumbre.
+- **[investigación R3 + prueba HANAMI]** Antes de numerar referencias se reserva sitio para las imprescindibles. Revisar cualquier pérdida de referencias o sustitución de vista o luz. Una referencia de estilo orienta paleta, textura y acabado. Para conservar identidad o geometría se recomienda un endpoint que admita imágenes de contenido.
+- **[investigación R1–R5 + oficio]** Revisar por separado estructura, resultado visible y continuidad temporal. Usar estados correcto, discrepancia, indeterminado y fuera de cuadro. Mantener el gris, la autoridad del face lock, la geografía de la plancha y las reparaciones Target / Change / Protected. La aprobación y las versiones se conservan al preparar otra toma.
+- **[vídeo §9, hipótesis]** Cuando interese ver dientes, se puede seleccionar labios relajados, apenas separados, para nuevas referencias de cara y hoja. Por defecto siguen cerrados. Verificar identidad, dentadura visible, naturalidad y comportamiento en silencio mediante A/B por endpoint antes de cambiar el valor por defecto.
+- **[prueba HANAMI]** Revisar hitos reales para seleccionar un ángulo de barrido. El cálculo a velocidad constante es una estimación inicial. El mapa y el set aprobado siguen proporcionando las anclas de rodaje.
+
+Ver la [síntesis](research/integration/docs/RESEARCH_SYNTHESIS.md), el [protocolo](research/integration/docs/BENCHMARKS.md) y el [plan de fases](RIUI_ROADMAP.md).

@@ -1,20 +1,22 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Asset, Cut, Generation, Shot } from "@/lib/domain/types";
-import { SHOT_SIZES, startFrameOf } from "@/lib/domain/types";
+import type { Asset, Cut, Generation, ReviewFact, ReviewStatus, Shot, ShotReview } from "@/lib/domain/types";
+import { REVIEW_FACTS, SHOT_SIZES, startFrameOf } from "@/lib/domain/types";
 import { EDIT_FPS, keyframeOf, setOf, timecode, videoOf } from "@/lib/domain/timeline";
 import { IMAGE_MODELS, VIDEO_MODELS, estimateImageCost, estimateVideoCost, imageModel, videoModel } from "@/lib/providers/catalog";
-import { blockingIssues, buildContext, compileShotImage, compileShotSetImage, compileShotVideo, type Compiled } from "@/lib/prompting";
+import { blockingIssues, buildContext, compileShotImage, compileShotSetImage, compileShotVideo, recommendShotImage, type Compiled } from "@/lib/prompting";
 import { api, mediaUrl, money, posterUrl, uploadFile } from "./api";
 import { Icon } from "./icons";
 import { useProject } from "./project-context";
 import { useAssistant } from "./assistant";
 import { useToast } from "./toast";
-import { Copy, Disclosure, Field, Input, Issues, TextArea, Thumb } from "./ui";
+import { Copy, Disclosure, Field, Input, Issues, Modal, TextArea, Thumb } from "./ui";
 import { MentionChips, MentionTextArea } from "./mentions";
 import { SlugInput } from "./asset-editor";
 import { findMentions } from "@/lib/domain/mentions";
+import type { ShotQuote } from "@/lib/generation/service";
+import { carryLegacyStates } from "@/lib/domain/continuity";
 import { ShotThumbnail } from "./shot-thumbnail";
 
 /** set: the empty set from the shot's camera; keyframe: the cast added to it (or a fresh frame); video. */
@@ -24,8 +26,8 @@ const stages = [
   { view: "keyframe", name: "Fotograma inicial", empty: "Imagen fija del plano" },
   { view: "video", name: "Clip", empty: "Vídeo del plano" },
 ] as const;
-type ShotPatch = Omit<Partial<Shot>, "editOf"> & { editOf?: string | null };
-type Section = "camera" | "cuts" | "positions" | "dialogue" | "notes" | "prompt";
+type ShotPatch = Omit<Partial<Shot>, "editOf"> & { editOf?: string | null; review?: ShotReview };
+type Section = "action" | "review" | "camera" | "cuts" | "positions" | "dialogue" | "notes" | "prompt";
 const running = (g?: Generation) => !!g && (g.status === "queued" || g.status === "running");
 const aspectCss = (a: string) => (a === "2.35:1" ? "2.35 / 1" : a.replace(":", " / "));
 const aspectNum = (a: string) => {
@@ -99,6 +101,8 @@ function Canvas({ shot, view, setView }: { shot: Shot | null; view: View; setVie
   const idx = shot ? project.shots.findIndex((s) => s.id === shot.id) : -1;
   const gen = shot ? (view === "set" ? shot.set : view === "keyframe" ? shot.keyframe : shot.video) : undefined;
   const stage = stages.find((item) => item.view === view)!;
+  const candidate = view === "keyframe" ? shot?.keyframeCandidate : undefined;
+  const activeJob = running(candidate) ? candidate : running(gen) ? gen : undefined;
   const versions = shot ? (view === "set" ? [] : view === "keyframe" ? shot.keyframeVersions : shot.videoVersions) : [];
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -151,6 +155,11 @@ function Canvas({ shot, view, setView }: { shot: Shot | null; view: View; setVie
             {uploading ? <span className="spinner" /> : <Icon name="upload" size={14} />}
           </button>
           <span className="spacer" />
+          {view === "set" && shot.set?.status === "done" && (
+            <button className="btn btn--sm" aria-pressed={shot.setApproved !== false} onClick={() => patchShot(shot.id, { setApproved: shot.setApproved === false })}>
+              <Icon name="check" size={13} /> {shot.setApproved === false ? "Aprobar decorado" : "Decorado aprobado"}
+            </button>
+          )}
           {view === "keyframe" && shot.keyframe?.status === "done" && (
             <button className={`btn btn--sm${shot.approved ? "" : " btn--primary"}`} onClick={() => patchShot(shot.id, { approved: !shot.approved })}>
               <Icon name="check" size={13} /> {shot.approved ? "Aprobado" : "Aprobar"}
@@ -190,10 +199,10 @@ function Canvas({ shot, view, setView }: { shot: Shot | null; view: View; setVie
               </div>
             </div>
           )}
-          {running(gen) && (
+          {activeJob && (
             <div className="frame__overlay">
               <div className="row">
-                <span className="spinner" /> {gen!.status === "queued" ? "En cola…" : `Generando${gen!.progress ? ` · ${Math.round(gen!.progress)}%` : "…"}`}
+                <span className="spinner" /> {activeJob.status === "queued" ? "En cola…" : `Generando${activeJob.progress ? ` · ${Math.round(activeJob.progress)}%` : "…"}`}
               </div>
             </div>
           )}
@@ -205,7 +214,7 @@ function Canvas({ shot, view, setView }: { shot: Shot | null; view: View; setVie
         }} />
       </div>
       <div className="canvas__versions">
-        {versions.length > 1 && (
+        {(versions.length > 1 || (candidate?.status === "done" && versions.length > 0)) && (
           <div className="versions" aria-label="Versiones">
             {versions.map((v) => (
               <button key={v.id} className="version" aria-pressed={gen?.id === v.id} title={`${v.model} · ${new Date(v.createdAt).toLocaleString("es")}`} onClick={() => useVersion(v)}>
@@ -219,9 +228,11 @@ function Canvas({ shot, view, setView }: { shot: Shot | null; view: View; setVie
         {stages.map(({ view: slot, name, empty }) => {
           const item = shot[slot];
           const id = item?.status === "done" ? item.mediaId : undefined;
-          const status = running(item) ? "Generando…" : item?.status === "failed" ? "Error de generación"
+          const status = slot === "keyframe" && candidate?.status === "done" ? "Nueva versión por revisar"
+            : slot === "keyframe" && candidate?.status === "failed" ? "La nueva versión no salió"
+            : running(item) ? "Generando…" : item?.status === "failed" ? "Error de generación"
             : !id ? `Pendiente · ${empty}` : slot === "keyframe" ? (shot.approved ? "Aprobado" : "Por aprobar")
-            : slot === "video" ? "Listo para reproducir" : "Lugar sin reparto";
+            : slot === "video" ? "Listo para reproducir" : shot.setApproved === false ? "Por revisar" : "Lugar sin reparto";
           return (
             <button key={slot} className="shot-material" aria-pressed={view === slot} onClick={() => setView(slot)}>
               <span className="shot-material__thumb">
@@ -239,7 +250,8 @@ function Canvas({ shot, view, setView }: { shot: Shot | null; view: View; setVie
 /* ============================== Inspector ============================== */
 
 function Inspector({ shot, view }: { shot: Shot; view: View }) {
-  const { project, projectAssets, assetMap, patchShot, deleteShot, addShot, generateShot, mentionables } = useProject();
+  const { project, projectAssets, assetMap, patchShot, deleteShot, addShot, quoteShot, generateShot, mentionables } = useProject();
+  const toast = useToast();
   const set = (patch: ShotPatch) => patchShot(shot.id, patch);
   /** Commit a text field; assets it @mentions join the shot, so the chips and the data agree. */
   const setText = (field: "action" | "camera" | "notes", value: string) => {
@@ -251,8 +263,11 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
   };
   const [open, setOpen] = useState<Section | null>(null);
   const toggle = (s: Section) => setOpen((o) => (o === s ? null : s));
-  const [models, setModels] = useState({ set: project.settings.imageModel, keyframe: project.settings.imageModel, video: project.settings.videoModel });
-  const model = models[view];
+  const [models, setModels] = useState<Partial<Record<View, string>>>({});
+  const ctx = useMemo(() => buildContext(project, assetMap, shot), [project, assetMap, shot]);
+  const recommendation = recommendShotImage(ctx, view === "set" ? "set" : "keyframe");
+  const model = models[view] ?? (view === "video" ? project.settings.videoModel : recommendation.model.id);
+  const [quote, setQuote] = useState<ShotQuote | null>(null);
   const [override, setOverride] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => setOverride(null), [view]);
@@ -265,24 +280,39 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
 
   const compiled: Compiled | { error: string } = useMemo(() => {
     try {
-      const ctx = buildContext(project, assetMap, shot);
       return view === "set" ? compileShotSetImage(ctx, model) : view === "keyframe" ? compileShotImage(ctx, model) : compileShotVideo(ctx, model);
     } catch (e) {
       return { error: (e as Error).message };
     }
-  }, [project, assetMap, shot, view, model]);
+  }, [ctx, view, model]);
 
   const issues = "error" in compiled ? [] : compiled.issues;
   const blocking = blockingIssues(issues);
   const warnings = issues.filter((i) => i.severity !== "info" && !blocking.includes(i));
   const cost = view !== "video" ? (imageModel(model) ? estimateImageCost(imageModel(model)!) : null) : videoModel(model) ? estimateVideoCost(videoModel(model)!, shot.duration) : null;
   const gen = view === "set" ? shot.set : view === "keyframe" ? shot.keyframe : shot.video;
-  const canGo = !busy && !running(gen) && !("error" in compiled) && (blocking.length === 0 || override !== null);
+  const pending = running(gen) || (view === "keyframe" && running(shot.keyframeCandidate));
+  const canGo = !busy && !pending && !("error" in compiled) && (blocking.length === 0 || override !== null);
 
-  const go = async () => {
+  const prepare = async () => {
     setBusy(true);
-    await generateShot(shot.id, view, { model, promptOverride: override ?? undefined });
-    setBusy(false);
+    try {
+      setQuote(await quoteShot(shot.id, view, { model, promptOverride: override ?? undefined }));
+    } catch (error) {
+      toast((error as Error).message, "err");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const submit = async () => {
+    if (!quote) return;
+    setBusy(true);
+    try {
+      await generateShot(quote);
+    } finally {
+      setQuote(null);
+      setBusy(false);
+    }
   };
   const toggleAsset = (id: string) => set({ assetIds: shot.assetIds.includes(id) ? shot.assetIds.filter((x) => x !== id) : [...shot.assetIds, id] });
   const setState = (id: string, v: string) => {
@@ -300,7 +330,7 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
   const cast = inShot.filter((a) => a.kind === "character");
   const moving = [...cast, ...props];
   /** Where the previous shot left each one: what this shot starts from when it says nothing. */
-  const prevEnds = project.shots[idx - 1]?.endStates ?? {};
+  const prevEnds = carryLegacyStates(project, { ...shot, propStates: {} }, assetMap).propStates;
   const placed = [...moving, ...absent].filter((a) => (shot.propStates[a.id] ?? prevEnds[a.id])?.trim()).length;
 
   return (
@@ -359,12 +389,26 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
         </div>
 
         <div className="inspector__main">
-          <div className="field">
-            <span className="label">Qué se ve</span>
+          <Field label="Intención del plano">
+            <TextArea value={shot.description} onCommit={(description) => set({ description })} rows={2} placeholder="Describe qué sucede en una frase." />
+          </Field>
+          <Disclosure title="Acción y puesta en escena" peek={shot.action || "Sin definir"} open={open === "action"} onToggle={() => toggle("action")}>
             <MentionTextArea value={shot.action} onCommit={(v) => setText("action", v)} items={mentionables} rows={4} ariaLabel="Qué se ve" placeholder="@elena stands under the clock, then turns her head toward the train doors…" />
             <MentionChips texts={[shot.action, shot.camera, shot.notes]} items={mentionables} />
             <span className="hint">En inglés y en orden. Escribe @ para llamar a un personaje, lugar, objeto, plano o material: entra con su apodo visual, nunca con su nombre.</span>
-          </div>
+            {view === "keyframe" && (
+              <>
+                <Field label="Momento del fotograma">
+                  <select className="select select--sm" value={shot.stillBeat ?? "before"} onChange={(e) => set({ stillBeat: e.target.value as Shot["stillBeat"] })}>
+                    <option value="before">Al empezar</option><option value="during">Durante la acción</option><option value="after">Al terminar</option>
+                  </select>
+                </Field>
+                <Field label="Acción del fotograma" hint="En inglés. Describe el instante elegido si difiere del inicio.">
+                  <TextArea value={shot.stillAction ?? ""} onCommit={(stillAction) => set({ stillAction })} rows={2} />
+                </Field>
+              </>
+            )}
+          </Disclosure>
           <div className="field">
             <span className="label">En el plano</span>
             {projectAssets.length === 0 ? (
@@ -442,9 +486,21 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
         {(moving.length > 0 || absent.length > 0) && (
           <Disclosure title="Dónde está cada cosa" peek={`${placed} de ${moving.length + absent.length}`} open={open === "positions"} onToggle={() => toggle("positions")}>
             <span className="hint">Anclado al lugar y en metros, nunca «a su derecha». Dónde acaba cada uno es donde empieza en el plano siguiente.</span>
+            {ctx.continuity && moving.map((asset) => {
+              const before = ctx.continuity?.before[asset.id];
+              const after = ctx.continuity?.after[asset.id];
+              if (!before && !after) return null;
+              const format = (state: typeof before) => [
+                state?.condition,
+                state?.holder === null ? "Sin portador" : state?.holder && assetMap[state.holder]?.name,
+                state?.location && assetMap[state.location]?.name,
+                state?.presence === "absent" && "Ausente",
+              ].filter(Boolean).join(" · ") || "Indeterminado";
+              return <div key={asset.id} className="hint"><b>{asset.name}</b> · Antes {format(before)} → Después {format(after)}</div>;
+            })}
             {moving.map((p) => (
               <div key={p.id} className="place-pair">
-                <Field label={`${p.name}, al empezar`} hint={!shot.propStates[p.id]?.trim() && prevEnds[p.id] ? `Del plano anterior: ${prevEnds[p.id]}` : undefined}>
+                <Field label={`${p.name}, al empezar`} hint={!shot.propStates[p.id]?.trim() && prevEnds[p.id] ? `Último estado conocido: ${prevEnds[p.id]}` : undefined}>
                   <Input value={shot.propStates[p.id] ?? ""} onCommit={(v) => setState(p.id, v)} placeholder={prevEnds[p.id] || (p.kind === "character" ? "on the canal side, 40 m from the start" : "standing upright between her and the platform edge")} />
                 </Field>
                 <Field label={`${p.name}, al acabar`}>
@@ -464,10 +520,7 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
           <Dialogue shot={shot} speakers={inShot.filter((a) => a.kind === "character")} set={set} />
         </Disclosure>
 
-        <Disclosure title="Guion y notas" peek={shot.description || "—"} open={open === "notes"} onToggle={() => toggle("notes")}>
-          <Field label="Del guion" hint="En tu idioma. Solo para ti: no entra en el prompt.">
-            <TextArea value={shot.description} onCommit={(description) => set({ description })} />
-          </Field>
+        <Disclosure title="Notas y referencia de edición" peek={shot.notes || "Sin notas"} open={open === "notes"} onToggle={() => toggle("notes")}>
           <Field label="Partir del fotograma de otro plano" hint="Mismo lugar al píxel; solo cambia lo que digas.">
             <select className="select" value={shot.editOf ?? ""} onChange={(e) => set({ editOf: e.target.value || null })}>
               <option value="">No, fotograma nuevo</option>
@@ -485,6 +538,10 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
           </Field>
         </Disclosure>
 
+        {view === "keyframe" && shot.keyframe?.status === "done" && (
+          <FrameReview key={shot.keyframe.id} shot={shot} generationId={shot.keyframe.id} open={open === "review"} onToggle={() => toggle("review")} onChange={(review) => set({ review })} />
+        )}
+
         <Disclosure
           title="Prompt"
           badge={issues.length > 0 ? <span className={`badge ${blocking.length ? "badge--err" : "badge--warn"}`}>{issues.length}</span> : undefined}
@@ -492,6 +549,14 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
           open={open === "prompt"}
           onToggle={() => toggle("prompt")}
         >
+          <Field label="Modelo">          <select className="select select--sm" style={{ width: "100%" }} value={model} onChange={(e) => setModels((m) => ({ ...m, [view]: e.target.value }))} aria-label="Modelo">
+            {(view !== "video" ? IMAGE_MODELS : VIDEO_MODELS).map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+          </Field>
           {"error" in compiled ? (
             <span className="hint">{compiled.error}</span>
           ) : (
@@ -525,21 +590,57 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
             </select>
           )}
           {view === "video" && !shot.keyframe?.mediaId && <span className="hint">Inicio del clip · referencias y texto</span>}
-          <select className="select select--sm" style={{ width: "100%" }} value={model} onChange={(e) => setModels((m) => ({ ...m, [view]: e.target.value }))} aria-label="Modelo">
-            {(view !== "video" ? IMAGE_MODELS : VIDEO_MODELS).map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-          <button className="btn btn--primary btn--lg btn--block" disabled={!canGo} onClick={go}>
-            {busy || running(gen) ? <span className="spinner" /> : <Icon name="sparkle" size={14} />}
-            {running(gen) ? "Generando" : view === "video" ? (gen?.mediaId ? "Reanimar" : "Animar") : gen?.mediaId ? "Regenerar" : "Generar"}
+          <span className="hint">{(view === "video" ? videoModel(model) : imageModel(model))?.label}{!models[view] && view !== "video" ? " · " + recommendation.reason : ""}</span>
+          <button className="btn btn--primary btn--lg btn--block" disabled={!canGo} onClick={prepare}>
+            {busy || pending ? <span className="spinner" /> : <Icon name="sparkle" size={14} />}
+            {pending ? "Generando" : view === "video" ? "Preparar clip" : view === "set" ? "Preparar decorado" : "Preparar fotograma"}
             <span className="cost">{money(cost)}</span>
           </button>
         </div>
       </div>
+      <Modal open={!!quote} title="Confirmar generación" onClose={() => !busy && setQuote(null)} footer={
+        <button className="btn btn--primary" disabled={busy || !quote} onClick={submit}>Confirmar · {money(quote?.cost ?? null)}</button>
+      }>
+        {quote && <div className="stack-s">
+          <p>{quote.title} · {quote.modelLabel} · {money(quote.cost)}</p>
+          <p className="hint">{quote.refs.length} imágenes · {quote.refAudios.length} audios · {quote.refVideos.length} vídeos de referencia{quote.startFrame ? " · fotograma inicial" : ""}</p>
+          <Issues issues={quote.issues} />
+          <details><summary>Prompt y referencias</summary>
+            <ol>{quote.refs.map((ref, i) => <li key={i}><a href={mediaUrl(ref.mediaId)} target="_blank" rel="noreferrer">Imagen {i + 1}</a> · {ref.scope}</li>)}</ol>
+            <textarea className="textarea textarea--mono" value={quote.prompt} readOnly rows={8} aria-label="Prompt cotizado" />
+          </details>
+        </div>}
+      </Modal>
     </>
+  );
+}
+
+const FACT_LABELS: Record<ReviewFact, string> = {
+  identity: "Identidad y pelo", wardrobe: "Vestuario", place: "Lugar y puntos de referencia",
+  light: "Luz", props: "Objetos y estado", position: "Posiciones y miradas", composition: "Encuadre y acción",
+};
+
+function FrameReview({ shot, generationId, open, onToggle, onChange }: { shot: Shot; generationId: string; open: boolean; onToggle: () => void; onChange: (review: ShotReview) => void }) {
+  const review = shot.reviews?.[generationId] ?? { generationId, checks: {} };
+  const failed = Object.values(review.checks).filter((value) => value === "fail").length;
+  const reviewed = Object.keys(review.checks).length;
+  return (
+    <Disclosure title="Revisión de continuidad" peek={failed ? failed + " discrepancias" : reviewed + "/" + REVIEW_FACTS.length + " revisados"} open={open} onToggle={onToggle}>
+      {REVIEW_FACTS.map((fact) => (
+        <Field key={fact} label={FACT_LABELS[fact]}>
+          <select className="select select--sm" value={review.checks[fact] ?? ""} onChange={(e) => {
+            const checks = { ...review.checks };
+            if (e.target.value) checks[fact] = e.target.value as ReviewStatus;
+            else delete checks[fact];
+            onChange({ ...review, checks });
+          }}>
+            <option value="">Pendiente</option><option value="pass">Correcto</option><option value="fail">Discrepancia</option>
+            <option value="unknown">Indeterminado</option><option value="not-visible">Fuera de cuadro</option>
+          </select>
+        </Field>
+      ))}
+      <Field label="Evidencia u observación"><TextArea value={review.notes ?? ""} onCommit={(notes) => onChange({ ...review, notes })} rows={2} /></Field>
+    </Disclosure>
   );
 }
 
@@ -777,7 +878,7 @@ function Timeline() {
               <ShotThumbnail video={video} image={image ?? setOf(s)} />
               <span className="clip__num">{pad(i + 1)}</span>
               <span className="clip__state">
-                {running(s.set) || running(s.keyframe) || running(s.video) ? <span className="dot dot--run" /> : null}
+                {running(s.set) || running(s.keyframe) || running(s.keyframeCandidate) || running(s.video) ? <span className="dot dot--run" /> : null}
                 {s.video?.status === "done" ? <span className="badge" style={{ height: 18, padding: "0 5px" }}><Icon name="video" size={11} /></span> : s.approved ? <span className="badge badge--ok" style={{ height: 18, padding: "0 5px" }}><Icon name="check" size={11} /></span> : null}
               </span>
             </div>

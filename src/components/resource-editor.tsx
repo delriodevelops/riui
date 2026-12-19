@@ -38,8 +38,10 @@ export function ResourceEditor({ resource, onDone }: { resource: Resource; onDon
           <img src={mediaUrl(resource.mediaId)} alt={resource.name} />
         ) : resource.type === "video" ? (
           <video src={mediaUrl(resource.mediaId)} controls playsInline />
-        ) : (
+        ) : resource.type === "audio" ? (
           <audio src={mediaUrl(resource.mediaId)} controls />
+        ) : (
+          <a className="btn btn--sm" href={mediaUrl(resource.mediaId)} download={resource.file || resource.name}>Descargar original</a>
         )}
       </div>
       <div className="inspector__main" style={{ paddingTop: 16 }}>

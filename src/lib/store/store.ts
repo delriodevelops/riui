@@ -217,8 +217,15 @@ const EXT_BY_MIME: Record<string, string> = {
   "audio/webm": "weba",
 };
 
+export function saveUpload(bytes: Buffer, name: string, mime = ""): Promise<Media> {
+  const originalName = path.basename(name.replaceAll("\\", "/"));
+  return Object.hasOwn(EXT_BY_MIME, mime)
+    ? saveMedia(bytes, mime, { originalName })
+    : saveMedia(bytes, "application/octet-stream", { type: "document", originalName });
+}
+
 export async function saveMedia(bytes: Buffer, mime: string, extra: Partial<Media> = {}): Promise<Media> {
-  const ext = EXT_BY_MIME[mime];
+  const ext = extra.type === "document" ? "bin" : EXT_BY_MIME[mime];
   if (!ext) throw new BadRequest(`Unsupported media type ${mime}`);
   const id = newId("med");
   const file = `${id}.${ext}`;

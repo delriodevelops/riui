@@ -20,6 +20,11 @@ export const SKILLS: { id: string; use: string }[] = [
   { id: "magicut-v1", use: "prompts para MAGI-2" },
   { id: "motiondojo-v1", use: "coreografía de movimiento" },
   { id: "story-bible-builder", use: "biblia de historia y entrevista de personajes" },
+  { id: "riui-asset-memory", use: "Recuperar referencias canónicas y variantes." },
+  { id: "riui-continuity-planning", use: "Planificar estados y cambios con evidencia del guion." },
+  { id: "riui-reference-routing", use: "Elegir un modelo y referencias con capacidades compatibles." },
+  { id: "riui-spatial-continuity", use: "Preparar vistas, geografías y bloqueo de cámara." },
+  { id: "riui-visual-qc", use: "Revisar el resultado y proponer reparaciones." },
 ];
 
 let bibleCache: string | null = null;

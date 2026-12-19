@@ -6,7 +6,7 @@ export async function GET(req: Request, { params }: Ctx<{ id: string }>) {
   const frame = Number(new URL(req.url).searchParams.get("frame") ?? 0);
   if (!Number.isSafeInteger(frame) || frame < 0) return new Response(null, { status: 400 });
   const media = await getMedia((await params).id);
-  if (!media || media.type === "audio") return new Response(null, { status: 404 });
+  if (!media || (media.type !== "image" && media.type !== "video")) return new Response(null, { status: 404 });
   try {
     const bytes = media.type === "video" ? await videoPoster(media, frame) : await stillFrame(media).toBuffer();
     if (bytes.length) {

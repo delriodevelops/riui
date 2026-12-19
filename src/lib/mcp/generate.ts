@@ -1,11 +1,10 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import { startFrameOf, type RefRole } from "@/lib/domain/types";
-import { pollGeneration, startAssetGeneration, startShotGeneration, startSweepGeneration } from "@/lib/generation/service";
+import { type RefRole } from "@/lib/domain/types";
+import { pollGeneration, startAssetGeneration, confirmShotQuote, quoteShot, startSweepGeneration } from "@/lib/generation/service";
 import { compileSweep } from "@/lib/prompting/sweep";
 import { generateCharacterVoice, generateLine, pickModel } from "@/lib/generation/voice";
-import { blockingIssues, buildContext, compileShotImage, compileShotSetImage, compileShotVideo } from "@/lib/prompting";
 import { compileAssetRef } from "@/lib/prompting/assets";
 import { budgetWarning } from "@/lib/generation/budget";
 import { estimateImageCost, estimateVideoCost, imageModel, IMAGE_MODELS, videoModel } from "@/lib/providers/catalog";
@@ -86,47 +85,6 @@ async function price(input: QuoteInput): Promise<Priced> {
     return asset;
   };
 
-  if (input.target === "set") {
-    const shot = findShot();
-    const c = compileShotSetImage(buildContext(project, lib.assets, shot), input.model);
-    const m = imageModel(c.model);
-    if (!m) throw new Error(`Modelo desconocido: ${c.model}. Usa list_models.`);
-    const provider = getProvider(m.provider);
-    return {
-      what: `Empty set of shot @${shot.slug} (its camera, nobody in it) with ${m.label}. Once approved, the keyframe adds the cast to it.`,
-      model: c.model,
-      provider: provider.label,
-      providerReady: provider.available(),
-      cost: estimateImageCost(m),
-      prompt: input.prompt?.trim() || c.prompt,
-      refs: c.refs.length,
-      issues: c.issues.map((i) => ({ severity: i.severity, message: i.message })),
-      blocking: [],
-    };
-  }
-
-  if (input.target === "keyframe" || input.target === "video") {
-    const shot = findShot();
-    const ctx = buildContext(project, lib.assets, shot);
-    const image = input.target === "keyframe";
-    const c = image ? compileShotImage(ctx, input.model) : compileShotVideo(ctx, input.model);
-    const m = image ? imageModel(c.model) : videoModel(c.model);
-    if (!m) throw new Error(`Modelo desconocido: ${c.model}. Usa list_models.`);
-    const provider = getProvider(m.provider);
-    const cost = image ? estimateImageCost(imageModel(c.model)!) : estimateVideoCost(videoModel(c.model)!, shot.duration);
-    return {
-      what: `${image ? "Keyframe" : `Video (${shot.duration}s${startFrameOf(shot) ? ", from the keyframe" : ", WITHOUT a start frame, from references and text only: law 6 recommends approving a keyframe first"})`} of shot @${shot.slug} with ${m.label}`,
-      model: c.model,
-      provider: provider.label,
-      providerReady: provider.available(),
-      cost,
-      prompt: input.prompt?.trim() || c.prompt,
-      refs: c.refs.length,
-      issues: c.issues.map((i) => ({ severity: i.severity, message: i.message })),
-      blocking: input.prompt?.trim() ? [] : blockingIssues(c.issues).map((i) => i.message),
-    };
-  }
-
   if (input.target === "asset_ref") {
     const asset = findAsset();
     const role = (input.role ?? (asset.kind === "character" ? "face" : asset.kind === "location" ? "plate" : asset.kind === "prop" ? "object" : "style")) as RefRole;
@@ -205,6 +163,16 @@ async function price(input: QuoteInput): Promise<Priced> {
 export async function quoteGeneration(raw: Record<string, unknown>) {
   const projectId = z.string().parse(raw.projectId);
   const input = QuoteInput.parse(await resolveIds(projectId, raw));
+  if (input.target === "set" || input.target === "keyframe" || input.target === "video") {
+    const q = await quoteShot({ projectId, shotId: input.shotId ?? "", slot: input.target, model: input.model, promptOverride: input.prompt });
+    const providerId = (imageModel(q.model) ?? videoModel(q.model))?.provider;
+    const budget = providerId ? await budgetWarning(providerId, q.cost) : null;
+    return {
+      ...q, what: q.title, estimatedCost: money(q.cost), estimatedCostUSD: q.cost, budgetWarning: budget,
+      referenceImages: q.refs.length, lint: q.issues,
+      next: "Show the prompt and cost to the user. Call generate with this quoteId only after explicit approval.",
+    };
+  }
   const p = await price(input);
   const canGenerate = p.providerReady && !p.blocking.length;
   const providerId = (imageModel(p.model) ?? videoModel(p.model))?.provider;
@@ -235,23 +203,27 @@ export async function quoteGeneration(raw: Record<string, unknown>) {
 
 export async function generate(raw: unknown) {
   const { quoteId } = z.object({ quoteId: z.string() }).parse(raw);
+  if (quoteId.startsWith("qs_")) {
+    const gen = await confirmShotQuote(quoteId);
+    return {
+      generationId: gen.id, status: gen.status, estimatedCost: money(gen.cost ?? null),
+      next: "Call generation_status with generationId until it is done.",
+      open: "http://localhost:3210/p/" + gen.params.projectId + "/storyboard?shot=" + gen.params.shotId,
+    };
+  }
   const q = quotes.get(quoteId);
   if (!q || q.expires < Date.now()) {
     quotes.delete(quoteId);
     throw new Error("Cotización caducada o desconocida. Llama a quote_generation otra vez y enséñale el coste al usuario.");
   }
+  quotes.delete(quoteId);
   // The project may have changed since the user saw the quote.
   const now = await price({ ...q.input });
   if (now.prompt !== q.prompt || now.model !== q.model || now.cost !== q.cost)
     throw new Error("El plano o el asset ha cambiado desde la cotización: el prompt o el coste ya no son los que vio el usuario. Cotiza otra vez.");
-  quotes.delete(quoteId); // one quote, one generation
   const i = q.input;
   const url = (path: string) => `http://localhost:3210${path}`;
 
-  if (i.target === "set" || i.target === "keyframe" || i.target === "video") {
-    const gen = await startShotGeneration({ projectId: i.projectId, shotId: i.shotId!, slot: i.target, model: i.model, promptOverride: i.prompt });
-    return { generationId: gen.id, status: gen.status, estimatedCost: money(gen.cost ?? null), next: "Call generation_status with generationId until it is done (images take ~10–60 s, video minutes).", open: url(`/p/${i.projectId}/storyboard?shot=${i.shotId}`) };
-  }
   if (i.target === "asset_ref") {
     const lib = await getLibrary();
     const asset = lib.assets.find((a) => a.id === i.assetId)!;

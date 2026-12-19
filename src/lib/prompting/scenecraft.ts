@@ -8,6 +8,7 @@ import {
   joinParas,
   sentence,
   shotRefs,
+  imageScopes,
   sizeEn,
   type PromptContext,
   type RefSlot,
@@ -61,9 +62,9 @@ function lightParagraph(bible: Bible, shot?: Shot, still = false): string {
 
 export function compileKeyframe(ctx: PromptContext): { prompt: string; refs: RefSlot[] } {
   const { shot, project } = ctx;
-  const refs = shotRefs(ctx);
+  const refs = imageScopes(ctx, shotRefs(ctx));
 
-  if (shot.editOf && ctx.editBaseMediaId) {
+  if (!ctx.styleImageRefs && refs[0]?.role === "edit-base") {
     // Target / Change / Protected: the edit keeps the place identical to the pixel.
     const prompt = joinParas(
       `Edit the first attached image. TARGET: the frame of a ${sizeEn(shot)} — ${sentence(shot.action || shot.description)}`,
@@ -76,9 +77,9 @@ export function compileKeyframe(ctx: PromptContext): { prompt: string; refs: Ref
     return { prompt, refs };
   }
 
-  if (ctx.setMediaId && refs[0]?.role === "set") {
+  if (!ctx.styleImageRefs && refs[0]?.role === "set") {
     // Cast onto the approved set: the place and the framing are already fixed in the first image.
-    const timedCast = /\b\d+(?:\.\d+)?\s*s\b/.test(shot.action);
+    const timedCast = (!shot.stillBeat || shot.stillBeat === "before") && /\b\d+(?:\.\d+)?\s*s\b/.test(shot.action);
     const prompt = joinParas(
       `Edit the first attached image. It is the set of this shot, a ${sizeEn(shot)}, already framed by the camera. Add the people and objects of the shot into it, standing on its ground, at the distances given, lit by its light.`,
       `IN THE FRAME: ${sentence(shot.action || shot.description)}`,
@@ -106,7 +107,7 @@ export function compileKeyframe(ctx: PromptContext): { prompt: string; refs: Ref
     .join(" ");
 
   // The action is written for the video, with timed beats; a still can show only one instant: the first.
-  const timed = /\b\d+(?:\.\d+)?\s*s\b/.test(shot.action);
+  const timed = (!shot.stillBeat || shot.stillBeat === "before") && /\b\d+(?:\.\d+)?\s*s\b/.test(shot.action);
   const people = byKind(ctx, "character").length;
   const prompt = joinParas(
     camera,
@@ -130,14 +131,15 @@ export function compileKeyframe(ctx: PromptContext): { prompt: string; refs: Ref
 export function compileShotSet(ctx: PromptContext): { prompt: string; refs: RefSlot[] } {
   const { shot, project } = ctx;
   const bible = project.bible;
-  const refs: RefSlot[] = [];
+  let refs: RefSlot[] = [];
   const loc = byKind(ctx, "location")[0];
   const plate = loc ? plateFor(loc, shot.view === "reverse" ? "reverse" : "master", shot.lightState) : undefined;
   if (loc && plate)
     refs.push({ mediaId: plate.mediaId, role: plate.role, assetId: loc.id, scope: `${loc.handle || "the location"}, ${plate.role === "reverse" ? "reverse view" : "master view"} — the real place: its architecture, materials, trees, lights and colours are kept exactly; only the camera moves` });
+  refs = imageScopes(ctx, refs);
   const light = lightFor(bible, shot);
   const prompt = joinParas(
-    refs.length
+    refs.length && !ctx.styleImageRefs
       ? `Rephotograph the place in the attached image from a new camera position, as the empty set of one shot of a film. Nothing in the place changes — the same architecture, materials, trees, lights and colours; only the camera moves.`
       : `A cinematic still photograph of an empty set: ${loc ? sentence(loc.description) : "the location of the shot"}`,
     [`Framing: ${sizeEn(shot)}.`, shot.camera && `CAMERA: ${sentence(shot.camera)}`, shot.lens && `Lens: ${sentence(shot.lens)}`].filter(Boolean).join(" "),

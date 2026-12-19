@@ -6,9 +6,10 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DATA = path.resolve(process.env.RIUI_DATA_DIR ?? path.join(ROOT, "data"));
+const pryxon = process.argv.includes("--pryxon");
 const production = process.argv.includes("--production");
 const plan = production && process.argv.includes("--plan");
-const SEED = path.join(ROOT, "seed", production ? "el-anden-nuevo" : "el-anden");
+const SEED = path.join(ROOT, "seed", pryxon ? "pryxon" : production ? "el-anden-nuevo" : "el-anden");
 const id = (prefix) => `${prefix}_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
 const now = () => new Date().toISOString();
 const MIME = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".mp4": "video/mp4", ".mp3": "audio/mpeg", ".wav": "audio/wav" };
@@ -36,13 +37,13 @@ const library = plan ? { assets: [] } : await readJson(path.join(DATA, "library.
 const mediaIndex = plan ? {} : await readJson(path.join(DATA, "media", "index.json"), {});
 
 async function seedMedia(file, type) {
-  const source = path.join(SEED, file);
+  const source = path.join(pryxon ? path.join(ROOT, "handoff") : SEED, file);
   const exists = await fs.access(source).then(() => true, () => false);
   if (plan) {
     mediaIndex[file] = { file, exists };
     return file;
   }
-  if (production && !exists) return undefined;
+  if ((production || pryxon) && !exists) return undefined;
   return addMedia(source, { type, mime: MIME[path.extname(source)] });
 }
 
@@ -108,7 +109,7 @@ async function loadAnden() {
   }
   const states = (entries) => Object.fromEntries(Object.entries(entries ?? {}).map(([key, value]) => [keyToId[key], value]));
   const shots = [];
-  for (const { assets, states: starts, endStates, dialogue, ...shot } of seed.shots) {
+  for (const { assets, states: starts, endStates, dialogue, stateEvents, editFrom, ...shot } of seed.shots) {
     const lines = [];
     for (const { asset, audio, ...line } of dialogue ?? []) {
       const audioMediaId = audio ? await seedMedia(audio, "audio") : undefined;
@@ -118,15 +119,24 @@ async function loadAnden() {
         ...(audioMediaId ? { audioMediaId } : {}),
       });
     }
+    const historicFrame = pryxon ? await seedMedia("storyboard_v2/SHOT_" + (shots.length + 1) + ".png", "image") : undefined;
+    const generation = historicFrame ? { id: id("gen"), kind: "image", provider: "upload", model: "Handoff histórico", prompt: "", refs: [], params: { provenance: "handoff/storyboard_v2" }, status: "done", mediaId: historicFrame, createdAt: now() } : undefined;
     shots.push({
       ...shot,
       id: id("shot"),
       assetIds: assets.map((key) => keyToId[key]),
       propStates: states(starts),
+      ...(editFrom !== undefined ? { editOf: shots[editFrom]?.id } : {}),
+      ...(stateEvents ? { stateEvents: stateEvents.map((event) => {
+        const ids = event.field === "holder" || event.field === "location";
+        const resolve = (value) => ids && typeof value === "string" ? keyToId[value] ?? value : value;
+        return { ...event, entityId: keyToId[event.entityId], next: resolve(event.next), expected: resolve(event.expected) };
+      }) } : {}),
+      ...(generation ? { keyframe: generation } : {}),
       endStates: states(endStates),
       dialogue: lines,
       notes: shot.notes ?? "",
-      keyframeVersions: [],
+      keyframeVersions: generation ? [generation] : [],
       videoVersions: [],
       approved: false,
     });
@@ -180,4 +190,4 @@ async function loadHanami() {
 }
 
 await loadAnden();
-if (demo && !production) await loadHanami();
+if (demo && !production && !pryxon) await loadHanami();

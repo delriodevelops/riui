@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { useProject } from "@/components/project-context";
 import { mediaUrl } from "@/components/api";
 import { SHOT_SIZES } from "@/lib/domain/types";
@@ -6,6 +7,7 @@ import { SHOT_SIZES } from "@/lib/domain/types";
 /** Printable storyboard sheet (A4 landscape): frame, size, duration, description and camera per shot. */
 export default function PrintPage() {
   const { project, assetMap } = useProject();
+  const [technical, setTechnical] = useState(false);
   const total = project.shots.reduce((s, x) => s + x.duration, 0);
   return (
     <div className="board" style={{ position: "fixed", inset: 0, overflow: "auto", zIndex: 10 }}>
@@ -16,8 +18,9 @@ export default function PrintPage() {
         </div>
         <div style={{ textAlign: "right", color: "#555" }}>
           {project.shots.length} planos · {total}s · {project.settings.aspect}
-          <div className="no-print" style={{ marginTop: 8 }}>
-            <button onClick={() => window.print()} style={{ padding: "6px 12px", cursor: "pointer" }}>
+          <div className="no-print board__controls">
+            <label><input type="checkbox" checked={technical} onChange={(e) => setTechnical(e.target.checked)} /> Detalles técnicos</label>
+            <button className="btn btn--sm" onClick={() => window.print()}>
               Imprimir / guardar PDF
             </button>
           </div>
@@ -33,11 +36,11 @@ export default function PrintPage() {
               <span>{String(i + 1).padStart(2, "0")}</span> {s.title}
             </h4>
             <small>
-              {SHOT_SIZES.find((x) => x.id === s.size)?.label} · {s.duration}s{s.lens ? ` · ${s.lens}` : ""}
+              {SHOT_SIZES.find((x) => x.id === s.size)?.label} · {s.duration}s{technical && s.lens ? ` · ${s.lens}` : ""}
             </small>
             <p>{s.description || s.action}</p>
-            {s.camera && <small>Cámara: {s.camera}</small>}
-            {s.dialogue.map((d, k) => (
+            {technical && s.camera && <small>Cámara: {s.camera}</small>}
+            {technical && s.dialogue.map((d, k) => (
               <p key={k}>
                 <b>{assetMap[d.assetId]?.name}:</b> «{d.line}»
               </p>

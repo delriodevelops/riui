@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import type { AssetKind, RefRole } from "@/lib/domain/types";
+import type { AssetKind, Media, RefRole } from "@/lib/domain/types";
 import { useProject } from "@/components/project-context";
 import { useAssistant } from "@/components/assistant";
 import { Topbar } from "@/components/topbar";
@@ -22,7 +22,7 @@ type Filter = "all" | "loose" | "cast" | "shots";
 interface Item {
   key: string;
   mediaId: string;
-  type: "image" | "video" | "audio";
+  type: Media["type"];
   slug: string;
   title: string;
   sub: string;
@@ -208,9 +208,9 @@ export default function ResourcesPage() {
                           ) : it.type === "video" ? (
                             <video src={mediaUrl(it.mediaId)} muted preload="metadata" />
                           ) : (
-                            <Icon name="mic" size={22} />
+                            <Icon name={it.type === "document" ? "script" : "mic"} size={22} />
                           )}
-                          {it.type !== "image" && <span className="gallery__type">{it.type === "video" ? <Icon name="video" size={12} /> : <Icon name="mic" size={12} />}</span>}
+                          {it.type !== "image" && <span className="gallery__type">{it.type === "video" ? <Icon name="video" size={12} /> : <Icon name={it.type === "document" ? "script" : "mic"} size={12} />}</span>}
                         </div>
                         <div className="gallery__meta">
                           <b className="mono">@{it.slug}</b>

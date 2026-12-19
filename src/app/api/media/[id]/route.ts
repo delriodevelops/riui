@@ -10,6 +10,10 @@ export async function GET(req: Request, { params }: Ctx<{ id: string }>) {
   const file = mediaPath(media);
   const { size } = await fs.stat(file);
   const headers: Record<string, string> = { "content-type": media.mime, "accept-ranges": "bytes", "cache-control": "private, max-age=31536000, immutable" };
+  if (media.type === "document") {
+    headers["content-disposition"] = "attachment";
+    headers["x-content-type-options"] = "nosniff";
+  }
   const range = req.headers.get("range")?.match(/bytes=(\d*)-(\d*)/);
   if (range) {
     const start = range[1] ? parseInt(range[1], 10) : 0;

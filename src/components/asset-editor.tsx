@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Asset, AssetKind, RefRole, Resource } from "@/lib/domain/types";
 import { REF_ROLES_BY_KIND } from "@/lib/domain/types";
-import { IMAGE_MODELS, estimateImageCost, imageModel, VIDEO_MODELS, videoModel, VOICE_MODELS } from "@/lib/providers/catalog";
+import { IMAGE_MODELS, estimateImageCost, imageModel, recommendReferenceModel, VIDEO_MODELS, videoModel, VOICE_MODELS } from "@/lib/providers/catalog";
 import type { SweepCompiled } from "@/lib/prompting/sweep";
 import type { AssetCompiled } from "@/lib/prompting/assets";
 import type { Generation } from "@/lib/domain/types";
@@ -72,8 +72,8 @@ export function AssetEditor({
     }
   };
 
-  const [open, setOpen] = useState<"details" | "locks" | "voice" | null>(null);
-  const t = (k: "details" | "locks" | "voice") => setOpen((o) => (o === k ? null : k));
+  const [open, setOpen] = useState<"details" | "locks" | "voice" | "identity" | null>(null);
+  const t = (k: "details" | "locks" | "voice" | "identity") => setOpen((o) => (o === k ? null : k));
   return (
     <div>
       <div className="inspector__main" style={{ paddingTop: 20 }}>
@@ -164,6 +164,15 @@ export function AssetEditor({
       <Disclosure title="Lo que nunca cambia" peek={asset.locks.length ? `${asset.locks.length} · ${asset.locks[0]}` : "Nada fijado"} open={open === "locks"} onToggle={() => t("locks")}>
         <LinesField label="Una por línea" hint="El abrigo abotonado, una sola correa…" value={asset.locks} onCommit={(locks) => onPatch({ locks })} />
       </Disclosure>
+      {asset.kind === "character" && (
+        <Disclosure title="Detalles de identidad" peek={asset.dentalReference === "slightly-parted" ? "Dentadura visible" : "Labios cerrados"} open={open === "identity"} onToggle={() => t("identity")}>
+              <label className="row">
+                <input type="checkbox" checked={asset.dentalReference === "slightly-parted"} onChange={(e) => onPatch({ dentalReference: e.target.checked ? "slightly-parted" : "closed" })} />
+                Mostrar dentadura en la referencia
+              </label>
+              <p className="hint">Afecta a las próximas imágenes de cara y hoja. {asset.tags.includes("habla") ? "Puede ayudar si los dientes se ven al hablar. " : ""}Las referencias guardadas se conservan.</p>
+        </Disclosure>
+      )}
       {asset.kind === "character" && (
         <Disclosure title="Voz" peek={asset.voice?.sheetVideoMediaId ? "Lista · con hoja de voz" : asset.voice?.clipMediaId ? "Lista · sin hoja de voz" : "Solo si habla"} open={open === "voice"} onToggle={() => t("voice")}>
           <VoiceCard asset={asset} onPatch={onPatch} onReload={onReload} />
@@ -441,10 +450,12 @@ function GenerateSweep({ asset, projectId, defaultModel, onClose, onStarted }: {
 
 function GenerateRef({ asset, role, light, projectId, defaultModel, onClose, onStarted }: { asset: Asset; role: RefRole; light?: string; projectId?: string; defaultModel: string; onClose: () => void; onStarted: (g: Generation) => void }) {
   const toast = useToast();
-  const [model, setModel] = useState(defaultModel);
+  const [selectedModel, setModel] = useState<string>();
   const [compiled, setCompiled] = useState<AssetCompiled | null>(null);
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
+  const recommended = recommendReferenceModel(role, defaultModel, compiled?.refs.length ?? 0);
+  const model = selectedModel ?? recommended.model.id;
 
   useEffect(() => {
     api<AssetCompiled>(`/api/library/${asset.id}/generate`, { body: { role, light, model, projectId, preview: true } })
@@ -485,7 +496,8 @@ function GenerateRef({ asset, role, light, projectId, defaultModel, onClose, onS
         </>
       }
     >
-      <Field label="Modelo" hint={m?.bestFor}>
+      <details><summary>{m?.label ?? "Modelo"}</summary>
+      <Field label="Modelo" hint={selectedModel ? m?.bestFor : recommended.reason}>
         <select className="select" value={model} onChange={(e) => setModel(e.target.value)}>
           {IMAGE_MODELS.map((x) => (
             <option key={x.id} value={x.id}>
@@ -494,6 +506,7 @@ function GenerateRef({ asset, role, light, projectId, defaultModel, onClose, onS
           ))}
         </select>
       </Field>
+      </details>
       {!compiled ? (
         <div className="row muted">
           <span className="spinner" /> Compilando con la skill…
@@ -507,7 +520,7 @@ function GenerateRef({ asset, role, light, projectId, defaultModel, onClose, onS
             <Copy text={prompt} />
           </div>
           <Issues issues={compiled.issues} />
-          <textarea className="textarea textarea--mono" rows={10} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+          <details><summary>Prompt técnico</summary><textarea className="textarea textarea--mono" rows={10} value={prompt} onChange={(e) => setPrompt(e.target.value)} aria-label="Prompt técnico" /></details>
           <ElsewhereHint items={compiled.refs.map((id, i) => ({ id, label: `imagen ${i + 1}` }))} what={compiled.refs.length ? "estas imágenes en este orden" : "nada más (va solo con texto)"} upload="el botón de subir de esta referencia" />
         </>
       )}

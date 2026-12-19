@@ -10,18 +10,8 @@ import { Icon } from "./icons";
  * a project, on its home and in the gallery.
  */
 
-const TEXT_EXT = /\.(txt|md|markdown|fountain|fdx|csv|json|srt|vtt|rtf)$/i;
-const MEDIA_MIME = /^(image\/(png|jpeg|webp|gif)|video\/(mp4|quicktime|webm)|audio\/(mpeg|wav|x-wav|wave|mp4|x-m4a|aac|ogg|webm))$/;
 /** Pasted text longer than this is treated as a document (it may be the whole script). */
 const LONG_NOTE = 600;
-
-const isText = (f: File) => f.type.startsWith("text/") || TEXT_EXT.test(f.name);
-
-async function readText(f: File): Promise<string> {
-  const raw = await f.text();
-  // Final Draft is XML: keep the words, drop the tags.
-  return /\.fdx$/i.test(f.name) ? raw.replace(/<\/Paragraph>/g, "\n").replace(/<[^>]+>/g, "").replace(/\n{3,}/g, "\n\n").trim() : raw;
-}
 
 export type IntakeStage = null | { stage: "upload"; done: number; total: number } | { stage: "organize" };
 
@@ -32,21 +22,15 @@ export function useIntake() {
   const run = async (projectId: string, files: File[], notes: string, opts: { organize?: boolean; provider?: string } = {}) => {
     const skipped: string[] = [];
     const docs: { name: string; text: string }[] = [];
-    const media: File[] = [];
-    for (const f of files) {
-      if (isText(f)) docs.push({ name: f.name, text: await readText(f) });
-      else if (MEDIA_MIME.test(f.type)) media.push(f);
-      else skipped.push(f.name);
-    }
     let shortNotes = notes.trim();
     if (shortNotes.length > LONG_NOTE) {
       docs.unshift({ name: "Texto pegado", text: shortNotes });
       shortNotes = "";
     }
     const uploaded: { mediaId: string; name: string }[] = [];
-    setStage({ stage: "upload", done: 0, total: media.length });
+    setStage({ stage: "upload", done: 0, total: files.length });
     // Three uploads at a time: fast without flooding the dev server.
-    const queue = [...media];
+    const queue = [...files];
     await Promise.all(
       Array.from({ length: Math.min(3, queue.length) }, async () => {
         for (let f = queue.shift(); f; f = queue.shift()) {
@@ -56,7 +40,7 @@ export function useIntake() {
           } catch {
             skipped.push(f.name);
           }
-          setStage({ stage: "upload", done: uploaded.length + skipped.length, total: media.length });
+          setStage({ stage: "upload", done: uploaded.length + skipped.length, total: files.length });
         }
       }),
     );
@@ -117,7 +101,7 @@ export function Dropzone({ onFiles, compact, disabled, children }: { onFiles: (f
         type="file"
         multiple
         hidden
-        accept="image/*,video/*,audio/*,.txt,.md,.fountain,.fdx,.csv,.json,.srt"
+        accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.docm,.pptx,.xlsx,.odt,.ods,.odp,.txt,.md,.fountain,.fdx,.csv,.json,.srt"
         onChange={(e) => {
           if (e.target.files?.length) onFiles([...e.target.files]);
           e.target.value = "";
@@ -158,6 +142,7 @@ export function IntakeCard({ report, onAsk, onDismiss }: { report: IntakeReport;
         </button>
       </div>
       <p>{report.summary}</p>
+      {report.documents?.filter((doc) => doc.warning).map((doc, index) => <p key={index} className="hint">{doc.name} ? {doc.warning}</p>)}
       {report.created.length > 0 && (
         <ul className="intake-card__made">
           {report.created.map((c) => (

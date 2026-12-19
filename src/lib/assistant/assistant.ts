@@ -8,6 +8,7 @@ import type { ChatMessage, ToolSpec } from "@/lib/llm/types";
 import { getLibrary, getProject, newAsset, newShot, now, updateLibrary, updateProject } from "@/lib/store/store";
 import { resolveSlug } from "@/lib/domain/mentions";
 import { todos } from "@/lib/domain/todo";
+import { StateEventInput, STATE_EVENT_TOOL } from "@/lib/http/schemas";
 import { promoteResource } from "@/lib/intake/resources";
 import { productionBible, promptGuide, readSkill, SKILLS } from "./knowledge";
 
@@ -36,6 +37,9 @@ const shotFields = {
     items: { type: "object", required: ["size", "camera", "duration", "action"], properties: { size: { type: "string", enum: ["GPG", "PG", "PA", "PM", "PMC", "PP", "PPP", "PD", "INSERTO"] }, camera: str, lens: str, duration: { type: "number" }, action: str } },
   },
   fromKeyframe: { type: "boolean", description: "false = el vídeo se anima solo con referencias y texto, sin usar el fotograma (ley 6 lo permite con aviso). Por defecto, true." },
+  stateEvents: STATE_EVENT_TOOL,
+  stillBeat: { type: "string", enum: ["before", "during", "after"] },
+  stillAction: { type: "string", description: "Acción visible en inglés para el instante elegido del fotograma." },
   propStates: { type: "object", additionalProperties: { type: "string" }, description: "assetId → estado en este plano (en inglés). Para un personaje ausente: dónde está." },
   dialogue: {
     type: "array",
@@ -103,7 +107,7 @@ export const TOOLS: ToolSpec[] = [
   {
     name: "update_asset",
     description: "Edita un asset existente.",
-    parameters: { type: "object", required: ["id"], properties: { id: str, name: str, handle: str, description: str, locks: strArr, scale: str } },
+    parameters: { type: "object", required: ["id"], properties: { id: str, name: str, handle: str, description: str, locks: strArr, scale: str, dentalReference: { type: "string", enum: ["closed", "slightly-parted"] } } },
   },
   {
     name: "set_voice",
@@ -146,6 +150,9 @@ const ShotInput = z
     fromKeyframe: z.boolean(),
     cuts: z.array(z.object({ size: z.enum(["GPG", "PG", "PA", "PM", "PMC", "PP", "PPP", "PD", "INSERTO"]), camera: z.string(), lens: z.string().optional(), duration: z.number().min(0.5).max(30), action: z.string() })).max(14),
     propStates: z.record(z.string(), z.string()),
+    stateEvents: z.array(StateEventInput).max(40),
+    stillBeat: z.enum(["before", "during", "after"]),
+    stillAction: z.string(),
     dialogue: z.array(z.object({ assetId: z.string(), line: z.string(), delivery: z.string().optional() })),
     notes: z.string(),
   })
@@ -176,6 +183,9 @@ function summary(p: Project, assets: Awaited<ReturnType<typeof getLibrary>>["ass
       assetIds: s.assetIds,
       view: s.view,
       propStates: s.propStates,
+      stateEvents: s.stateEvents,
+      stillBeat: s.stillBeat,
+      stillAction: s.stillAction,
       dialogue: s.dialogue.map((d) => ({ assetId: d.assetId, line: d.line, delivery: d.delivery, hasAudio: !!d.audioMediaId })),
       notes: s.notes,
       hasKeyframe: !!s.keyframe?.mediaId,
@@ -202,6 +212,11 @@ export async function resolveIds(projectId: string, args: Record<string, unknown
   if (Array.isArray(out.assetIds)) out.assetIds = out.assetIds.map(one);
   if (Array.isArray(out.dialogue)) out.dialogue = (out.dialogue as Record<string, unknown>[]).map((d) => ({ ...d, assetId: one(d.assetId) }));
   if (out.propStates && typeof out.propStates === "object") out.propStates = Object.fromEntries(Object.entries(out.propStates as Record<string, unknown>).map(([k, v]) => [one(k) as string, v]));
+  if (Array.isArray(out.stateEvents)) out.stateEvents = out.stateEvents.map((event) => {
+    if (!event || typeof event !== "object") return event;
+    const reference = event.field === "holder" || event.field === "location";
+    return { ...event, entityId: one(event.entityId), expected: reference ? one(event.expected) : event.expected, next: reference ? one(event.next) : event.next };
+  });
   return out;
 }
 
@@ -250,7 +265,7 @@ export async function runTool(projectId: string, name: string, rawArgs: Record<s
       return { result: { id: asset.id, slug: saved?.slug }, changed: `asset «${asset.name}»` };
     }
     case "update_asset": {
-      const a = z.object({ id: z.string(), name: z.string(), handle: z.string(), description: z.string(), locks: z.array(z.string()), scale: z.string() }).partial().required({ id: true }).parse(args);
+      const a = z.object({ id: z.string(), name: z.string(), handle: z.string(), description: z.string(), locks: z.array(z.string()), scale: z.string(), dentalReference: z.enum(["closed", "slightly-parted"]) }).partial().required({ id: true }).parse(args);
       await updateLibrary((lib) => {
         const t = lib.assets.find((x) => x.id === a.id);
         if (!t) throw new Error("asset no encontrado");

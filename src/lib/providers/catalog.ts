@@ -366,3 +366,22 @@ export function pixelsFor(aspect: string, long = 2048): { width: number; height:
     ? { width: long, height: Math.round((long * h) / w / 8) * 8 }
     : { width: Math.round((long * w) / h / 8) * 8, height: long };
 }
+
+export function recommendImageModel(preferred: string, required: number, styleOnly = false) {
+  const current = imageModel(preferred);
+  const compatible = (model: ImageModel) => model.maxRefs >= required &&
+    (required === 0 || styleOnly || model.refsField === "image_urls" || model.provider === "mock");
+  if (current && compatible(current)) return { model: current, reason: required ? "Admite las referencias del plano." : "Modelo de imagen del proyecto." };
+  const alternative = IMAGE_MODELS.find((model) => model.provider === (current?.provider ?? "krea") && compatible(model));
+  return { model: alternative ?? current ?? IMAGE_MODELS[0], reason: alternative
+    ? "Admite referencias de contenido para conservar identidad y composición."
+    : "Revisa las referencias y los límites del modelo." };
+}
+
+export function recommendReferenceModel(role: string, preferred: string, required: number) {
+  const model = imageModel(preferred);
+  if (model?.provider === "mock") return recommendImageModel(preferred, required);
+  const choice = role === "face" || role === "sheet" ? IMAGE_MODELS[0] :
+    role === "outfit" || role === "object" || role === "plate" ? IMAGE_MODELS.find((entry) => entry.id === "bytedance/seedream-5-5") : model;
+  return recommendImageModel(choice?.id ?? preferred, required);
+}

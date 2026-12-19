@@ -19,7 +19,7 @@ import {
   STYLE_PREFIX,
 } from "./blocks";
 import { SHOT_SIZES } from "@/lib/domain/types";
-import { absentCharacters, assetLine, byKind, joinParas, sentence, shotAssets, shotRefs, sizeEn, type PromptContext, type RefSlot } from "./context";
+import { absentCharacters, assetLine, byKind, fitImageRefs, joinParas, sentence, shotAssets, shotRefs, sizeEn, type PromptContext, type RefSlot } from "./context";
 
 /**
  * Video compilers, one per skill. Every shot is animated from its approved
@@ -30,11 +30,10 @@ import { absentCharacters, assetLine, byKind, joinParas, sentence, shotAssets, s
  */
 
 export function videoRefs(ctx: PromptContext, model: VideoModel): RefSlot[] {
-  if (model.maxRefImages === 0) return [];
   const start = hasStart(ctx);
-  return shotRefs({ ...ctx, editBaseMediaId: undefined, setMediaId: undefined })
-    .filter((r) => !start || (r.role !== "plate" && r.role !== "reverse"))
-    .slice(0, model.maxRefImages);
+  const candidates = shotRefs({ ...ctx, editBaseMediaId: undefined, setMediaId: undefined })
+    .filter((r) => !start || (r.role !== "plate" && r.role !== "reverse"));
+  return fitImageRefs(candidates, model.maxRefImages, ctx.referenceIssues);
 }
 
 /** Law 6 is the recommended path, not a wall: a shot can be animated without its keyframe, from references and text. */
