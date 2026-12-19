@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useProject } from "@/components/project-context";
 import { Topbar } from "@/components/topbar";
 import { Field, Input } from "@/components/ui";
+import { ThemeSelect } from "@/components/theme";
 import { api } from "@/components/api";
 import { IMAGE_MODELS, VIDEO_MODELS } from "@/lib/providers/catalog";
 import type { ProjectSettings } from "@/lib/domain/types";
@@ -100,6 +101,17 @@ export default function ProjectSettingsPage() {
                   <span className="hint" style={{ display: "block" }}>Adjunta una referencia de vídeo por hablante en los modelos compatibles. Al desactivarlo, el diálogo sigue usando los audios de cada frase.</span>
                 </span>
               </label>
+            </div>
+          </div>
+          <div className="card">
+            <div className="card__head">
+              <h3>Apariencia</h3>
+            </div>
+            <div className="card__body stack-s">
+              <div>
+                <ThemeSelect />
+              </div>
+              <p className="hint" style={{ margin: 0 }}>Por defecto sigue el tema del sistema. La elección se guarda en este navegador.</p>
             </div>
           </div>
           <div className="card">

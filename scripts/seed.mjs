@@ -1,4 +1,4 @@
-﻿// Loads the sample projects with their own ids. RIUI_DATA_DIR can point at an empty demo workspace.
+// Loads the sample projects with their own ids. RIUI_DATA_DIR can point at an empty demo workspace.
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -6,10 +6,12 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DATA = path.resolve(process.env.RIUI_DATA_DIR ?? path.join(ROOT, "data"));
-const SEED = path.join(ROOT, "seed", "el-anden");
+const production = process.argv.includes("--production");
+const plan = production && process.argv.includes("--plan");
+const SEED = path.join(ROOT, "seed", production ? "el-anden-nuevo" : "el-anden");
 const id = (prefix) => `${prefix}_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
 const now = () => new Date().toISOString();
-const MIME = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".mp4": "video/mp4" };
+const MIME = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".mp4": "video/mp4", ".mp3": "audio/mpeg", ".wav": "audio/wav" };
 const demo = process.argv.includes("--demo");
 const force = process.argv.includes("--force");
 
@@ -22,15 +24,27 @@ async function readJson(file, fallback) {
   }
 }
 
-await fs.mkdir(path.join(DATA, "media"), { recursive: true });
-await fs.mkdir(path.join(DATA, "projects"), { recursive: true });
-
 const projects = [];
-for (const file of await fs.readdir(path.join(DATA, "projects"))) {
-  if (file.endsWith(".json")) projects.push(await readJson(path.join(DATA, "projects", file), null));
+if (!plan) {
+  await fs.mkdir(path.join(DATA, "media"), { recursive: true });
+  await fs.mkdir(path.join(DATA, "projects"), { recursive: true });
+  for (const file of await fs.readdir(path.join(DATA, "projects"))) {
+    if (file.endsWith(".json")) projects.push(await readJson(path.join(DATA, "projects", file), null));
+  }
 }
-const library = await readJson(path.join(DATA, "library.json"), { assets: [] });
-const mediaIndex = await readJson(path.join(DATA, "media", "index.json"), {});
+const library = plan ? { assets: [] } : await readJson(path.join(DATA, "library.json"), { assets: [] });
+const mediaIndex = plan ? {} : await readJson(path.join(DATA, "media", "index.json"), {});
+
+async function seedMedia(file, type) {
+  const source = path.join(SEED, file);
+  const exists = await fs.access(source).then(() => true, () => false);
+  if (plan) {
+    mediaIndex[file] = { file, exists };
+    return file;
+  }
+  if (production && !exists) return undefined;
+  return addMedia(source, { type, mime: MIME[path.extname(source)] });
+}
 
 async function addMedia(source, metadata) {
   const ext = path.extname(source).toLowerCase().replace(/^\.jpeg$/, ".jpg");
@@ -59,6 +73,10 @@ function alreadyLoaded(name) {
 }
 
 async function save(project) {
+  if (plan) {
+    console.log(JSON.stringify({ project, assets: library.assets, media: mediaIndex }));
+    return;
+  }
   await fs.writeFile(path.join(DATA, "media", "index.json"), JSON.stringify(mediaIndex, null, 2));
   await fs.writeFile(path.join(DATA, "library.json"), JSON.stringify(library, null, 2));
   await fs.writeFile(path.join(DATA, "projects", `${project.id}.json`), JSON.stringify(project, null, 2));
@@ -67,30 +85,52 @@ async function save(project) {
 
 async function loadAnden() {
   const seed = await readJson(path.join(SEED, "project.json"));
-  const name = demo ? `${seed.name} · Demo` : seed.name;
+  const name = production ? "EL ANDÉN · Nueva producción" : demo ? `${seed.name} · Demo` : seed.name;
   if (alreadyLoaded(name)) return;
   const keyToId = {};
-  for (const { key, refs: entries, ...asset } of seed.assets) {
+  for (const { key, refs: entries, voice, ...asset } of seed.assets) {
     const assetId = keyToId[key] = id("ast");
     const refs = [];
     for (const { file, ...ref } of entries) {
-      refs.push({ ...ref, mediaId: await addMedia(path.join(SEED, "refs", file), { type: "image", mime: MIME[path.extname(file)] }) });
+      const mediaId = await seedMedia(`refs/${file}`, "image");
+      if (mediaId) refs.push({ ...ref, mediaId });
     }
-    library.assets.push({ ...asset, id: assetId, slug: uniqueSlug(slugOf(asset.name)), refs, tags: ["el-anden"], createdAt: now(), updatedAt: now() });
+    let assetVoice = voice;
+    if (voice?.file) {
+      const { file, videoFile, ...rest } = voice;
+      assetVoice = {
+        ...rest, provider: rest.provider ?? "upload",
+        clipMediaId: await seedMedia(file, "audio"),
+        ...(videoFile ? { videoMediaId: await seedMedia(videoFile, "video") } : {}),
+      };
+    }
+    library.assets.push({ ...asset, ...(assetVoice ? { voice: assetVoice } : {}), id: assetId, slug: uniqueSlug(slugOf(asset.name)), refs, tags: ["el-anden"], createdAt: now(), updatedAt: now() });
   }
   const states = (entries) => Object.fromEntries(Object.entries(entries ?? {}).map(([key, value]) => [keyToId[key], value]));
-  const shots = seed.shots.map(({ assets, states: starts, endStates, dialogue, ...shot }) => ({
-    ...shot,
-    id: id("shot"),
-    assetIds: assets.map((key) => keyToId[key]),
-    propStates: states(starts),
-    endStates: states(endStates),
-    dialogue: (dialogue ?? []).map(({ asset, ...line }) => ({ ...line, assetId: keyToId[asset] })),
-    notes: shot.notes ?? "",
-    keyframeVersions: [],
-    videoVersions: [],
-    approved: false,
-  }));
+  const shots = [];
+  for (const { assets, states: starts, endStates, dialogue, ...shot } of seed.shots) {
+    const lines = [];
+    for (const { asset, audio, ...line } of dialogue ?? []) {
+      const audioMediaId = audio ? await seedMedia(audio, "audio") : undefined;
+      lines.push({
+        ...line,
+        assetId: keyToId[asset],
+        ...(audioMediaId ? { audioMediaId } : {}),
+      });
+    }
+    shots.push({
+      ...shot,
+      id: id("shot"),
+      assetIds: assets.map((key) => keyToId[key]),
+      propStates: states(starts),
+      endStates: states(endStates),
+      dialogue: lines,
+      notes: shot.notes ?? "",
+      keyframeVersions: [],
+      videoVersions: [],
+      approved: false,
+    });
+  }
   const resources = [];
   if (demo) {
     const file = "montaje-v3.mp4";
@@ -140,4 +180,4 @@ async function loadHanami() {
 }
 
 await loadAnden();
-if (demo) await loadHanami();
+if (demo && !production) await loadHanami();

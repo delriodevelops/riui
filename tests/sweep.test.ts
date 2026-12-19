@@ -12,14 +12,15 @@ const assetMap = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
 const seedance = VIDEO_MODELS.find((m) => m.id === "bytedance/seedance-2-5")!;
 const happywan = VIDEO_MODELS.find((m) => m.skill === "happydirector")!;
 
-test("the sweep starts on the master plate, turns 360° at constant speed and keeps the place empty", () => {
+test("the sweep turns 360° from the master plate and preserves stationary landmarks", () => {
   const c = compileSweep(anden, seedance, project.bible);
   assert.equal(c.startFrame, anden.refs.find((r) => r.role === "plate")?.mediaId);
   assert.equal(c.duration, 5);
   assert.match(c.prompt, /360°/);
   assert.match(c.prompt, /72° every second/);
   assert.match(c.prompt, /NO ON-SCREEN TEXT/);
-  assert.match(c.prompt, /completely empty/);
+  assert.match(c.prompt, /No people, animals or moving traffic/);
+  assert.match(c.prompt, /parked vehicle already in the opening plate stays exactly where it is/);
   assert.ok(!c.prompt.includes(anden.name), "never the asset's name");
   assert.ok(!c.prompt.includes("IF ANY OF THE BELOW"), "no negatives block in Seedance");
   assert.ok(!c.issues.some((i) => i.severity === "error"), JSON.stringify(c.issues));

@@ -95,6 +95,8 @@ Abre http://localhost:3210. `npm run seed` carga el guion revisado de **EL ANDÉ
 | `npm run typecheck` | Comprobación de tipos |
 | `npm run seed` | Carga EL ANDÉN en `data/` |
 | `npm run seed:demo` | Carga copias de EL ANDÉN y HANAMI con material de producción |
+| `npm run seed:anden` | Carga [EL ANDÉN · Nueva producción](seed/el-anden-nuevo/README.md), con guion, diálogo y referencias disponibles |
+| `npm run prompts:anden` | Recompila el paquete de prompts de la nueva producción con el motor de RIUI |
 
 Los datos se guardan en `data/` (JSON y archivos), fuera del control de versiones.
 

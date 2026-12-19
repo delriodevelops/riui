@@ -34,6 +34,16 @@ const practices = [
   },
   {
     where: "Planos · Clip y Montaje",
+    title: "Corta mientras la acción sigue",
+    text: "Si una grabadora cambia de mano, cambia de encuadre mientras se mueve. Conserva su fase, altura y dirección. Revisa el empalme fotograma a fotograma y guarda el fotograma exacto como referencia si el clip siguiente debe partir de él.",
+  },
+  {
+    where: "Recursos · Barrido 360°",
+    title: "Fija la geografía desde una plancha",
+    text: "Usa la imagen aprobada como inicio de un giro con el punto de cámara fijo. Identifica los ángulos por los hitos del lugar y guarda solo las vistas que puedas verificar. En el plano, menciona el recurso con su @ y define el encuadre en Cámara.",
+  },
+  {
+    where: "Planos · Clip y Montaje",
     title: "Revisa los cortes antes de exportar",
     text: "Compara el final de un clip con el inicio del siguiente. Comprueba el eje, el vestuario, el estado del atrezo y la sincronía de las voces. Si algo falla, corrige el dato que lo gobierna y cotiza ese plano de nuevo.",
   },

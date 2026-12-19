@@ -57,12 +57,12 @@ export function compileSweep(asset: Asset, model: VideoModel, bible: Bible = EMP
       : "FIRST FRAME: the master view of this place, as described below.",
     `THE PLACE: ${sentence(asset.description)}${asset.scale ? ` Size: ${asset.scale.trim().replace(/\.?$/, ".")}` : ""}${asset.locks.length ? ` ${asset.locks.map(sentence).join(" ")}` : ""}`,
     bible.geography && `GEOGRAPHY, fixed as the camera turns: ${sentence(bible.geography)}`,
-    "The place is completely empty for the whole turn: no people, no animals, no vehicles, nothing that walks or drives through. Only what the air moves may move — leaves, petals, water — slowly. Every object keeps its place; nothing appears or disappears between one turn of the camera and the next.",
+    "No people, animals or moving traffic enter the place. Any parked vehicle already in the opening plate stays exactly where it is throughout the turn. Only what the air moves may move — leaves, petals, water — slowly. Every object keeps its place; nothing appears or disappears during the turn.",
     lightFor(bible) && `LIGHT: ${sentence(lightFor(bible))} The light direction stays fixed in the world, so it swings across the frame as the camera turns.`,
     bible.look && sentence(bible.look),
     `AUDIO: only the room tone of the place. Nobody speaks. ${MUSIC_TAIL}`,
     happy &&
-      `${IF_ANY}\n- A cut, a zoom or a camera that moves off its fixed point.\n- A person, an animal or a vehicle anywhere in frame.\n- The turn stops short of 360° or does not land back on the opening view.\n- Any text, letters or logos anywhere.`,
+      `${IF_ANY}\n- A cut, a zoom or a camera that moves off its fixed point.\n- A person, an animal, moving traffic or a new vehicle appears.\n- The turn stops short of 360° or does not land back on the opening view.\n- Any text, letters or logos anywhere.`,
   );
 
   const issues = lintPrompt({ prompt, kind: "video", skill: model.skill, names: [asset.name], refCount: plate ? 1 : 0, videoModel: model, duration });

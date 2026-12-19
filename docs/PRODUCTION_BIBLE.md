@@ -75,6 +75,8 @@ Reforzar el texto arregló unas cosas y estropeó otras. Con un fotograma por pl
 
 **El mapa del lugar es geografía, no puesta en escena.** Dónde aparece un personaje o una criatura va en la acción del plano. Si va en el mapa, entra también en el barrido del lugar vacío y puede hacer aparecer lo que no debe. **[prueba: HANAMI]**
 
+**Elementos inmóviles del lugar.** Si la plancha aprobada incluye un vehículo estacionado que sirve de ancla espacial, el barrido conserva su posición y sus detalles. El barrido evita personas y tráfico. Comprueba los ángulos por hitos antes de incorporarlos al mapa.
+
 ---
 
 ## 4. Prompts: reglas comunes a todos los modelos

@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --no-warnings --import ./tests/register.mjs --test tests/*.test.ts",
     "seed": "node scripts/seed.mjs",
-    "seed:demo": "node scripts/seed.mjs --demo"
+    "seed:demo": "node scripts/seed.mjs --demo",
+    "seed:anden": "node scripts/seed.mjs --production",
+    "prompts:anden": "node --experimental-strip-types --no-warnings --import ./tests/register.mjs scripts/export-anden.ts"
   },
   "dependencies": {
     "next": "16.5.3",

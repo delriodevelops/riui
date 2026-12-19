@@ -45,6 +45,18 @@ Abre [la guía de RIUI](http://localhost:3210/guia). **HANAMI · Demo** contiene
 
 ## Chequeo rápido de raccord
 
+### Corta en mitad de una acción
+
+Elige una acción fácil de seguir, como la grabadora viajando entre dos manos. Corta mientras todavía se mueve. El plano de salida termina con la grabadora en tránsito y el de entrada continúa desde esa fase, en la misma dirección y a la misma altura. Mantén el eje y la trayectoria. Si una frase cruza un corte, conserva una única pista continua para toda la frase. [Corte sobre la acción](https://www.adobe.com/creativecloud/video/post-production/cuts-in-film/match-cut.html)
+
+### Fija el fotograma del empalme
+
+En **Montaje**, pausa y avanza fotograma a fotograma hasta el punto de contacto. Si vas a reutilizarlo como referencia, guarda el fotograma del archivo fuente en PNG y súbelo a **Recursos**. Si va a abrir el siguiente clip, adjúntalo como fotograma inicial y describe cómo se reanuda el movimiento. Para sostenerlo en el montaje final, duplica ese fotograma durante los fotogramas que quieras mantener y deja que siga el ambiente. [Congelar un fotograma en Premiere](https://helpx.adobe.com/uk/premiere/desktop/organize-media/file-organization/freeze-a-frame-for-a-portion-of-a-clip-using-time-remapping.html)
+
+### Construye las referencias de un lugar a partir de una imagen
+
+Aprueba la plancha maestra. En **Recursos → Lugar → Barrido 360°**, pide un giro desde un único punto con horizonte y altura fijos. Revisa el vídeo antes de extraer referencias. Localiza cada vista por los hitos reales y anota su segundo. En HANAMI el giro se quedó en media vuelta aproximada y la velocidad cambió. Usa `take_sweep_angles` con `marks` para guardar solo las vistas comprobadas. Menciona cada ángulo con su `@slug` para fijar la geografía y describe el encuadre en **Cámara**.
+
 | Si ves esto | Mira primero aquí |
 |---|---|
 | Una cara cambia al dar la vuelta | Hoja de tres paneles y pelo de espaldas. |

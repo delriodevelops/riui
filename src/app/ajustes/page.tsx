@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { GlobalShell } from "@/components/shell";
 import { api, MCP_URL } from "@/components/api";
 import { Copy } from "@/components/ui";
+import { ThemeSelect } from "@/components/theme";
 import { useToast } from "@/components/toast";
 
 const MCP_CMD = `claude mcp add --transport http riui ${MCP_URL}`;
@@ -355,8 +356,17 @@ export default function SettingsPage() {
               <p>Trae tus propias claves, del proveedor que quieras, y elige el modelo. Se guardan solo en este ordenador y nunca salen del servidor. También valen las de <code className="mono">.env</code>.</p>
             </div>
           </div>
+          <div className="card">
+            <div className="card__head"><h3>Apariencia</h3></div>
+            <div className="card__body stack-s">
+              <div>
+                <ThemeSelect />
+              </div>
+              <p className="hint" style={{ margin: 0 }}>Por defecto sigue el tema del sistema. La elección se guarda en este navegador.</p>
+            </div>
+          </div>
           {!s ? (
-            <div className="row muted"><span className="spinner" /> Cargando…</div>
+            <div className="row muted"><span className="spinner" /> Cargando.</div>
           ) : (
             <>
               <div className="card">

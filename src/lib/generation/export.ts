@@ -18,8 +18,12 @@ const run = promisify(execFile);
 export async function exportCut(projectId: string) {
   const project = await getProject(projectId);
   if (!project) throw new BadRequest("Proyecto no encontrado");
-  const dimensions = { "16:9": [1280, 720], "2.35:1": [1410, 600], "9:16": [720, 1280], "1:1": [1080, 1080], "4:3": [960, 720] };
-  const [w, h] = dimensions[project.settings.aspect];
+  const aspect = project.settings.aspect;
+  const resolution = Number.parseInt(project.settings.videoResolution, 10) || 720;
+  const [horizontal, vertical] = aspect.split(":").map(Number);
+  const even = (size: number) => 2 * Math.round(size / 2);
+  const w = aspect === "9:16" ? resolution : even(resolution * horizontal / vertical);
+  const h = aspect === "9:16" ? even(resolution * vertical / horizontal) : resolution;
   const media = await getMediaIndex();
   const videos = await inspectCutVideos(project.shots, media);
   const timeline = buildTimeline(project, Object.fromEntries(Object.entries(videos).map(([id, video]) => [id, video.frames])));
