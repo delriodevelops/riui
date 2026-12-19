@@ -1,4 +1,4 @@
-import type { Asset, Bible, RefRole } from "@/lib/domain/types";
+import type { Asset, Bible, RefRole, VisualVariant } from "@/lib/domain/types";
 import { baseRef, EMPTY_BIBLE } from "@/lib/domain/types";
 import { NO_TEXT_IMAGE } from "./blocks";
 import { joinParas, sentence } from "./context";
@@ -20,6 +20,19 @@ export interface AssetCompiled {
   aspect: string;
   skill: "castkit" | "scenecraft";
   issues: Issue[];
+}
+
+export function compileVisualVariant(asset: Asset, variant: VisualVariant, anchor: string): AssetCompiled {
+  const face = asset.kind === "character" ? baseRef(asset, "face")?.mediaId : undefined;
+  const hasFace = !!face && face !== anchor;
+  const prompt = joinParas(
+    "TARGET: Edit the first attached approved reference of the same " + (asset.kind === "character" ? "character." : "object."),
+    "CHANGE: " + sentence(variant.change),
+    "PROTECTED: Keep identity, proportions, pose, view, background, scale and all details outside the requested change. Keep the existing panel layout if the input is a sheet.",
+    hasFace && "The second image governs face and hair only. Do not copy its wardrobe, framing or light.",
+    NO_TEXT_IMAGE,
+  );
+  return { prompt, refs: hasFace ? [anchor, face] : [anchor], aspect: variant.role === "outfit" ? "3:4" : "16:9", skill: asset.kind === "character" ? "castkit" : "scenecraft", issues: [] };
 }
 
 const refOf = (a: Asset, role: RefRole) => baseRef(a, role)?.mediaId;

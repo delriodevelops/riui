@@ -8,6 +8,7 @@ import type { SweepCompiled } from "@/lib/prompting/sweep";
 import type { AssetCompiled } from "@/lib/prompting/assets";
 import type { Generation } from "@/lib/domain/types";
 import { api, mediaUrl, money, uploadFile } from "./api";
+import { CharacterPreparation } from "./character-preparation";
 import { Icon } from "./icons";
 import { useToast } from "./toast";
 import { Copy, Disclosure, Field, Input, Issues, LinesField, Modal, TextArea, Thumb } from "./ui";
@@ -88,12 +89,13 @@ export function AssetEditor({
         </div>
         <input className="title-input" defaultValue={asset.name} key={asset.name} aria-label="Nombre" onBlur={(e) => e.target.value.trim() && e.target.value !== asset.name && onPatch({ name: e.target.value })} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
         <SlugInput value={asset.slug} onCommit={(slug) => onPatch({ slug })} />
+        {asset.kind === "character" && <CharacterPreparation key={asset.id} asset={asset} projectId={projectId} preferred={defaultModel} onReload={onReload} onVoice={() => setOpen("voice")} />}
         <div className="field">
           <span className="label">Referencias</span>
           <div className="slots">
             {roles.map((role) => {
               const ref = asset.refs.find((r) => r.role === role && !r.light);
-              const busy = pending.some((g) => (g.params as { role?: string }).role === role);
+              const busy = pending.some((g) => g.params.role === role && !g.params.variantId);
               return (
                 <Slot
                   key={role}

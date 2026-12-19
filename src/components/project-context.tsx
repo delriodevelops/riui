@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import type { Asset, AssetKind, Generation, Project, RefRole, Resource, Shot, ShotReview } from "@/lib/domain/types";
+import type { Asset, AssetKind, Generation, Project, RefRole, Resource, Shot, ShotReview, ShotRepair } from "@/lib/domain/types";
 import { mentionables, type Mentionable } from "@/lib/domain/mentions";
 import type { TimelineChange } from "@/lib/domain/timeline";
 import type { ShotQuote } from "@/lib/generation/service";
@@ -27,7 +27,7 @@ interface Ctx {
   saveTimeline: (change: TimelineChange) => Promise<void>;
   patchAsset: (assetId: string, patch: Omit<Partial<Asset>, "voice"> & { voice?: Asset["voice"] | null }) => Promise<void>;
   createAsset: (asset: Partial<Asset> & Pick<Asset, "kind" | "name">) => Promise<Asset | undefined>;
-  quoteShot: (shotId: string, slot: "set" | "keyframe" | "video", opts?: { model?: string; promptOverride?: string }) => Promise<ShotQuote>;
+  quoteShot: (shotId: string, slot: "set" | "keyframe" | "video", opts?: { model?: string; promptOverride?: string; repair?: ShotRepair }) => Promise<ShotQuote>;
   generateShot: (quote: ShotQuote) => Promise<boolean>;
   trackAssetGeneration: (g: Generation) => void;
   pendingAssetGens: Record<string, Generation[]>;
@@ -81,7 +81,7 @@ export function ProjectProvider({ id, children }: { id: string; children: React.
   /* ---- polling of running generations ---- */
   useEffect(() => {
     if (!data) return;
-    const shotGens = data.project.shots.flatMap((s) => [s.set, s.keyframe, s.keyframeCandidate, s.video].filter(running) as Generation[]);
+    const shotGens = data.project.shots.flatMap((s) => [s.set, s.setCandidate, s.keyframe, s.keyframeCandidate, s.video, s.videoCandidate].filter(running) as Generation[]);
     const assetGens = Object.values(pendingRef.current).flat();
     if (!shotGens.length && !assetGens.length) return;
     const t = setTimeout(async () => {

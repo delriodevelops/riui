@@ -317,3 +317,12 @@ Revisión completa de sus 9 proyectos públicos en Higgsfield, generación por g
 - **[prueba HANAMI]** Revisar hitos reales para seleccionar un ángulo de barrido. El cálculo a velocidad constante es una estimación inicial. El mapa y el set aprobado siguen proporcionando las anclas de rodaje.
 
 Ver la [síntesis](research/integration/docs/RESEARCH_SYNTHESIS.md), el [protocolo](research/integration/docs/BENCHMARKS.md) y el [plan de fases](RIUI_ROADMAP.md).
+
+
+## 12. Preparación y control de producción
+
+- **[castkit + R1/R2]** Preparar personaje reutiliza las referencias disponibles y propone cara, vestuario y hoja en orden. Una hoja existente cubre la combinación. Cada paso enseña su modelo y coste y espera confirmación. Si una referencia aparece mientras un trabajo está en curso, la preparación no la sobrescribe. La voz usa el flujo de voces si el guion incluye diálogo.
+- **[R1/R2]** Las variantes son propias del proyecto. El cambio de aspecto se registra en la continuidad y persiste fuera de cuadro. Un cambio de vestuario vuelve a usar la cara canónica, incluso si hay que limitar una hoja anterior a su panel de cara. Las candidatas no gobiernan el prompt hasta que se aprueban. Los cambios de aspecto a mitad de clip requieren separar la puesta en escena o preparar una transición expresa.
+- **[R3]** El decorado, el fotograma y el clip guardan sus insumos por versión. Cuando cambia un insumo se marca el resultado desactualizado y se conserva la toma. Comparar y elegir versión son operaciones separadas. Un retoque parte del fotograma seleccionado, protege el resto y recibe una nueva cotización.
+- **[R4/R5 + HANAMI]** Registrar una vista no la verifica. Se comprueban hitos y luz a partir de la imagen, y la selección respeta el lugar y el estado de luz. Un plano que cambia de lado sin motivo recibe un aviso. Un ángulo estimado de barrido no se convierte en geometría calibrada.
+- **[R1/R3 + BENCHMARKS]** Un modelo de visión puede proponer comprobaciones y un retoque localizado sobre imágenes concretas. Se conservan evidencia, discrepancias frente a la revisión humana, incertidumbre y fuera de cuadro. Revisar la propuesta no modifica el estado narrativo ni inicia una generación. Es necesaria una confirmación específica del coste de la revisión y otra para generar el retoque.

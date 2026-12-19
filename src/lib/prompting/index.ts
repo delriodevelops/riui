@@ -1,4 +1,6 @@
-import { firstCutShot, startFrameOf, syncCutsDuration, type Asset, type Project, type Shot } from "@/lib/domain/types";
+import { firstCutShot, startFrameOf, syncCutsDuration, type Asset, type Project, type Shot, type ShotRepair } from "@/lib/domain/types";
+import { resolveLocationView } from "@/lib/domain/spatial";
+import { assetInVariant, variantFor } from "@/lib/domain/variants";
 import { carryLegacyStates, continuityAt, type EntityState } from "@/lib/domain/continuity";
 import { imageModel, recommendImageModel, videoModel } from "@/lib/providers/catalog";
 import { compileKeyframe, compileShotSet } from "./scenecraft";
@@ -36,8 +38,8 @@ export function buildContext(project: Project, assets: Asset[] | Record<string, 
 export function recommendShotImage(ctx: PromptContext, slot: "set" | "keyframe") {
   const count = slot === "set"
     ? Number(ctx.shot.assetIds.some((id) =>
-      ctx.assets[id]?.kind === "location" && ctx.assets[id].refs.some((ref) => ref.role === "plate" || ref.role === "reverse")))
-    : shotRefs(ctx).filter((ref) => ref.role !== "style" && ref.role !== "extra").length;
+      ctx.assets[id]?.kind === "location" && resolveLocationView(ctx.project, ctx.shot, ctx.assets[id]).ref))
+    : shotRefs(withContinuity(stillCtx(ctx), "image")).filter((ref) => ref.role !== "style" && ref.role !== "extra").length;
   return recommendImageModel(ctx.project.settings.imageModel, count);
 }
 
@@ -53,6 +55,18 @@ const stateText = (state: EntityState, assets: PromptContext["assets"]) => [
 function withContinuity(ctx: PromptContext, kind: "image" | "video"): PromptContext {
   if (!ctx.continuity) return ctx;
   const selected = kind === "image" ? ctx.shot.stillBeat ?? "before" : "before";
+  const assets = { ...ctx.assets };
+  const appearanceIssues: Issue[] = [];
+  for (const id of ctx.shot.assetIds) {
+    const variant = variantFor(ctx.project, id, ctx.continuity[selected][id]);
+    const asset = assets[id];
+    if (!variant || !asset) continue;
+    assets[id] = assetInVariant(asset, variant);
+    if (!variant.approved || !variant.mediaId) appearanceIssues.push({
+      rule: "variant-reference-pending", severity: "warning", source: "continuidad",
+      message: asset.name + " · «" + variant.name + "» espera una referencia aprobada. Solo se usará la descripción del cambio.",
+    });
+  }
   const opening = { ...ctx.shot.propStates };
   const ending = { ...ctx.shot.endStates };
   for (const id of ctx.shot.assetIds) {
@@ -61,7 +75,7 @@ function withContinuity(ctx: PromptContext, kind: "image" | "video"): PromptCont
     if (before) opening[id] = [opening[id], before].filter(Boolean).join(". ");
     if (kind === "video" && after && after !== before) ending[id] = [ending[id], after].filter(Boolean).join(". ");
   }
-  return { ...ctx, shot: { ...ctx.shot, propStates: opening, endStates: ending } };
+  return { ...ctx, assets, appearanceIssues, shot: { ...ctx.shot, propStates: opening, endStates: ending } };
 }
 
 function continuityIssues(ctx: PromptContext): Issue[] {
@@ -104,6 +118,16 @@ function flatCuts(shot: Shot): Shot {
 }
 
 /** Compile the keyframe (image) prompt of a shot for the project's image model. */
+export function compileShotRepair(ctx: PromptContext, repair: ShotRepair, modelId: string): Compiled {
+  const generation = [ctx.shot.keyframe, ...ctx.shot.keyframeVersions].find((entry) => entry?.id === repair.generationId);
+  if (!generation?.mediaId || generation.status !== "done") throw new Error("Falta el fotograma que se va a retocar.");
+  const model = imageModel(modelId);
+  if (!model || (model.provider !== "mock" && model.refsField !== "image_urls") || model.maxRefs < 1) {
+    throw new Error("Elige un modelo que edite imágenes de contenido.");
+  }
+  return compileShotImage({ ...ctx, repair, editBaseMediaId: generation.mediaId, shot: { ...ctx.shot, editOf: ctx.shot.id } }, modelId);
+}
+
 export function compileShotImage(full: PromptContext, modelId = full.project.settings.imageModel): Compiled {
   const model = imageModel(modelId);
   const ctx = { ...withContinuity(stillCtx(full), "image"), maxImageRefs: model?.maxRefs, styleImageRefs: model?.refsField === "style_images", referenceIssues: [] as Issue[] };
@@ -111,6 +135,7 @@ export function compileShotImage(full: PromptContext, modelId = full.project.set
   const issues = [
     ...mentionIssues(ctx),
     ...continuityIssues(ctx),
+    ...(ctx.appearanceIssues ?? []),
     ...ctx.referenceIssues,
     ...(ctx.shot.set?.status === "done" && ctx.shot.setApproved === false ? [{
       rule: "set-review", severity: "warning" as const, source: "biblia §7",
@@ -142,9 +167,10 @@ export function compileShotVideo(full: PromptContext, modelId = full.project.set
   const model = videoModel(modelId);
   if (!model) throw new Error(`Modelo de vídeo desconocido: ${modelId}`);
   // Only shotcaller calls shots; the other compilers read the cuts as one timed action.
-  const synced = { ...withContinuity(full, "video").shot };
+  const resolved = withContinuity(full, "video");
+  const synced = { ...resolved.shot };
   syncCutsDuration(synced);
-  const ctx = { ...full, shot: model.skill === "shotcaller" ? synced : flatCuts(synced) };
+  const ctx = { ...resolved, shot: model.skill === "shotcaller" ? synced : flatCuts(synced) };
   const prompt =
     model.skill === "shotcaller"
       ? compileShotcaller(ctx, model)
@@ -159,6 +185,7 @@ export function compileShotVideo(full: PromptContext, modelId = full.project.set
   const issues = [
     ...mentionIssues(ctx),
     ...continuityIssues(ctx),
+    ...(ctx.appearanceIssues ?? []),
     ...referenceIssues,
     ...(!startFrameOf(ctx.shot) ? plateIssues(ctx) : []),
     ...lintShot(flatCuts(ctx.shot), ctx.project, ctx.assets, "video"),

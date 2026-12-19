@@ -10,6 +10,8 @@ import { Drawer, Modal } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { mediaUrl } from "@/components/api";
 import { AssetCard, AssetEditor, KIND_LABEL, KIND_PLURAL } from "@/components/asset-editor";
+import { SpatialViews } from "@/components/spatial-views";
+import { VisualVariants } from "@/components/visual-variants";
 import { ResourceEditor } from "@/components/resource-editor";
 import { Dropzone, stageText, useIntake } from "@/components/intake";
 
@@ -253,6 +255,8 @@ export default function ResourcesPage() {
               setSelected(null);
             }}
           />
+          {(current.kind === "character" || current.kind === "prop") && <VisualVariants key={"variants-" + current.id} asset={current} />}
+          {current.kind === "location" && <SpatialViews key={"views-" + current.id} asset={current} />}
         </Drawer>
       )}
       {currentRes && (

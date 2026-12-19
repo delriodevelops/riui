@@ -167,6 +167,8 @@ function summary(p: Project, assets: Awaited<ReturnType<typeof getLibrary>>["ass
     name: p.name,
     script: p.script,
     bible: p.bible,
+    visualVariants: p.visualVariants ?? [],
+    spatialViews: p.spatialViews ?? [],
     settings: p.settings,
     assets: used.map((a) => ({ id: a.id, slug: a.slug, kind: a.kind, name: a.name, tags: a.tags, handle: a.handle, description: a.description, locks: a.locks, scale: a.scale, refs: a.refs.map((r) => r.role), voice: a.voice ? { design: a.voice.design, hasClip: !!a.voice.clipMediaId } : undefined })),
     shots: p.shots.map((s, i) => ({
@@ -184,6 +186,9 @@ function summary(p: Project, assets: Awaited<ReturnType<typeof getLibrary>>["ass
       view: s.view,
       propStates: s.propStates,
       stateEvents: s.stateEvents,
+      cameraViewId: s.cameraViewId,
+      axisSide: s.axisSide,
+      axisReason: s.axisReason,
       stillBeat: s.stillBeat,
       stillAction: s.stillAction,
       dialogue: s.dialogue.map((d) => ({ assetId: d.assetId, line: d.line, delivery: d.delivery, hasAudio: !!d.audioMediaId })),

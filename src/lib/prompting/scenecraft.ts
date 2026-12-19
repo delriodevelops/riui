@@ -1,4 +1,5 @@
-import { plateFor, type Asset, type Bible, type Shot } from "@/lib/domain/types";
+import { resolveLocationView } from "@/lib/domain/spatial";
+import { type Asset, type Bible, type Shot } from "@/lib/domain/types";
 import { lightFor, lightIsFixed } from "./light";
 import { COMPOSITION, COMPOSITION_CAST, DEFAULT_FINISH, NO_TEXT_IMAGE, SET_COMPOSITION } from "./blocks";
 import {
@@ -66,10 +67,12 @@ export function compileKeyframe(ctx: PromptContext): { prompt: string; refs: Ref
 
   if (!ctx.styleImageRefs && refs[0]?.role === "edit-base") {
     // Target / Change / Protected: the edit keeps the place identical to the pixel.
+    const repair = ctx.repair;
     const prompt = joinParas(
-      `Edit the first attached image. TARGET: the frame of a ${sizeEn(shot)} — ${sentence(shot.action || shot.description)}`,
-      `CHANGE: ${sentence(shot.notes || shot.action || "apply the action described above")} ${shot.camera ? `Camera: ${sentence(shot.camera)}` : ""}`.trim(),
+      `Edit the first attached image. TARGET: the frame of a ${sizeEn(shot)} — ${sentence(repair?.target || shot.action || shot.description)}`,
+      `CHANGE: ${sentence(repair?.change || shot.notes || shot.action || "apply the action described above")} ${!repair && shot.camera ? `Camera: ${sentence(shot.camera)}` : ""}`.trim(),
       `PROTECTED: everything else stays exactly as in the first attached image — the location, its architecture and every object's position, the light direction, temperature and time of day, the colour grade and grain, every person's identity and wardrobe. Nothing is added or removed beyond the change.`,
+      repair?.protect && "KEEP UNCHANGED: " + sentence(repair.protect),
       referenceParagraph(refs.slice(1)),
       peopleParagraph(ctx),
       NO_TEXT_IMAGE,
@@ -133,7 +136,8 @@ export function compileShotSet(ctx: PromptContext): { prompt: string; refs: RefS
   const bible = project.bible;
   let refs: RefSlot[] = [];
   const loc = byKind(ctx, "location")[0];
-  const plate = loc ? plateFor(loc, shot.view === "reverse" ? "reverse" : "master", shot.lightState) : undefined;
+  const place = loc ? resolveLocationView(project, shot, loc) : undefined;
+  const plate = place?.ref;
   if (loc && plate)
     refs.push({ mediaId: plate.mediaId, role: plate.role, assetId: loc.id, scope: `${loc.handle || "the location"}, ${plate.role === "reverse" ? "reverse view" : "master view"} — the real place: its architecture, materials, trees, lights and colours are kept exactly; only the camera moves` });
   refs = imageScopes(ctx, refs);
@@ -144,6 +148,7 @@ export function compileShotSet(ctx: PromptContext): { prompt: string; refs: RefS
       : `A cinematic still photograph of an empty set: ${loc ? sentence(loc.description) : "the location of the shot"}`,
     [`Framing: ${sizeEn(shot)}.`, shot.camera && `CAMERA: ${sentence(shot.camera)}`, shot.lens && `Lens: ${sentence(shot.lens)}`].filter(Boolean).join(" "),
     SET_COMPOSITION,
+    place?.verified?.landmarks && "Verified landmarks: " + sentence(place.verified.landmarks),
     "THE SET IS EMPTY: no people, no animals, no machines, no creatures, no vehicles anywhere in the frame. Only the place.",
     bible.geography && `The place, fixed in every shot: ${sentence(bible.geography)}`,
     light && sentence(light),

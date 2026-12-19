@@ -620,3 +620,8 @@ a.ref:hover .ref__img, a.ref:focus-visible .ref__img { outline: 2px solid var(--
 .budget__plan { display: grid; gap: 6px; padding: 10px 12px; border-radius: 8px; background: var(--subtle); }
 .budget__tip { margin: 0; }
 .light-state { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+
+.prep-thumb { display: grid; place-items: center; flex: 0 0 32px; width: 32px; height: 32px; border-radius: var(--r-s); background: var(--panel); overflow: hidden; }
+.prep-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.version-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.version-compare img, .version-compare video { display: block; width: 100%; }

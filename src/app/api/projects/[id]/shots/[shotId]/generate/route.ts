@@ -1,9 +1,10 @@
 import { z } from "zod";
+import { ShotRepairInput } from "@/lib/http/schemas";
 import { handle, type Ctx } from "@/lib/http/handle";
 import { confirmShotQuote, quoteShot } from "@/lib/generation/service";
 
 const GenerationRequest = z.union([
-  z.object({ preview: z.literal(true), slot: z.enum(["set", "keyframe", "video"]), model: z.string().optional(), promptOverride: z.string().optional() }),
+  z.object({ preview: z.literal(true), slot: z.enum(["set", "keyframe", "video"]), model: z.string().optional(), promptOverride: z.string().optional(), repair: ShotRepairInput.optional() }),
   z.object({ quoteId: z.string() }),
 ]);
 

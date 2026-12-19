@@ -1,4 +1,5 @@
-import { plateFor, type Asset, type AssetRef, type Project, type Shot } from "@/lib/domain/types";
+import { resolveLocationView, unexplainedAxisCrossing } from '@/lib/domain/spatial';
+import { type Asset, type AssetRef, type Project, type Shot } from "@/lib/domain/types";
 import type { continuityAt } from "@/lib/domain/continuity";
 import type { Issue } from "./lint";
 import { SHOT_SIZES } from "@/lib/domain/types";
@@ -23,6 +24,8 @@ export interface PromptContext {
   unresolvedMentions?: string[];
   continuity?: ReturnType<typeof continuityAt>;
   referenceIssues?: Issue[];
+  appearanceIssues?: Issue[];
+  repair?: import("@/lib/domain/types").ShotRepair;
   maxImageRefs?: number;
   styleImageRefs?: boolean;
 }
@@ -84,12 +87,12 @@ export function shotRefs(ctx: PromptContext): RefSlot[] {
     }
     const face = a.refs.find((r) => r.role === "face");
     const outfit = a.refs.find((r) => r.role === "outfit");
-    if (face) add(a, face, `${handleOf(a)} — only the face, bone structure, skin and hair. Not used: the clothing, the backdrop and the lighting of this image`);
+    if (face) add(a, face, `${handleOf(a)} — ${face.facePanelOnly ? 'only the large face panel: face, bone structure, skin and hair' : 'only the face, bone structure, skin and hair'}. Not used: the clothing, the backdrop and the lighting of this image`);
     if (outfit) add(a, outfit, `${handleOf(a)} — only the outfit, garment for garment. Not used: the face, the backdrop and the lighting of this image`);
   }
   for (const a of onSet ? [] : byKind(ctx, "location")) {
-    const ref = plateFor(a, ctx.shot.view === "reverse" ? "reverse" : "master", ctx.shot.lightState);
-    if (ref) add(a, ref, `${handleOf(a)}, ${ref.role === "reverse" ? "reverse view" : "master view"} — geography, materials, colours and light direction only. Its camera position and framing are never reproduced, and its emptiness is not inherited: people and objects of this shot are placed as described`);
+    const { ref, verified } = resolveLocationView(ctx.project, ctx.shot, a);
+    if (ref) add(a, ref, `${handleOf(a)}, ${ref.role === "reverse" ? "reverse view" : "master view"} — geography, materials, colours and light direction only. Its camera position and framing are never reproduced, and its emptiness is not inherited: people and objects of this shot are placed as described. ${verified?.landmarks ? "Verified landmarks: " + verified.landmarks : ""}`);
   }
   for (const a of byKind(ctx, "prop")) {
     const ref = a.refs.find((r) => r.role === "object");
@@ -130,21 +133,20 @@ export function imageScopes(ctx: PromptContext, slots: RefSlot[]): RefSlot[] {
 
 export function plateIssues(ctx: PromptContext): Issue[] {
   const { shot, project } = ctx;
-  const light = shot.lightState?.trim().toLowerCase();
-  const baseLight = project.bible.lightStates?.[0]?.name.toLowerCase();
-  return byKind(ctx, "location").flatMap((asset) => {
-    const ref = plateFor(asset, shot.view === "reverse" ? "reverse" : "master", shot.lightState);
-    const issues: Issue[] = [];
-    if (shot.view === "reverse" && ref?.role !== "reverse") issues.push({
-      rule: "reverse-fallback", severity: "warning", source: "biblia §3",
-      message: asset.name + " no tiene un contraplano para esta vista. Revisa los hitos antes de aprobar.",
-    });
-    if (ref && light && light !== baseLight && ref.light?.toLowerCase() !== light) issues.push({
-      rule: "plate-light-fallback", severity: "warning", source: "biblia §3",
-      message: "La plancha de " + asset.name + " usa otra luz. Revisa el resultado frente al estado «" + shot.lightState + "».",
-    });
-    return issues;
+  const issues: Issue[] = [];
+  for (const asset of byKind(ctx, "location")) {
+    const { fallback } = resolveLocationView(project, shot, asset);
+    if (!fallback) continue;
+    const message = fallback === "selection" ? "La vista elegida falta, no está verificada o usa otra luz. Revisa la plancha alternativa." :
+      fallback === "reverse" ? "Falta el contraplano. Revisa los hitos de la vista alternativa." :
+      "La referencia disponible usa otra luz. Revisa el resultado frente al estado del plano.";
+    issues.push({ rule: "plate-" + fallback + "-fallback", severity: "warning", source: "biblia §3", message: asset.name + " · " + message });
+  }
+  if (unexplainedAxisCrossing(project, shot, ctx.assets)) issues.push({
+    rule: "axis-crossing", severity: "warning", source: "continuidad espacial",
+    message: "La cámara cruza el eje del plano anterior. Revisa miradas y dirección o indica por qué cambia.",
   });
+  return issues;
 }
 
 /** Asset text that travels into every prompt the asset appears in. */

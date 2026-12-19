@@ -2,11 +2,12 @@ import "server-only";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
-import { setKeyframeApproval, type AssetRef, type Generation, type RefRole } from "@/lib/domain/types";
+import { setKeyframeApproval, type AssetRef, type Generation, type RefRole, type ShotRepair } from "@/lib/domain/types";
 import { estimateImageCost, estimateVideoCost, imageModel, videoModel } from "@/lib/providers/catalog";
 import { getProvider } from "@/lib/providers/registry";
 import type { InputImage } from "@/lib/providers/types";
-import { blockingIssues, buildContext, compileShotImage, compileShotSetImage, compileShotVideo, recommendShotImage } from "@/lib/prompting";
+import { blockingIssues, buildContext, compileShotImage, compileShotRepair, compileShotSetImage, compileShotVideo, recommendShotImage } from "@/lib/prompting";
+import { dependenciesFor } from "@/lib/prompting/dependencies";
 import { compileSweep } from "@/lib/prompting/sweep";
 import {
   BadRequest,
@@ -31,7 +32,7 @@ import {
 
 export type Target =
   | { type: "shot"; projectId: string; shotId: string; slot: "set" | "keyframe" | "video" }
-  | { type: "asset"; assetId: string; role: RefRole; view?: string; light?: string };
+  | { type: "asset"; assetId: string; role: RefRole; view?: string; light?: string; onlyMissing?: boolean; variant?: { projectId: string; id: string } };
 
 interface Record_ {
   generation: Generation;
@@ -82,6 +83,7 @@ interface ShotRequest {
   slot: "set" | "keyframe" | "video";
   model?: string;
   promptOverride?: string;
+  repair?: ShotRepair;
 }
 
 export interface ShotQuote {
@@ -108,8 +110,10 @@ async function prepareShot(input: ShotRequest) {
   const ctx = buildContext(project, lib.assets, shot);
   const isImage = input.slot !== "video";
   const chosen = input.model ?? (input.slot === "video" ? undefined : recommendShotImage(ctx, input.slot).model.id);
-  const compiled =
-    input.slot === "set" ? compileShotSetImage(ctx, chosen) : isImage ? compileShotImage(ctx, chosen) : compileShotVideo(ctx, chosen);
+  const baseline = input.slot === "set" ? compileShotSetImage(ctx, chosen) : isImage ? compileShotImage(ctx, chosen) : compileShotVideo(ctx, chosen);
+  if (input.repair && (input.slot !== "keyframe" || input.promptOverride)) throw new BadRequest("El retoque requiere un fotograma y su prompt compilado.");
+  if (input.repair && shot.keyframe?.id !== input.repair.generationId) throw new BadRequest("Cambió el fotograma activo. Revisa la toma antes de preparar el retoque.");
+  const compiled = input.repair ? compileShotRepair(ctx, input.repair, baseline.model) : baseline;
   const model = isImage ? imageModel(compiled.model) : videoModel(compiled.model);
   if (!model) throw new BadRequest("Modelo desconocido: " + compiled.model);
   const provider = getProvider(model.provider);
@@ -134,7 +138,10 @@ async function prepareShot(input: ShotRequest) {
     slot: input.slot, series: shot.cuts, brief: shot.description, action: shot.action, camera: shot.camera,
     lens: shot.lens, snapshot, params, compiled, prompt, provider: provider.id, cost,
   })).digest("hex");
-  return { project, shot, isImage, compiled, model, provider, prompt, cost, params, fingerprint, snapshot };
+  return { project, shot, isImage, compiled, model, provider, prompt, cost, params, fingerprint, snapshot,
+    dependencies: dependenciesFor(ctx, input.slot, baseline),
+    sourcePrompt: baseline.prompt,
+  };
 }
 
 interface PendingShotQuote { input: ShotRequest; fingerprint: string; expires: number }
@@ -178,7 +185,7 @@ async function submitShot(input: ShotRequest, ready: Awaited<ReturnType<typeof p
     model: compiled.model,
     prompt,
     refs: compiled.refs.map((r) => r.mediaId),
-    params: { ...ready.params, projectId: project.id, shotId: shot.id, fingerprint: ready.fingerprint, continuity: ready.snapshot },
+    params: { ...ready.params, projectId: project.id, shotId: shot.id, fingerprint: ready.fingerprint, continuity: ready.snapshot, dependencies: ready.dependencies, ...(prompt !== ready.sourcePrompt ? { sourcePrompt: ready.sourcePrompt } : {}), ...(input.repair ? { repair: input.repair } : {}) },
     cost: ready.cost,
     status: "queued",
     createdAt: now(),
@@ -214,8 +221,11 @@ async function submitShot(input: ShotRequest, ready: Awaited<ReturnType<typeof p
   await updateProject(project.id, (p) => {
     const s = p.shots.find((x) => x.id === shot.id)!;
     if (input.slot === "set") {
-      s.set = generation;
-      s.setApproved = false;
+      if (s.set?.status === "done") s.setCandidate = generation;
+      else {
+        s.set = generation;
+        s.setApproved = false;
+      }
     }
     else if (isImage) {
       if (s.approved && s.keyframe?.status === "done") s.keyframeCandidate = generation;
@@ -223,7 +233,8 @@ async function submitShot(input: ShotRequest, ready: Awaited<ReturnType<typeof p
         s.keyframe = generation;
         s.approved = false;
       }
-    } else s.video = generation;
+    } else if (s.video?.status === "done") s.videoCandidate = generation;
+    else s.video = generation;
   });
   return generation;
 }
@@ -239,6 +250,8 @@ export async function startAssetGeneration(input: {
   refMediaIds: string[];
   aspect: string;
   light?: string;
+  onlyMissing?: boolean;
+  variant?: { projectId: string; id: string };
 }): Promise<Generation> {
   const model = imageModel(input.model);
   if (!model) throw new BadRequest(`Modelo desconocido: ${input.model}`);
@@ -254,13 +267,13 @@ export async function startAssetGeneration(input: {
     model: model.id,
     prompt: input.prompt,
     refs: input.refMediaIds,
-    params: { role: input.role, aspect: input.aspect, assetId: input.assetId, ...(input.light ? { light: input.light } : {}) },
+    params: { role: input.role, aspect: input.aspect, assetId: input.assetId, variantId: input.variant?.id, ...(input.light ? { light: input.light } : {}) },
     status: "queued",
     jobId: submitted.jobId,
     cost: estimateImageCost(model),
     createdAt: now(),
   };
-  await writeRecord(generation.id, { generation, target: { type: "asset", assetId: input.assetId, role: input.role, view: input.view, light: input.light || undefined } });
+  await writeRecord(generation.id, { generation, target: { type: "asset", assetId: input.assetId, role: input.role, view: input.view, light: input.light || undefined, onlyMissing: input.onlyMissing, variant: input.variant } });
   return generation;
 }
 
@@ -368,19 +381,24 @@ async function attach({ generation: g, target }: Record_) {
     await updateProject(target.projectId, (p) => {
       const s = p.shots.find((x) => x.id === target.shotId);
       if (!s) return;
-      if (target.slot === "set") {
-        if (s.set?.id === g.id) s.set = { ...g };
-        return;
-      }
-      const current = target.slot === "keyframe" ? s.keyframe : s.video;
-      if (current?.id === g.id) {
-        if (target.slot === "keyframe") s.keyframe = { ...g };
-        else s.video = { ...g };
-      }
-      if (target.slot === "keyframe" && s.keyframeCandidate?.id === g.id) s.keyframeCandidate = { ...g };
+      const slot = target.slot;
+      const candidate = slot === "set" ? "setCandidate" : slot === "keyframe" ? "keyframeCandidate" : "videoCandidate";
+      if (s[slot]?.id === g.id) s[slot] = { ...g };
+      if (s[candidate]?.id === g.id) s[candidate] = { ...g };
       if (g.status === "done") {
-        const versions = target.slot === "keyframe" ? s.keyframeVersions : s.videoVersions;
-        if (!versions.some((v) => v.id === g.id)) versions.unshift({ ...g });
+        const versions = slot === "set" ? (s.setVersions ??= []) : slot === "keyframe" ? s.keyframeVersions : s.videoVersions;
+        const current = s[slot];
+        if (current?.status === "done" && current.id !== g.id && !versions.some((entry) => entry.id === current.id)) versions.push(current);
+        if (!versions.some((entry) => entry.id === g.id)) versions.unshift({ ...g });
+      }
+    });
+  } else if (g.status === "done" && g.mediaId && target.variant) {
+    const location = target.variant;
+    await updateProject(location.projectId, (project) => {
+      const variant = project.visualVariants?.find((entry) => entry.id === location.id && entry.assetId === target.assetId);
+      if (variant && !variant.mediaId) {
+        variant.mediaId = g.mediaId;
+        variant.generationId = g.id;
       }
     });
   } else if (g.status === "done" && g.mediaId) {
@@ -389,6 +407,7 @@ async function attach({ generation: g, target }: Record_) {
       if (!a) return;
       const ref: AssetRef = { role: target.role, mediaId: g.mediaId!, view: target.view, ...(target.light ? { light: target.light } : {}) };
       const same = (r: AssetRef) => r.role === target.role && (r.view ?? "") === (target.view ?? "") && (r.light ?? "").toLowerCase() === (target.light ?? "").toLowerCase();
+      if (target.onlyMissing && a.refs.some((r) => r.role === ref.role && !r.light)) return;
       a.refs = [ref, ...a.refs.filter((r) => !same(r))];
       a.updatedAt = now();
     });
@@ -396,11 +415,11 @@ async function attach({ generation: g, target }: Record_) {
 }
 
 /** Pick a previous version as the current one. */
-export async function useVersion(projectId: string, shotId: string, slot: "keyframe" | "video", generationId: string) {
+export async function useVersion(projectId: string, shotId: string, slot: "set" | "keyframe" | "video", generationId: string) {
   return updateProject(projectId, (p) => {
     const s = p.shots.find((x) => x.id === shotId);
     if (!s) throw new BadRequest("Plano no encontrado");
-    const versions = slot === "keyframe" ? s.keyframeVersions : s.videoVersions;
+    const versions = slot === "set" ? s.setVersions ?? [] : slot === "keyframe" ? s.keyframeVersions : s.videoVersions;
     const v = versions.find((x) => x.id === generationId);
     if (!v) throw new BadRequest("Versión no encontrada");
     if (slot === "keyframe") {
@@ -410,7 +429,17 @@ export async function useVersion(projectId: string, shotId: string, slot: "keyfr
         s.approved = s.approvedKeyframes?.includes(v.id) ?? false;
       }
       if (s.keyframeCandidate?.id === v.id) delete s.keyframeCandidate;
-    } else s.video = { ...v };
+    } else if (slot === "set") {
+      if (s.set?.id !== v.id) {
+        if (s.set?.status === "done" && s.setApproved !== false) s.approvedSets = [...new Set([...(s.approvedSets ?? []), s.set.id])];
+        s.set = { ...v };
+        s.setApproved = s.approvedSets?.includes(v.id) ?? false;
+      }
+      if (s.setCandidate?.id === v.id) delete s.setCandidate;
+    } else {
+      s.video = { ...v };
+      if (s.videoCandidate?.id === v.id) delete s.videoCandidate;
+    }
   });
 }
 
@@ -437,7 +466,11 @@ export async function attachUpload(projectId: string, shotId: string, slot: "set
     const s = p.shots.find((x) => x.id === shotId);
     if (!s) throw new BadRequest("Plano no encontrado");
     if (slot === "set") {
+      const versions = (s.setVersions ??= []);
+      if (s.set?.status === "done" && !versions.some((entry) => entry.id === s.set?.id)) versions.push(s.set);
+      if (s.set?.status === "done" && s.setApproved !== false) s.approvedSets = [...new Set([...(s.approvedSets ?? []), s.set.id])];
       s.set = g;
+      versions.unshift(g);
       s.setApproved = false;
     } else if (slot === "keyframe") {
       if (s.approved) setKeyframeApproval(s, true);

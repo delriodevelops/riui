@@ -45,6 +45,8 @@ export interface AssetRef {
   mediaId: string;
   /** For locations: which view this plate shows ("master", "reverse"...). */
   view?: string;
+  /** Use only the face panel when a canonical sheet supplies identity for another outfit. */
+  facePanelOnly?: boolean;
   /**
    * For location plates: the bible light state this variant shows ("lanterns off"). Empty = the base
    * plate, in the first light state. A variant is an edit of the base: same place, only the light.
@@ -208,6 +210,23 @@ export interface Generation {
 export const REVIEW_FACTS = ["identity", "wardrobe", "place", "light", "props", "position", "composition"] as const;
 export type ReviewFact = (typeof REVIEW_FACTS)[number];
 export type ReviewStatus = "pass" | "fail" | "unknown" | "not-visible";
+export interface VisualAudit {
+  generationId: string;
+  model: string;
+  provider: string;
+  referenceIds: string[];
+  auditedAt: string;
+  checks: Partial<Record<ReviewFact, { status: ReviewStatus; evidence: string }>>;
+  repair?: { fact: ReviewFact; target: string; change: string; protect: string };
+}
+
+export interface ShotRepair {
+  generationId: string;
+  target: string;
+  change: string;
+  protect?: string;
+}
+
 export interface ShotReview {
   generationId: string;
   checks: Partial<Record<ReviewFact, ReviewStatus>>;
@@ -240,6 +259,9 @@ export interface Shot {
   /** Script changes in the order they happen within each beat. */
   stateEvents?: StateEvent[];
   resetContinuity?: boolean;
+  cameraViewId?: string | null;
+  axisSide?: "A" | "B" | "on-axis" | null;
+  axisReason?: string;
   /** A storyboard may choose a representative instant later than the clip opening. */
   stillBeat?: StateBeat;
   stillAction?: string;
@@ -283,7 +305,12 @@ export interface Shot {
   setApproved?: boolean;
   /** A regeneration can finish alongside the currently approved keyframe. */
   keyframeCandidate?: Generation;
+  setCandidate?: Generation;
+  setVersions?: Generation[];
+  videoCandidate?: Generation;
+  approvedSets?: string[];
   reviews?: Record<string, ShotReview>;
+  visualAudits?: Record<string, VisualAudit>;
 }
 
 /**
@@ -363,6 +390,32 @@ export interface ProjectSettings {
   voiceSheets?: boolean;
 }
 
+export interface VisualVariant {
+  id: string;
+  assetId: string;
+  name: string;
+  /** Visible change in English. Used by the scoped edit compiler. */
+  change: string;
+  role: "outfit" | "sheet" | "object";
+  parentId?: string;
+  mediaId?: string;
+  generationId?: string;
+  approved: boolean;
+}
+
+export interface SpatialView {
+  id: string;
+  assetId: string;
+  mediaId: string;
+  name: string;
+  view: "master" | "reverse";
+  landmarks: string;
+  light?: string;
+  /** A manually reviewed plate can have unknown geometry. */
+  azimuth?: number;
+  verified: boolean;
+}
+
 export interface Project {
   id: string;
   name: string;
@@ -379,6 +432,8 @@ export interface Project {
   /** Loose material (see Resource). */
   resources: Resource[];
   lastIntake?: IntakeReport;
+  visualVariants?: VisualVariant[];
+  spatialViews?: SpatialView[];
   settings: ProjectSettings;
   createdAt: string;
   updatedAt: string;

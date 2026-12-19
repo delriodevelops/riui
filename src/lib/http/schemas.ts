@@ -54,6 +54,13 @@ export const ProjectPatch = z
 
 const Slug = z.string().trim().toLowerCase();
 
+export const ShotRepairInput = z.object({
+  generationId: z.string(),
+  target: z.string().trim().min(1).max(400),
+  change: z.string().trim().min(1).max(1000),
+  protect: z.string().trim().max(800).optional(),
+});
+
 export const ShotPatch = z
   .object({
     slug: Slug,
@@ -71,6 +78,9 @@ export const ShotPatch = z
     endStates: z.record(z.string(), z.string()),
     stateEvents: z.array(StateEventInput).max(40),
     resetContinuity: z.boolean(),
+    cameraViewId: z.string().nullable(),
+    axisSide: z.enum(["A", "B", "on-axis"]).nullable(),
+    axisReason: z.string().max(800),
     stillBeat: z.enum(["before", "during", "after"]),
     stillAction: z.string(),
     dialogue: z.array(z.object({ assetId: z.string(), line: z.string(), delivery: z.string().optional(), audioMediaId: z.string().optional() })),

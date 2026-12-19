@@ -13,7 +13,7 @@ export async function POST(req: Request, { params }: Ctx<{ id: string }>) {
       const src = body.duplicateOf ? p.shots.find((s) => s.id === body.duplicateOf) : undefined;
       const { editOf, review: _review, ...rest } = body.shot ?? {};
       created = newShot({
-        ...(src ? { ...src, keyframe: undefined, keyframeCandidate: undefined, approvedKeyframes: undefined, reviews: undefined, video: undefined, keyframeVersions: [], videoVersions: [], approved: false, title: `${src.title} (copia)` } : {}),
+        ...(src ? { ...src, keyframe: undefined, keyframeCandidate: undefined, approvedKeyframes: undefined, reviews: undefined, video: undefined, videoCandidate: undefined, setCandidate: undefined, keyframeVersions: [], videoVersions: [], approved: false, title: `${src.title} (copia)` } : {}),
         ...rest,
         slug: "", // a copy gets its own @slug on save
         ...(editOf ? { editOf } : {}),

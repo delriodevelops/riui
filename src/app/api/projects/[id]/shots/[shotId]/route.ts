@@ -19,7 +19,12 @@ export async function PATCH(req: Request, { params }: Ctx<P>) {
         s.reviews = { ...s.reviews, [review.generationId]: review };
       }
       if (approved !== undefined) setKeyframeApproval(s, approved);
-      if (setApproved !== undefined && s.set?.status === "done") s.setApproved = setApproved;
+      if (setApproved !== undefined && s.set?.status === "done") {
+        s.setApproved = setApproved;
+        const id = s.set.id;
+        const approved = (s.approvedSets ?? []).filter((entry) => entry !== id);
+        s.approvedSets = setApproved ? [...approved, id] : approved;
+      }
       Object.assign(s, rest);
       syncCutsDuration(s);
       if (editOf !== undefined) s.editOf = editOf ?? undefined;
