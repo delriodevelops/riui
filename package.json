@@ -13,6 +13,7 @@
     "seed:demo": "node scripts/seed.mjs --demo",
     "seed:anden": "node scripts/seed.mjs --production",
     "seed:showcase": "node --experimental-strip-types --no-warnings --import ./tests/register.mjs scripts/seed-showcase.ts",
+    "aha:progress": "node scripts/aha-progress.mjs",
     "prompts:anden": "node --experimental-strip-types --no-warnings --import ./tests/register.mjs scripts/export-anden.ts",
     "spatial:fetch-depth": "node scripts/spatial/fetch-depth-model.mjs",
     "spatial:benchmark": "node --experimental-strip-types --no-warnings --import ./tests/register.mjs scripts/spatial/benchmark.ts"
