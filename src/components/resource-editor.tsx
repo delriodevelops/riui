@@ -31,6 +31,25 @@ function spatialNotice(resource: Resource) {
       text: "Diagrama esquemático de bloqueo para este plano. No es verdad física ni referencia canónica: nunca sustituye plancha, decorado, cara, vestuario o atrezo, y no puede convertirse en referencia de un asset.",
     };
   }
+  if (resource.spatialMotionReference) {
+    const meta = resource.spatialMotionReference;
+    return {
+      badge: "Referencia de movimiento 3D · estimada · no canónica",
+      detail: `${meta.kind === "depth" ? "mapa de profundidad" : "guía de bloqueo"} · ${meta.width}×${meta.height} · ${meta.fps} fps · ${meta.durationS} s · ${meta.providerId}`,
+      text: meta.note ?? "Vídeo esquemático renderizado desde la escena 3D del plano: solo movimiento de cámara, profundidad y bloqueo; nunca identidad, vestuario ni materiales y nunca sustituye referencias canónicas.",
+    };
+  }
+  if (resource.spatialReconstruction) {
+    const meta = resource.spatialReconstruction;
+    const mock = meta.providerId === "aha-3d-mock";
+    return {
+      badge: mock ? "Reconstrucción simulada · estimada · no canónica" : `${PROVENANCE_LABEL[meta.provenance] ?? meta.provenance} · no canónica`,
+      detail: `${meta.providerId} · ${meta.model ?? "sin modelo"} · modo ${meta.mode} · ${CONFIDENCE_LABEL[meta.confidence] ?? meta.confidence}`,
+      text: mock
+        ? "Simulación determinista del contrato AHA-3D: habitación, cámaras y artefactos de ejemplo. No reconstruye el lugar real ni puede convertirse en referencia de un asset."
+        : "Reconstrucción de la localización con AHA-3D (escena de Blender, cámaras, geometría y luz) convertida a las coordenadas de RIUI. Es una ayuda espacial no canónica: nunca sustituye la plancha, la cara, el vestuario o el atrezo y no puede convertirse en referencia de un asset.",
+    };
+  }
   if (resource.spatialAnalysis) {
     const meta = resource.spatialAnalysis;
     return {
@@ -94,7 +113,7 @@ export function ResourceEditor({ resource, onDone }: { resource: Resource; onDon
         {resource.file && <span className="hint mono">{resource.file}</span>}
       </div>
 
-      {!spatial && resource.type === "image" && (
+      {!spatial && resource.type !== "video" && resource.type === "image" && (
         <section className="disc" data-open="true">
           <div className="disc__body" style={{ paddingTop: 16 }}>
             <span className="label">Es un…</span>

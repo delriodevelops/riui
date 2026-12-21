@@ -159,7 +159,12 @@ test("derived proxy validation warns without changing prompts; saved spatial sce
 
 test("provider registry separates commercial optional depth from research-only models", async () => {
   const providers = allSpatialProviders();
-  assert.deepEqual(providers.map((p) => p.id), ["proxy-plan", "depth-anything-v2-small"]);
+  assert.deepEqual(providers.map((p) => p.id), ["proxy-plan", "depth-anything-v2-small", "aha-3d", "aha-3d-mock"]);
+  const aha = providers.find((p) => p.id === "aha-3d")!;
+  assert.equal(aha.info.license, "Apache-2.0");
+  assert.equal(aha.info.licenseClass, "commercial");
+  assert.equal(aha.capabilities.reconstruction, true);
+  assert.equal(providers.find((p) => p.id === "aha-3d-mock")!.info.provenance, "estimated");
   assert.equal(depthAnythingV2Provider.info.license, "Apache-2.0");
   assert.equal(depthAnythingV2Provider.info.licenseClass, "commercial");
   assert.equal(depthAnythingV2Provider.info.requirements.python, false);

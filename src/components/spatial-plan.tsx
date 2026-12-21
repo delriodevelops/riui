@@ -76,6 +76,107 @@ function DepthAnalysis({ assetId, projectId, resourceId }: { assetId: string; pr
   );
 }
 
+function AhaReconstruction({ assetId, projectId }: { assetId: string; projectId: string }) {
+  const { project, reload } = useProject();
+  const providers = useSpatialProviders(projectId);
+  const candidates = providers.filter((entry) => entry.capabilities.reconstruction);
+  const real = candidates.find((entry) => entry.id === "aha-3d");
+  const mock = candidates.find((entry) => entry.id === "aha-3d-mock");
+  const [providerId, setProviderId] = useState("");
+  const [mode, setMode] = useState<"minimum" | "full">("minimum");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  useEffect(() => {
+    if (providerId || !candidates.length) return;
+    setProviderId(real?.available ? "aha-3d" : mock?.id ?? candidates[0].id);
+  }, [providers.length, real?.available, mock?.id]);
+  const provider = candidates.find((entry) => entry.id === providerId);
+  const history = (project.resources ?? []).filter((resource) => resource.spatialReconstruction?.assetId === assetId);
+  const latest = history[history.length - 1]?.spatialReconstruction;
+  const run = async () => {
+    if (!providerId) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const res = await api<{ cached: boolean; latencyMs: number; provider: string; model?: string; provenance: string; confidence: string; scene?: { anchors: number; geometry: number; cameras: number } }>(
+        `/api/projects/${projectId}/spatial/reconstruct`,
+        { body: { assetId, providerId, mode } },
+      );
+      await reload();
+      const summary = res.scene ? `${res.scene.anchors} anclas, ${res.scene.geometry} primitivas y ${res.scene.cameras} cámaras importadas` : "escena actualizada";
+      setMessage(`${res.cached ? "Reconstrucción recuperada de caché" : `Reconstrucción terminada en ${Math.round(res.latencyMs)} ms`} · ${res.provider}${res.model ? ` (${res.model})` : ""} · ${summary}. ${res.provenance === "reconstructed" ? "Reconstruida" : "Estimada"}.`);
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <NativeDisclosure
+      title="Reconstrucción 3D del lugar (AHA-3D)"
+      peek={latest ? `${latest.providerId === "aha-3d-mock" ? "Simulación" : "Reconstrucción"} · ${latest.mode} · ${latest.model ?? latest.providerId}` : real?.available ? "AHA-3D conectado · listo" : "Proveedor externo no configurado · simulación disponible"}
+    >
+      <div className="stack-s">
+        <span className="hint">AHA-3D convierte un vídeo o fotos de la habitación en una escena de Blender editable; RIUI importa su geometría, cámaras y luz para la escena 3D del lugar y de cada plano. No es una referencia canónica ni sustituye a la plancha, el decorado o el atrezo. Usa las imágenes y vídeos de la localización; sin entorno AHA-3D puedes probar el contrato con la simulación.</span>
+        {candidates.length > 0 && (
+          <div className="row" style={{ flexWrap: "wrap" }}>
+            <Picker
+              value={providerId}
+              onChange={setProviderId}
+              label="Proveedor de reconstrucción"
+              size="sm"
+              options={candidates.map((entry) => ({ value: entry.id, label: `${entry.label}${entry.available ? "" : " · no disponible"}` }))}
+            />
+            {providerId === "aha-3d" && (
+              <Picker
+                value={mode}
+                onChange={(value) => setMode(value as "minimum" | "full")}
+                label="Modo de AHA-3D"
+                size="sm"
+                options={[
+                  { value: "minimum", label: "Minimum (~30 min)" },
+                  { value: "full", label: "Completo (~1–1,5 h)" },
+                ]}
+              />
+            )}
+          </div>
+        )}
+        {provider && (
+          <div className="row" style={{ flexWrap: "wrap" }}>
+            <span className={`badge ${provider.available ? "badge--ok" : ""}`}>{provider.available ? `Disponible · ${provider.info.license}` : "No configurado"}</span>
+            <span className="hint">{provider.info.requirements.note}</span>
+          </div>
+        )}
+        {real && !real.available && (
+          <span className="hint">Opcional: define <code>RIUI_AHA3D_URL</code> (y <code>RIUI_AHA3D_TOKEN</code> si tu puente lo pide) apuntando al puente HTTP de AHA-3D en tu máquina Linux/WSL2. Ver <code>docs/AHA3D_INTEGRATION.md</code>.</span>
+        )}
+        <div className="row" style={{ flexWrap: "wrap" }}>
+          <Button variant="default" size="sm" disabled={busy || !provider?.available} onClick={() => void run()}>
+            {busy ? "Reconstruyendo…" : providerId === "aha-3d-mock" ? "Simular reconstrucción (mock, gratis)" : "Reconstruir con AHA-3D"}
+          </Button>
+          {providerId === "aha-3d-mock" && <span className="hint">Mock determinista: habitación de contrato, cámaras y artefactos de ejemplo. Nada se declara reconstruido.</span>}
+        </div>
+        {error && <p className="hint" role="alert">{error}</p>}
+        {message && <p className="hint" role="status">{message}</p>}
+        {latest && (
+          <div className="stack-s">
+            <div className="row" style={{ flexWrap: "wrap" }}>
+              <span className={`badge ${latest.providerId === "aha-3d-mock" ? "" : "badge--ok"}`}>
+                {latest.providerId === "aha-3d-mock" ? "Simulación · estimada · no canónica" : "Reconstrucción · no canónica"}
+              </span>
+              <span className="hint mono">{latest.providerId}{latest.model ? ` · ${latest.model}` : ""} · {latest.mode}</span>
+            </div>
+            <span className="hint">Anclas, geometría y cámaras importadas; ábrelas en «Abrir escena 3D» o asígnalas a los planos. {latest.limitations?.[0]}</span>
+            <div className="row" style={{ flexWrap: "wrap" }}>
+              {(latest.artifacts ?? []).map((artifact) => (
+                <a key={artifact.mediaId} className="btn btn--ghost btn--sm" href={mediaUrl(artifact.mediaId)} download={artifact.filename} target="_blank" rel="noreferrer">
+                  {artifact.kind === "blend" ? "Escena .blend" : artifact.kind === "viewer-html" ? "Visor HTML" : artifact.filename}
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </NativeDisclosure>
+  );
+}
+
 /** Persistent plan editor for a location: anchors, geometry provenance and reusable cameras. */
 export function SpatialSceneEditor({ asset }: { asset: Asset }) {
   const { project, reload } = useProject();
@@ -213,6 +314,7 @@ export function SpatialSceneEditor({ asset }: { asset: Asset }) {
           </div>
         </div>
       </NativeDisclosure>
+      <AhaReconstruction assetId={asset.id} projectId={project.id} />
       <DepthAnalysis assetId={asset.id} projectId={project.id} />
       {(cameras ?? []).map((camera) => <div key={camera.id} className="hint">{camera.name} · ({camera.positionM[0]}, {camera.positionM[1]}, {camera.positionM[2]}) → ({camera.targetM[0]}, {camera.targetM[2]}) · {camera.focalLengthMm ?? 50} mm</div>)}
       <Field label="Nueva cámara" hint="Se guarda en (0, 1,6, 8) mirando al origen; ajusta la posición desde el encuadre 3D del plano o la puesta en escena.">
@@ -233,9 +335,22 @@ export function SpatialPlanPanel({ shot, assets }: { shot: Shot; assets: Record<
   const { project, patchShot, reload } = useProject();
   const resolved = useMemo(() => resolveEffectiveSpatial(project, shot, assets, { aspect: project.settings.aspect }), [project, shot, assets]);
   const [busy, setBusy] = useState(false);
+  const [motionBusy, setMotionBusy] = useState(false);
+  const [motionMessage, setMotionMessage] = useState("");
   const [error, setError] = useState("");
   if (!resolved) return null;
   const scene = resolved.scene;
+  const motionRefs = (project.resources ?? []).filter((resource) => resource.spatialMotionReference?.shotId === shot.id);
+  const depthMotion = [...motionRefs].reverse().find((resource) => resource.spatialMotionReference?.kind === "depth");
+  const rgbMotion = [...motionRefs].reverse().find((resource) => resource.spatialMotionReference?.kind === "rgb");
+  const renderMotion = async () => {
+    setMotionBusy(true); setError(""); setMotionMessage("");
+    try {
+      const res = await api<{ references: { kind: string; durationS: number; fps: number; width: number; height: number }[] }>(`/api/projects/${project.id}/spatial/motion`, { body: { shotId: shot.id, kind: "both", fps: 24, width: 1280 } });
+      await reload();
+      setMotionMessage(`Vídeo de referencia 3D listo (${res.references.map((ref) => ref.kind === "depth" ? "mapa de profundidad" : "bloqueo RGB").join(" + ")} · ${res.references[0]?.durationS ?? shot.duration} s · ${res.references[0]?.fps ?? 24} fps · ${res.references[0]?.width ?? 1280}×${res.references[0]?.height ?? 720}). Local y gratis.`);
+    } catch (e) { setError((e as Error).message); } finally { setMotionBusy(false); }
+  };
   const saved = project.spatialScenes?.some((entry) => entry.assetId === scene.assetId);
   const location = assets[scene.assetId];
   const reliability = geometryReliability(scene);
@@ -334,6 +449,32 @@ export function SpatialPlanPanel({ shot, assets }: { shot: Shot; assets: Record<
               {busy ? "Guardando…" : shot.spatialGuidance?.mode === "off" ? "Activar guía espacial" : "Desactivar guía espacial en este plano"}
             </Button>
           </div>
+        </div>
+      </NativeDisclosure>
+      <NativeDisclosure title="Vídeo de referencia 3D (profundidad y bloqueo)" peek={depthMotion ? `Mapa de profundidad ${depthMotion.spatialMotionReference?.durationS}s al día` : "Sin renderizar"} className="disc--inner">
+        <div className="stack-s">
+          <span className="hint">Renderiza en local el recorrido de cámara/bloqueo del plano a MP4: mapa de profundidad (más claro = más cerca, figura en cian) y guía de bloqueo en color. Sirve para revisar el movimiento y como referencia visual del 3D; no gasta créditos y no sustituye planchas, caras, vestuario ni atrezo.</span>
+          <div className="row" style={{ flexWrap: "wrap" }}>
+            <Button variant="default" size="sm" disabled={motionBusy || !resolved.camera} onClick={() => void renderMotion()}>
+              {motionBusy ? "Renderizando vídeo…" : "Generar vídeo de referencia 3D (gratis, local)"}
+            </Button>
+            {depthMotion && <span className="badge badge--ok">Al día · {depthMotion.spatialMotionReference?.width}×{depthMotion.spatialMotionReference?.height} · {depthMotion.spatialMotionReference?.fps} fps</span>}
+          </div>
+          {motionMessage && <p className="hint" role="status">{motionMessage}</p>}
+          {depthMotion && (
+            <div className="stack-s">
+              <span className="label">Mapa de profundidad con figura de referencia</span>
+              <video src={mediaUrl(depthMotion.mediaId)} controls muted loop playsInline style={{ width: "100%", borderRadius: 8, border: "1px solid var(--border)" }} />
+              <span className="hint"><a href={mediaUrl(depthMotion.mediaId)} target="_blank" rel="noreferrer">Abrir MP4 de profundidad</a> · {depthMotion.name}</span>
+            </div>
+          )}
+          {rgbMotion && (
+            <div className="stack-s">
+              <span className="label">Guía de bloqueo en color</span>
+              <video src={mediaUrl(rgbMotion.mediaId)} controls muted loop playsInline style={{ width: "100%", borderRadius: 8, border: "1px solid var(--border)" }} />
+              <span className="hint"><a href={mediaUrl(rgbMotion.mediaId)} target="_blank" rel="noreferrer">Abrir MP4 de bloqueo</a> · {rgbMotion.name}</span>
+            </div>
+          )}
         </div>
       </NativeDisclosure>
       {dependentShots.length > 0 && (

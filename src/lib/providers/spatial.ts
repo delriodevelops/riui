@@ -1,4 +1,4 @@
-import type { Project, SpatialPrimitive, SpatialProvenance, SpatialScene, Vec3 } from "@/lib/domain/types";
+import type { Project, SpatialAnchor, SpatialLightingState, SpatialPrimitive, SpatialProvenance, SpatialScene, Vec3, VirtualCamera } from "@/lib/domain/types";
 import { planSvg, type ResolvedCamera, type ResolvedEntity } from "@/lib/domain/spatial-scene";
 import { cameraAzimuthFrom as mathAzimuthFrom, stableHash } from "@/lib/domain/spatial-math";
 
@@ -154,6 +154,59 @@ export interface SpatialGeometryResult {
   limitations: string[];
 }
 
+/** One video or photo of a room handed to a reconstruction provider. */
+export interface SpatialRoomSource {
+  mediaId: string;
+  kind: "video" | "image";
+  mime: string;
+  /** Original file name when known (AHA-3D keeps it for the run folder). */
+  filename?: string;
+  /** File bytes; providers that call an external bridge encode them as needed. */
+  bytes: Uint8Array;
+}
+
+export type SpatialRoomMode = "minimum" | "full";
+
+export interface SpatialRoomRequest {
+  assetId: string;
+  sources: SpatialRoomSource[];
+  /** AHA-3D Minimum Mode (~30 min) or the full geometry + appearance pipeline (~1–1.5 h). */
+  mode?: SpatialRoomMode;
+  rounds?: number;
+  shellStage?: boolean;
+}
+
+/** A file produced by a reconstruction (Blender scene, standalone viewer, cameras JSON…). */
+export interface SpatialRoomArtifact {
+  kind: "blend" | "viewer-html" | "cameras-json" | "glb" | "obj" | "texture" | "other";
+  filename: string;
+  mime: string;
+  bytes: Uint8Array;
+}
+
+/**
+ * Result of a room reconstruction already mapped to RIUI's coordinate convention
+ * (metres, +X right, +Y up, +Z toward the master camera). Every primitive and
+ * camera carries the provenance the provider actually proved: a real pipeline
+ * may declare "reconstructed", a mock must only declare "estimated".
+ */
+export interface SpatialRoomReconstructionResult {
+  providerId: string;
+  model: string;
+  anchors: SpatialAnchor[];
+  geometry: SpatialPrimitive[];
+  cameras: VirtualCamera[];
+  lightingStates?: SpatialLightingState[];
+  unobserved?: { id: string; label: string; reason: string }[];
+  artifacts: SpatialRoomArtifact[];
+  provenance: "reconstructed" | "estimated";
+  confidence: "verified" | "estimated";
+  limitations: string[];
+  license: string;
+  mode: SpatialRoomMode;
+  notes?: string;
+}
+
 export interface SpatialProvider {
   id: string;
   label: string;
@@ -164,6 +217,8 @@ export interface SpatialProvider {
   estimateDepth?(req: SpatialImageRequest): Promise<DepthResult>;
   estimateCamera?(req: SpatialImageRequest): Promise<SpatialCameraEstimate>;
   reconstructScene?(req: SpatialMultiImageRequest): Promise<SceneReconstructionResult>;
+  /** Room reconstruction from a video or photo set (AHA-3D contract). */
+  reconstructRoom?(req: SpatialRoomRequest): Promise<SpatialRoomReconstructionResult>;
   reconstructObject?(req: SpatialImageRequest): Promise<ObjectReconstructionResult>;
   renderView?(req: SpatialRenderRequest): Promise<SpatialRenderResult>;
   exportGeometry?(req: SpatialGeometryRequest): Promise<SpatialGeometryResult>;

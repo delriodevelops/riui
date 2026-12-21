@@ -1,10 +1,12 @@
 import "server-only";
 import { proxySpatialProvider, type SpatialProvider } from "./spatial";
 import { depthAnythingV2Provider } from "./spatial-depth";
+import { aha3dProvider } from "./spatial-aha3d";
+import { aha3dMockProvider } from "./spatial-aha3d-mock";
 
 /** Server-side registry: optional providers are imported here, never by domain or UI code. */
 export function allSpatialProviders(): SpatialProvider[] {
-  return [proxySpatialProvider, depthAnythingV2Provider];
+  return [proxySpatialProvider, depthAnythingV2Provider, aha3dProvider, aha3dMockProvider];
 }
 
 export function findSpatialProvider(id: string): SpatialProvider | undefined {

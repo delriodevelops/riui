@@ -126,7 +126,8 @@ function kelvinToHex(kelvin: number): number {
 
 function primitiveMesh(primitive: SpatialPrimitive, segColor: number): THREE.Object3D | undefined {
   const half = primitive.sizeM ? primitive.sizeM.map((v) => Math.max(0.02, v)) as [number, number, number] : [0.5, 0.5, 0.5] as [number, number, number];
-  const color = primitive.role === "ground" ? ENV_COLORS.ground : ENV_COLORS[primitive.role] ?? 0xb0b4ba;
+  const baseColor = primitive.role === "ground" ? ENV_COLORS.ground : ENV_COLORS[primitive.role] ?? 0xb0b4ba;
+  const color = primitive.color ? parseInt(primitive.color.slice(1), 16) : baseColor;
   let mesh: THREE.Mesh | undefined;
   if (primitive.kind === "box") {
     mesh = new THREE.Mesh(
@@ -139,6 +140,24 @@ function primitiveMesh(primitive: SpatialPrimitive, segColor: number): THREE.Obj
       new THREE.MeshStandardMaterial({ color, roughness: 0.9, metalness: 0.02, side: THREE.DoubleSide }),
     );
     mesh.rotation.x = -Math.PI / 2;
+  } else if (primitive.kind === "cylinder") {
+    const radius = Math.min(half[0], half[2]) / 2;
+    mesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius, radius, half[1], 20),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.82, metalness: 0.08 }),
+    );
+  } else if (primitive.kind === "cone") {
+    const radius = Math.min(half[0], half[2]) / 2;
+    mesh = new THREE.Mesh(
+      new THREE.ConeGeometry(radius, half[1], 20),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.86, metalness: 0.04 }),
+    );
+  } else if (primitive.kind === "sphere") {
+    const radius = Math.min(half[0], half[1], half[2]) / 2;
+    mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(Math.max(0.02, radius), 20, 14),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.78, metalness: 0.04 }),
+    );
   } else if (primitive.kind === "landmark") {
     const size = primitive.sizeM ? Math.max(0.25, Math.min(1.2, half[0])) : 0.45;
     mesh = new THREE.Mesh(

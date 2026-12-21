@@ -32,6 +32,10 @@ const GUIDE_KIND_LABEL: Record<NonNullable<Resource["spatialGuidance"]>["kind"],
 
 function resourceSubLabel(r: Resource): string {
   if (r.spatialGuidance) return `Guía espacial (estimada) · ${GUIDE_KIND_LABEL[r.spatialGuidance.kind]} · no canónica`;
+  if (r.spatialMotionReference) return `Referencia de movimiento 3D (${r.spatialMotionReference.kind === "depth" ? "mapa de profundidad" : "bloqueo"}) · no canónica`;
+  if (r.spatialReconstruction) return r.spatialReconstruction.providerId === "aha-3d-mock"
+    ? "Reconstrucción AHA-3D simulada · no canónica"
+    : `Reconstrucción AHA-3D (${r.spatialReconstruction.provenance === "reconstructed" ? "reconstruida" : "estimada"}) · no canónica`;
   if (r.spatialAnalysis) return `Análisis espacial (estimado) · ${r.spatialAnalysis.kind === "depth" ? "profundidad relativa" : r.spatialAnalysis.kind} · no canónico`;
   return r.note ? "Material" : "Material · sin describir";
 }

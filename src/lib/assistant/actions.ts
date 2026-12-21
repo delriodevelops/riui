@@ -161,6 +161,7 @@ function entityLabel(tool: string, changes: ActionEntityDiff[], before: Workspac
     const resource = before.project.resources.find((item) => item.id === args.id);
     return resource ? `Recurso «${resource.name}»` : "Recurso";
   }
+  if (tool === "create_walkthrough_scene") return `Escena 3D «${typeof args.title === "string" ? args.title : "recorrido"}»`;
   return "Cambio del proyecto";
 }
 
@@ -176,11 +177,13 @@ const VERBS: Record<string, string> = {
   update_shot: "Editar",
   move_shot: "Mover",
   update_spatial_scene: "Actualizar",
+  create_walkthrough_scene: "Construir",
 };
 
 function titleFor(tool: string, changes: ActionEntityDiff[], before: WorkspaceState, after: WorkspaceState, args: Record<string, unknown>): string {
   if (tool === "update_script") return "Reemplazar el guion";
   if (tool === "update_bible") return "Actualizar la biblia";
+  if (tool === "create_walkthrough_scene") return `Construir la escena 3D «${typeof args.title === "string" ? args.title : "recorrido"}»`;
   const label = entityLabel(tool, changes, before, after, args);
   return `${VERBS[tool] ?? "Cambiar"} ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
 }
@@ -315,6 +318,9 @@ function validateStructure(before: WorkspaceState, state: WorkspaceState, tool: 
 
 function riskReasons(action: Pick<AssistantAction, "tool" | "changes" | "impact" | "checks">, before: WorkspaceState, after: WorkspaceState): string[] {
   const reasons: string[] = [];
+  // The user explicitly asks the assistant to build a whole scene from a brief:
+  // it is free (no generation), fully audited and applied in one routine step.
+  if (action.tool === "create_walkthrough_scene") return reasons;
   if (action.tool === "update_script") reasons.push("Reemplaza el guion completo.");
   if (action.tool === "promote_resource") reasons.push("Quita el recurso original y lo convierte en otra entidad.");
   if (action.changes.some((change) => change.operation === "delete")) reasons.push("Elimina datos existentes.");

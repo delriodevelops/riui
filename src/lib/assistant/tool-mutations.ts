@@ -11,9 +11,10 @@ import {
 } from "@/lib/domain/types";
 import { ensureLibrarySlugs, ensureProjectShape } from "@/lib/domain/mentions";
 import { lightingStatesFromBible, normalizeSpatialScene } from "@/lib/domain/spatial-proxy";
-import { newAsset, newShot, now } from "@/lib/store/store";
+import { applyWalkthrough } from "@/lib/domain/scene-recipe";
+import { newAsset, newId, newShot, now } from "@/lib/store/store";
 import type { WorkspaceState } from "@/lib/domain/action-patch";
-import { ShotInput, SpatialSceneMutationInput } from "./tool-schemas";
+import { ShotInput, SpatialSceneMutationInput, WalkthroughBriefInput } from "./tool-schemas";
 
 export const MUTATING_TOOLS = new Set([
   "update_script",
@@ -27,6 +28,7 @@ export const MUTATING_TOOLS = new Set([
   "update_shot",
   "move_shot",
   "update_spatial_scene",
+  "create_walkthrough_scene",
 ]);
 
 const DEFAULT_ROLE: Record<AssetKind, RefRole> = { character: "face", location: "plate", prop: "object", style: "style" };
@@ -241,6 +243,12 @@ export function applyToolMutation(
       );
       p.spatialScenes = existing ? scenes.map((scene) => (scene.assetId === assetId ? next : scene)) : [...scenes, next];
       changed = `plano espacial de «${asset.name}»`;
+      break;
+    }
+    case "create_walkthrough_scene": {
+      const brief = WalkthroughBriefInput.parse(args);
+      applyWalkthrough(state, brief, { newId, newAsset, newShot, now: now() });
+      changed = `escena 3D «${brief.title}»`;
       break;
     }
     default:

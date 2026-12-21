@@ -1,14 +1,22 @@
 import "server-only";
 import { promises as fs } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import sharp from "sharp";
-import type { SpatialAnchor, SpatialLightingState, SpatialPrimitive, SpatialProxy, SpatialScene, SpatialView, VirtualCamera } from "@/lib/domain/types";
-import { isVec3, resolveShotSpatial, validAnchor, validSpatialPrimitive, validVirtualCamera } from "@/lib/domain/spatial-scene";
+import type { SpatialAnchor, SpatialLightingState, SpatialMotionReferenceMeta, SpatialPrimitive, SpatialProxy, SpatialReconstructionMeta, SpatialReconstructionRef, SpatialScene, SpatialView, VirtualCamera } from "@/lib/domain/types";
+import { isVec3, resolveEffectiveSpatial, resolveShotSpatial, validAnchor, validSpatialPrimitive, validVirtualCamera, type ResolvedCamera, type ResolvedEntity } from "@/lib/domain/spatial-scene";
 import { lightingStatesFromBible, normalizeSpatialScene } from "@/lib/domain/spatial-proxy";
 import { guidanceFingerprint } from "@/lib/domain/spatial-guidance";
+import { spatialGuideSvg } from "@/lib/domain/spatial-guide-render";
+import { applyRoomReconstruction } from "@/lib/domain/spatial-reconstruction";
 import type { SpatialGuidanceMeta } from "@/lib/domain/types";
-import { spatialCacheKey, proxySpatialProvider } from "@/lib/providers/spatial";
-import { allSpatialProviders, listSpatialProviderSummaries } from "@/lib/providers/spatial-registry";
+import { spatialCacheKey, proxySpatialProvider, type SpatialRoomArtifact, type SpatialRoomMode } from "@/lib/providers/spatial";
+import { allSpatialProviders, findSpatialProvider, listSpatialProviderSummaries } from "@/lib/providers/spatial-registry";
 import { DEPTH_MODEL_META, depthAnythingV2Provider, depthModelInstalled, depthModelPath, depthProviderEnabled } from "@/lib/providers/spatial-depth";
+import { AHA3D_PROVIDER_ID } from "@/lib/providers/spatial-aha3d";
+import { AHA3D_MOCK_PROVIDER_ID } from "@/lib/providers/spatial-aha3d-mock";
 import { BadRequest, getLibrary, getMedia, getProject, mediaPath, newId, now, saveMedia, updateProject } from "@/lib/store/store";
 
 export async function registerSpatialView(projectId: string, input: Omit<SpatialView, "id">) {
@@ -41,6 +49,7 @@ export interface SaveSpatialSceneInput {
   unobserved?: { id: string; label: string; reason: string }[];
   coordinateSystem?: SpatialScene["coordinateSystem"];
   provider?: SpatialScene["provider"];
+  reconstruction?: SpatialReconstructionRef;
   notes?: string;
 }
 
@@ -65,6 +74,7 @@ export async function saveSpatialScene(projectId: string, input: SaveSpatialScen
     subjects: input.subjects ?? existing?.subjects ?? [],
     unobserved: input.unobserved ?? existing?.unobserved,
     provider: input.provider ?? existing?.provider,
+    reconstruction: input.reconstruction ?? existing?.reconstruction,
     notes: input.notes?.trim() || existing?.notes,
     updatedAt: now(),
   };
@@ -120,6 +130,8 @@ export interface SaveSpatialGuidanceInput {
   height: number;
   legend?: SpatialGuidanceMeta["legend"];
   note?: string;
+  /** "three-js-guide" (viewer) or "server-svg-guide" (deterministic server render). */
+  providerId?: string;
 }
 
 /**
@@ -157,9 +169,9 @@ export async function saveSpatialGuidance(projectId: string, input: SaveSpatialG
     width: meta.width,
     height: meta.height,
     provenance: "estimated",
-    providerId: "three-js-guide",
+    providerId: input.providerId ?? "three-js-guide",
     ...(input.legend?.length ? { legend: input.legend.slice(0, 80) } : {}),
-    note: input.note?.trim().slice(0, 300) || "Esquema de encuadre renderizado en local con Three.js: geometría y proxies estimados, nunca una plancha fotorrealista ni una referencia canónica.",
+    note: input.note?.trim().slice(0, 300) || "Esquema de encuadre renderizado en local: geometría y proxies estimados, nunca una plancha fotorrealista ni una referencia canónica.",
   };
   let resourceId = "";
   await updateProject(projectId, (current) => {
@@ -180,6 +192,360 @@ export async function saveSpatialGuidance(projectId: string, input: SaveSpatialG
     resourceId = resource.id;
   });
   return { resourceId, mediaId: media.id, guidance };
+}
+
+export interface ReconstructLocationInput {
+  assetId: string;
+  sourceMediaIds?: string[];
+  providerId?: string;
+  mode?: SpatialRoomMode;
+  rounds?: number;
+  shellStage?: boolean;
+}
+
+const RECONSTRUCTION_MAX_SOURCES = 60;
+const RECONSTRUCTION_MAX_SOURCE_BYTES = 500 * 1024 * 1024;
+const RECONSTRUCTION_MAX_ARTIFACT_BYTES = 400 * 1024 * 1024;
+
+/**
+ * Run a room reconstruction (AHA-3D or its contract mock) on a location's
+ * video/photos, persist its artifacts and merge the returned layout, geometry
+ * and cameras into the location's spatial scene. Free local/external call: the
+ * user chooses the provider explicitly and no generation credits are spent.
+ */
+export async function reconstructLocation(projectId: string, input: ReconstructLocationInput) {
+  const [project, library] = await Promise.all([getProject(projectId), getLibrary()]);
+  if (!project) throw new BadRequest("Proyecto no encontrado.");
+  const asset = library.assets.find((entry) => entry.id === input.assetId);
+  if (!asset || asset.kind !== "location") throw new BadRequest("La reconstrucción requiere una localización.");
+  if (!project.assetIds.includes(asset.id)) throw new BadRequest("La localización no está en este proyecto.");
+
+  const provider = findSpatialProvider(
+    input.providerId ?? (findSpatialProvider(AHA3D_PROVIDER_ID)?.available() ? AHA3D_PROVIDER_ID : AHA3D_MOCK_PROVIDER_ID),
+  );
+  if (!provider?.reconstructRoom) throw new BadRequest("El proveedor espacial indicado no reconstruye habitaciones.");
+  if (!provider.available()) {
+    const why = provider.id === AHA3D_PROVIDER_ID
+      ? "AHA-3D no está configurado. Define RIUI_AHA3D_URL (y RIUI_AHA3D_TOKEN si tu puente lo pide) o usa la simulación de contrato."
+      : "El proveedor de reconstrucción no está disponible en este entorno.";
+    throw new BadRequest(why);
+  }
+
+  const allowedResource = (resource: (typeof project.resources)[number]) =>
+    (resource.type === "image" || resource.type === "video") &&
+    !resource.spatialGuidance && !resource.spatialAnalysis && !resource.spatialReconstruction &&
+    (!resource.sweep || resource.sweep.assetId === asset.id);
+  const refMediaIds = asset.refs.map((ref) => ref.mediaId);
+  const defaultIds = [
+    ...refMediaIds,
+    ...project.resources.filter((resource) =>
+      allowedResource(resource) && (resource.type === "video" || resource.sweep?.assetId === asset.id)).map((resource) => resource.mediaId),
+  ];
+  const sourceIds = [...new Set(input.sourceMediaIds?.length ? input.sourceMediaIds : defaultIds)];
+  if (!sourceIds.length) throw new BadRequest("La localización no tiene vídeo ni fotos para reconstruir.");
+  if (sourceIds.length > RECONSTRUCTION_MAX_SOURCES) throw new BadRequest(`Demasiadas fuentes (máximo ${RECONSTRUCTION_MAX_SOURCES}).`);
+
+  const sources = [];
+  let totalBytes = 0;
+  for (const mediaId of sourceIds) {
+    const allowed = refMediaIds.includes(mediaId) || project.resources.some((resource) => resource.mediaId === mediaId && allowedResource(resource));
+    if (!allowed) throw new BadRequest("Una de las fuentes no pertenece a esta localización.");
+    const media = await getMedia(mediaId);
+    if (!media || (media.type !== "image" && media.type !== "video")) throw new BadRequest("Cada fuente debe ser una imagen o un vídeo.");
+    const bytes = new Uint8Array(await fs.readFile(mediaPath(media)));
+    totalBytes += bytes.length;
+    if (totalBytes > RECONSTRUCTION_MAX_SOURCE_BYTES) throw new BadRequest("Las fuentes superan 500 MB; usa un vídeo más corto o menos fotos.");
+    sources.push({
+      mediaId,
+      kind: media.type === "video" ? "video" as const : "image" as const,
+      mime: media.mime,
+      ...(media.originalName ? { filename: media.originalName } : {}),
+      bytes,
+    });
+  }
+
+  const mode = input.mode ?? "minimum";
+  const params = { kind: "room-reconstruction", mode, rounds: input.rounds ?? null, shellStage: input.shellStage ?? null };
+  const cacheKey = spatialCacheKey(provider.id, sourceIds.join(","), params);
+  const cached = project.resources.find((resource) =>
+    resource.spatialReconstruction?.cacheKey === cacheKey && resource.spatialReconstruction.assetId === asset.id);
+  if (cached?.spatialReconstruction) {
+    const meta = cached.spatialReconstruction;
+    return {
+      resourceId: cached.id, mediaId: cached.mediaId,
+      blendMediaId: meta.blendMediaId, viewerMediaId: meta.viewerMediaId, artifacts: meta.artifacts ?? [],
+      ...meta, cached: true, latencyMs: 0, provider: meta.providerId,
+      scene: sceneSummary(project.spatialScenes?.find((scene) => scene.assetId === asset.id)),
+    };
+  }
+
+  const started = Date.now();
+  const result = await provider.reconstructRoom({
+    assetId: asset.id, sources, mode, rounds: input.rounds, shellStage: input.shellStage,
+  });
+  const latencyMs = Date.now() - started;
+
+  // Save every artifact as a project file and keep its media id in the reconstruction metadata.
+  const savedArtifacts: NonNullable<SpatialReconstructionMeta["artifacts"]> = [];
+  for (const artifact of result.artifacts.slice(0, 24)) {
+    if (!artifact.bytes.length || artifact.bytes.length > RECONSTRUCTION_MAX_ARTIFACT_BYTES) continue;
+    const safeName = artifact.filename.replace(/[\\/:*?"<>|]+/g, "_");
+    const media = await saveMedia(Buffer.from(artifact.bytes), "application/octet-stream", { type: "document", originalName: safeName });
+    savedArtifacts.push({ kind: artifact.kind, mediaId: media.id, filename: safeName, mime: artifact.mime });
+  }
+  const artifactOf = (kind: SpatialRoomArtifact["kind"]) => savedArtifacts.find((entry) => entry.kind === kind);
+  const blend = artifactOf("blend");
+  const viewer = artifactOf("viewer-html");
+  const generatedAt = now();
+  const reconstruction: SpatialReconstructionRef = {
+    providerId: result.providerId,
+    model: result.model,
+    mode: result.mode,
+    license: result.license,
+    sourceMediaIds: sourceIds,
+    ...(savedArtifacts.length ? { artifacts: savedArtifacts } : {}),
+    ...(blend ? { blendMediaId: blend.mediaId } : {}),
+    ...(viewer ? { viewerMediaId: viewer.mediaId } : {}),
+    generatedAt,
+    limitations: result.limitations,
+  };
+  const existingRaw = project.spatialScenes?.find((scene) => scene.assetId === asset.id);
+  const existing = existingRaw ? normalizeSpatialScene(existingRaw, lightingStatesFromBible(project.bible)) : undefined;
+  const scene = applyRoomReconstruction({
+    assetId: asset.id,
+    existing,
+    result,
+    providerMode: provider.id === AHA3D_PROVIDER_ID ? "external" : "local",
+    reconstruction,
+    updatedAt: generatedAt,
+    fallbackLighting: lightingStatesFromBible(project.bible),
+  });
+  const isMock = provider.id === AHA3D_MOCK_PROVIDER_ID;
+  const reconstructionMeta: SpatialReconstructionMeta = {
+    ...reconstruction,
+    assetId: asset.id,
+    locationId: asset.id,
+    provenance: result.provenance,
+    confidence: result.confidence,
+    cacheKey,
+  };
+  const primaryArtifact = blend ?? viewer ?? savedArtifacts[0];
+  const primaryMedia = primaryArtifact ? await getMedia(primaryArtifact.mediaId) : await getMedia(sourceIds[0]);
+  let resourceId = "";
+  let resourceMediaId = primaryMedia?.id ?? sourceIds[0];
+  await updateProject(projectId, (current) => {
+    const scenes = current.spatialScenes ??= [];
+    const index = scenes.findIndex((entry) => entry.assetId === asset.id);
+    if (index >= 0) scenes[index] = scene;
+    else scenes.push(scene);
+    const resource = {
+      id: newId("res"),
+      slug: "",
+      name: `${isMock ? "Simulación AHA-3D" : "Reconstrucción AHA-3D"} · ${asset.name}`,
+      mediaId: resourceMediaId,
+      type: primaryArtifact ? "document" as const : (primaryMedia?.type ?? "document" as const),
+      note: isMock
+        ? "Contract mock of an AHA-3D room reconstruction: deterministic estimated room, cameras and placeholder artifacts for testing the integration; not a real reconstruction."
+        : "Room reconstruction by AHA-3D mapped to RIUI coordinates: geometry, cameras and lighting aid. Non-canonical spatial data; never replaces plates, faces, wardrobe, props or location references.",
+      ...(primaryArtifact ? { file: primaryArtifact.filename } : {}),
+      spatialReconstruction: reconstructionMeta,
+      createdAt: generatedAt,
+    };
+    current.resources.push(resource);
+    resourceId = resource.id;
+    resourceMediaId = resource.mediaId;
+  });
+  return {
+    resourceId, mediaId: resourceMediaId,
+    blendMediaId: blend?.mediaId, viewerMediaId: viewer?.mediaId, artifacts: savedArtifacts,
+    ...reconstructionMeta,
+    cached: false, latencyMs, provider: result.providerId,
+    scene: sceneSummary(scene),
+  };
+}
+
+function sceneSummary(scene?: SpatialScene) {
+  return scene ? {
+    anchors: scene.anchors.length,
+    geometry: scene.geometry?.length ?? 0,
+    cameras: scene.cameras?.length ?? 0,
+  } : undefined;
+}
+
+/**
+ * Render a fresh schematic perspective guide on the server (no browser, no
+ * WebGL, no spend) and persist it as a spatial guidance resource. It uses the
+ * same fingerprint as the interactive viewer, so it becomes stale automatically
+ * when the scene, camera, blocking or light changes.
+ */
+export async function renderSpatialGuideResource(
+  projectId: string,
+  shotId: string,
+  options: { kind?: "rgb" | "plate" | "placement"; width?: number; height?: number } = {},
+) {
+  const [project, library] = await Promise.all([getProject(projectId), getLibrary()]);
+  if (!project) throw new BadRequest("Proyecto no encontrado.");
+  const shot = project.shots.find((entry) => entry.id === shotId);
+  if (!shot) throw new BadRequest("Plano no encontrado.");
+  const assets = Object.fromEntries(library.assets.map((asset) => [asset.id, asset]));
+  const resolved = resolveEffectiveSpatial(project, shot, assets, { aspect: project.settings.aspect, apply: false });
+  if (!resolved?.camera) throw new BadRequest("El plano no tiene cámara espacial: elige una cámara o una posición en la puesta en escena.");
+  const kind = options.kind ?? "rgb";
+  const width = options.width ?? 1280;
+  const height = options.height ?? Math.round(width / (project.settings.aspect === "9:16" ? 9 / 16 : project.settings.aspect === "1:1" ? 1 : project.settings.aspect === "4:3" ? 4 / 3 : project.settings.aspect === "2.35:1" ? 2.35 : 16 / 9));
+  const svg = spatialGuideSvg(resolved.scene, resolved.camera, {
+    width, height, aspect: project.settings.aspect, mode: kind,
+    entities: kind === "rgb" ? resolved.before : [],
+  });
+  const png = await sharp(Buffer.from(svg)).png().toBuffer();
+  const saved = await saveSpatialGuidance(projectId, {
+    shotId,
+    kind,
+    dataUrl: `data:image/png;base64,${png.toString("base64")}`,
+    width,
+    height,
+    providerId: "server-svg-guide",
+    note: "Guía espacial esquemática renderizada en el servidor desde el plano espacial (geometría diseñada o estimada, nunca una plancha fotorrealista ni una referencia canónica). Se adjunta a modelos compatibles solo mientras siga al día.",
+  });
+  return { ...saved, provider: "server-svg-guide", width, height, camera: resolved.camera.positionM };
+}
+
+export interface RenderMotionReferenceInput {
+  kind?: "depth" | "rgb" | "both";
+  fps?: number;
+  width?: number;
+}
+
+const execFileAsync = promisify(execFile);
+
+function lerpVec3(a: [number, number, number], b: [number, number, number], t: number): [number, number, number] {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+}
+
+function cameraAtTime(shotId: string, shot: { blocking?: { camera?: { path?: { atS: number; positionM: [number, number, number]; targetM: [number, number, number]; focalLengthMm?: number }[]; focalLengthMm?: number; sensorWidthMm?: number; rollDeg?: number } } }, base: ResolvedCamera, t: number): ResolvedCamera {
+  const keys = [...(shot.blocking?.camera?.path ?? [])].sort((a, b) => a.atS - b.atS);
+  if (keys.length >= 2) {
+    const clamped = Math.max(keys[0].atS, Math.min(keys[keys.length - 1].atS, t));
+    let index = 0;
+    while (index < keys.length - 2 && clamped > keys[index + 1].atS) index++;
+    const from = keys[index];
+    const to = keys[index + 1];
+    const span = Math.max(1e-6, to.atS - from.atS);
+    const u = Math.max(0, Math.min(1, (clamped - from.atS) / span));
+    const positionM = lerpVec3(from.positionM, to.positionM, u);
+    const targetM = lerpVec3(from.targetM, to.targetM, u);
+    const focalLengthMm = (from.focalLengthMm ?? base.focalLengthMm) + ((to.focalLengthMm ?? from.focalLengthMm ?? base.focalLengthMm) - (from.focalLengthMm ?? base.focalLengthMm)) * u;
+    return { ...base, positionM, targetM, focalLengthMm, source: "shot" };
+  }
+  void shotId;
+  return base;
+}
+
+/**
+ * Render the shot's 3D scene along its camera path to an MP4 motion reference:
+ * a grayscale depth map (brighter = closer, moving figure highlighted in cyan)
+ * or the schematic colour blocking guide. Local, free and deterministic with
+ * sharp + ffmpeg; no provider spend and no browser/WebGL.
+ */
+export async function renderSpatialMotionReference(projectId: string, shotId: string, input: RenderMotionReferenceInput = {}) {
+  const [project, library] = await Promise.all([getProject(projectId), getLibrary()]);
+  if (!project) throw new BadRequest("Proyecto no encontrado.");
+  const shot = project.shots.find((entry) => entry.id === shotId);
+  if (!shot) throw new BadRequest("Plano no encontrado.");
+  const assets = Object.fromEntries(library.assets.map((asset) => [asset.id, asset]));
+  const fingerprint = guidanceFingerprint(project, shot, assets, { aspect: project.settings.aspect });
+  if (!fingerprint) throw new BadRequest("El plano no tiene una localización con plano espacial.");
+  if (!fingerprint.canRender) throw new BadRequest("El plano no tiene cámara espacial: añade una cámara o un recorrido en la puesta en escena.");
+  const resolved = resolveEffectiveSpatial(project, shot, assets, { aspect: project.settings.aspect, apply: false });
+  if (!resolved?.camera) throw new BadRequest("El plano no tiene cámara espacial.");
+  const fps = Math.max(4, Math.min(30, Math.round(input.fps ?? 24)));
+  const width = Math.max(320, Math.min(1920, Math.round(input.width ?? 1280)));
+  const ratio = project.settings.aspect === "9:16" ? 9 / 16 : project.settings.aspect === "1:1" ? 1 : project.settings.aspect === "4:3" ? 4 / 3 : project.settings.aspect === "2.35:1" ? 2.35 : 16 / 9;
+  const height = Math.max(180, Math.round(width / ratio / 2) * 2);
+  const durationS = Math.max(1, Math.round(shot.duration * 100) / 100);
+  const frames = Math.max(2, Math.ceil(durationS * fps));
+  const kinds: ("depth" | "rgb")[] = input.kind === "rgb" ? ["rgb"] : input.kind === "depth" ? ["depth"] : ["depth", "rgb"];
+  const locationId = resolved.locationId;
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "riui-motion-"));
+  const out: { resourceId: string; mediaId: string; kind: "depth" | "rgb"; width: number; height: number; fps: number; durationS: number; frames: number }[] = [];
+  try {
+    // Render each kind's PNG sequence and encode it in the same pass to keep temp disk small.
+    for (const kind of kinds) {
+      const frameDir = path.join(tmp, kind);
+      await fs.mkdir(frameDir, { recursive: true });
+      for (let frame = 0; frame < frames; frame++) {
+        const t = (durationS * frame) / Math.max(1, frames - 1);
+        const camera = cameraAtTime(shot.id, shot, resolved.camera, t);
+        const u = t / durationS;
+        const entities: ResolvedEntity[] = resolved.before.map((entry) => {
+          const end = resolved.after.find((candidate) => candidate.assetId === entry.assetId);
+          return end ? { ...entry, positionM: lerpVec3(entry.positionM, end.positionM, u) } : entry;
+        });
+        const svg = spatialGuideSvg(resolved.scene, camera, {
+          width, height, aspect: project.settings.aspect, entities,
+          mode: "rgb", depth: kind === "depth",
+        });
+        const png = await sharp(Buffer.from(svg)).png({ compressionLevel: 1 }).toBuffer();
+        await fs.writeFile(path.join(frameDir, `frame-${String(frame + 1).padStart(4, "0")}.png`), png);
+      }
+      const mp4Path = path.join(tmp, `${kind}.mp4`);
+      try {
+        await execFileAsync("ffmpeg", [
+          "-y", "-v", "error", "-framerate", String(fps),
+          "-i", path.join(frameDir, "frame-%04d.png"),
+          "-c:v", "libx264", "-preset", "veryfast", "-crf", kind === "depth" ? "16" : "18",
+          "-pix_fmt", "yuv420p", "-movflags", "+faststart", mp4Path,
+        ], { timeout: 180_000, maxBuffer: 16 * 1024 * 1024 });
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        throw new BadRequest(code === "ENOENT" ? "Falta ffmpeg en el PATH para renderizar el vídeo de referencia 3D." : `ffmpeg no pudo codificar el vídeo de referencia: ${String((error as Error).message).slice(0, 200)}`);
+      }
+      const bytes = await fs.readFile(mp4Path);
+      const media = await saveMedia(bytes, "video/mp4", { originalName: `${shot.slug || shot.id}-${kind}-reference.mp4` });
+      const meta: SpatialMotionReferenceMeta = {
+        shotId: shot.id,
+        locationId,
+        kind,
+        format: "mp4",
+        durationS,
+        fps,
+        width,
+        height,
+        sceneHash: fingerprint.sceneHash,
+        cameraHash: fingerprint.cameraHash,
+        blockingHash: fingerprint.blockingHash,
+        ...(fingerprint.lightState ? { lightState: fingerprint.lightState } : {}),
+        aspect: fingerprint.aspect,
+        provenance: "estimated",
+        providerId: "server-svg-motion",
+        note: kind === "depth"
+          ? "Schematic depth-map motion reference from the 3D scene along the shot camera path: brighter = closer, cyan = moving figure. Camera motion, depth and blocking only; not photoreal and not a canonical reference."
+          : "Schematic colour blocking motion reference from the 3D scene along the shot camera path. Camera motion, perspective and blocking only; not photoreal and not a canonical reference.",
+      };
+      let resourceId = "";
+      await updateProject(projectId, (current) => {
+        current.resources = current.resources.filter((resource) =>
+          !(resource.spatialMotionReference?.shotId === shot.id && resource.spatialMotionReference.kind === kind));
+        const resource = {
+          id: newId("res"),
+          slug: "",
+          name: `${kind === "depth" ? "Mapa de profundidad 3D" : "Guía de movimiento 3D"} · ${shot.title}`,
+          mediaId: media.id,
+          type: "video" as const,
+          file: `${shot.slug || shot.id}-${kind}-reference.mp4`,
+          note: meta.note ?? "",
+          spatialMotionReference: meta,
+          createdAt: now(),
+        };
+        current.resources.push(resource);
+        resourceId = resource.id;
+      });
+      out.push({ resourceId, mediaId: media.id, kind, width, height, fps, durationS, frames });
+    }
+  } finally {
+    await fs.rm(tmp, { recursive: true, force: true }).catch(() => undefined);
+  }
+  return { shotId: shot.id, provider: "server-svg-motion", references: out, sceneHash: fingerprint.sceneHash };
 }
 
 export function spatialProviders() {

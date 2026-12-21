@@ -12,9 +12,17 @@ Con Node 22.6 o posterior, ffmpeg y ffprobe disponibles, ejecuta en una instalac
 
 ```sh
 npm ci
-npm run seed:demo
+npm run seed        # EL ANDÉN: 6 planos, 7 assets con referencias (historia mínima)
+npm run seed:demo   # añade HANAMI: vídeo final, voces y 25 planos con prompts
 npm run dev
 ```
+
+Abre http://localhost:3210. Entregables directos:
+
+- **Repositorio:** https://github.com/delriodevelops/riui
+- **Vídeo demostración:** [`demo/RIUI-demo.mp4`](demo/RIUI-demo.mp4) (85 s)
+- **Storyboard de 6 planos (PDF):** [`demo/storyboard-el-anden.pdf`](demo/storyboard-el-anden.pdf)
+- **Recorrido por la app:** [`demo/README.md`](demo/README.md) · http://localhost:3210/guia
 
 ## En un minuto
 
@@ -127,6 +135,22 @@ Abre http://localhost:3210. `npm run seed` carga el guion revisado de **EL ANDÉ
 | `npm run prompts:anden` | Recompila el paquete de prompts de la nueva producción con el motor de RIUI |
 
 Los datos se guardan en `data/` (JSON y archivos), fuera del control de versiones.
+
+## Cómo se resuelve la coherencia (prueba técnica)
+
+La coherencia no se deja al prompt: se guarda en datos y se comprueba antes de gastar.
+
+- **Quién es quién:** cada personaje tiene `description`, `locks` y referencias separadas por función (cara / vestuario / hoja). Las hojas de 3 paneles se generan una vez y se reutilizan en todos los planos; el compilador no vuelve a describir lo que ya viaja en la imagen.
+- **El lugar:** localización con plancha, contraplano y barrido 360°; la biblia fija el mapa y las distancias. La vista de cada plano se elige por luz y azimut, y las direcciones se anclan al lugar, no a la cámara.
+- **Objetos y estado:** `propStates`, `endStates` y `stateEvents` propagan quién sostiene qué, dónde está y cómo acaba; el corte siguiente hereda el estado y avisa de saltos o contradicciones.
+- **Espacio y lógica:** bloqueo espacial en metros (`blocking`, cámaras virtuales, `spatialScenes`), validadores de solape, escala, oclusión, eje de cámara y desplazamiento; guías de encuadre 3D opcionales que caducan si cambia escena/cámara/bloqueo/luz.
+- **Luz y hora:** estados de luz en la biblia y variantes de plancha por luz; los planos eligen su estado.
+- **Referencias y variantes:** las variantes visuales (p. ej. cambiar una chaqueta) son del proyecto y se propagan a los planos afectados; `dependencies` marca resultados obsoletos sin borrar la toma vigente.
+- **Revisión:** linter de prompts, auditoría de proyecto, revisión visual por hechos (incluido multijuez con desacuerdo → `unknown`) y QC temporal local con ffmpeg.
+
+**Extras ya incluidos:** regenerar un plano como candidato sin tocar el aprobado, auditar si un resultado se parece a sus referencias, generar vídeo (Seedance, HappyWan, MAGI-2, Kling, H3 o simulado), exportar montaje a MP4 y storyboard a PDF/impresión, coste estimado por plano antes de gastar y catálogo de modelos intercambiable (imagen, vídeo, voz y LLM; también MCP).
+
+**Limitaciones y qué haría con más tiempo:** los umbrales físicos y de QC temporal son heurísticos y no sustituyen una revisión humana; el juez visual no está calibrado con etiquetas humanas; la voz y la actuación fina siguen necesitando revisión; la reconstrucción 3D real (AHA-3D/Pi3X) está integrada como contrato/mock y como showcase local, no como servicio automático en la app. Con más tiempo: cerrar la integración de AHA-3D por puente HTTP, añadir reconstrucción 3D de personajes desde turntable, calibrar el juez visual con muestras reales y añadir una vista de comparación A/B de candidatos en la timeline.
 
 ## Para quien toque el código
 

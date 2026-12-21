@@ -349,6 +349,8 @@ export interface Shot {
   /** A storyboard may choose a representative instant later than the clip opening. */
   stillBeat?: StateBeat;
   stillAction?: string;
+  /** Optional sequence of location scenes in one continuous shot (a journey through connected rooms). */
+  locationJourney?: LocationJourneyStop[];
   /** Optional world-space staging for this shot (anchors resolved against a Project.spatialScenes entry). */
   blocking?: ShotBlocking;
   /** Optional spatial guidance switch; a fresh rendered guide is attached automatically unless mode is "off". */
@@ -492,6 +494,10 @@ export interface Resource {
   spatialGuidance?: SpatialGuidanceMeta;
   /** A cached spatial analysis of a location image (for example estimated relative depth). */
   spatialAnalysis?: SpatialAnalysisMeta;
+  /** A room reconstruction run from video/photos by an optional spatial provider (for example AHA-3D). */
+  spatialReconstruction?: SpatialReconstructionMeta;
+  /** A 3D motion reference clip (depth map or schematic RGB) rendered from the shot's camera path. */
+  spatialMotionReference?: SpatialMotionReferenceMeta;
   createdAt: string;
 }
 
@@ -511,7 +517,7 @@ export interface SpatialCoordinateSystem {
   origin: { kind: "manual" | "anchor" | "master-camera-ground"; anchorId?: string; note?: string };
 }
 
-export type SpatialPrimitiveKind = "box" | "plane" | "landmark" | "mesh-ref";
+export type SpatialPrimitiveKind = "box" | "plane" | "cylinder" | "sphere" | "cone" | "landmark" | "mesh-ref";
 export type SpatialPrimitiveRole = "ground" | "architecture" | "landmark" | "obstacle" | "backdrop";
 
 /** Lightweight geometry primitive in world metres (x right, y up, z toward the master camera). */
@@ -525,6 +531,8 @@ export interface SpatialPrimitive {
   sizeM?: Vec3;
   /** Rotation around +Y in degrees; 0 is axis-aligned. */
   rotationYDeg?: number;
+  /** Optional display colour (#rrggbb) for recognisable 3D objects; never a photoreal material. */
+  color?: string;
   /** Optional preview vertices in world metres for mesh-ref primitives. */
   pointsM?: Vec3[];
   /** Imported mesh media id when a real provider supplies one. */
@@ -588,6 +596,55 @@ export interface SpatialAnalysisMeta {
   sourceMediaId: string;
   cacheKey?: string;
   stats?: { min: number; max: number; mean: number };
+}
+
+export interface SpatialReconstructionArtifactRef {
+  kind: "blend" | "viewer-html" | "cameras-json" | "glb" | "obj" | "texture" | "other";
+  mediaId: string;
+  filename: string;
+  mime: string;
+}
+
+/** Where a location reconstruction came from and which artifacts it produced. Never canonical references. */
+export interface SpatialReconstructionRef {
+  providerId: string;
+  model?: string;
+  mode: "minimum" | "full";
+  license?: string;
+  sourceMediaIds: string[];
+  artifacts?: SpatialReconstructionArtifactRef[];
+  blendMediaId?: string;
+  viewerMediaId?: string;
+  generatedAt: string;
+  limitations?: string[];
+}
+
+/** A free schematic clip rendered along the shot camera path: depth map or colour blocking guide. */
+export interface SpatialMotionReferenceMeta {
+  shotId: string;
+  locationId: string;
+  kind: "depth" | "rgb";
+  format: "mp4";
+  durationS: number;
+  fps: number;
+  width: number;
+  height: number;
+  sceneHash: string;
+  cameraHash: string;
+  blockingHash: string;
+  lightState?: string;
+  aspect: string;
+  provenance: SpatialProvenance;
+  providerId: string;
+  note?: string;
+}
+
+export interface SpatialReconstructionMeta extends SpatialReconstructionRef {
+  assetId: string;
+  locationId: string;
+  provenance: SpatialProvenance;
+  confidence: SpatialConfidence;
+  cacheKey?: string;
 }
 
 /** What the assistant understood the last time material was dropped in. */
@@ -673,6 +730,13 @@ export interface CameraPathKeyframe {
   focalLengthMm?: number;
 }
 
+/** One location placed in a continuous multi-location shot; offset is metres in the shared world. */
+export interface LocationJourneyStop {
+  assetId: string;
+  offsetM: Vec3;
+  rotationYDeg?: number;
+}
+
 export interface ShotCameraIntent {
   cameraId?: string;
   positionM?: Vec3;
@@ -699,6 +763,8 @@ export interface SpatialScene {
   cameras?: VirtualCamera[];
   unobserved?: { id: string; label: string; reason: string }[];
   provider?: { id: string; model?: string; license?: string; mode: "proxy" | "local" | "external"; generatedAt: string };
+  /** Present when the scene came from a room reconstruction provider (AHA-3D or another); points at its artifacts. */
+  reconstruction?: SpatialReconstructionRef;
   notes?: string;
   updatedAt?: string;
 }

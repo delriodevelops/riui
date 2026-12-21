@@ -10,6 +10,7 @@ import type {
   Project,
   Shot,
   SpatialAnchor,
+  SpatialLightingState,
   SpatialPrimitive,
   SpatialProxy,
   SpatialScene,
@@ -113,6 +114,106 @@ export function sceneForLocation(project: Pick<Project, "spatialScenes">, locati
   if (!locationId) return undefined;
   const scene = project.spatialScenes?.find((entry) => entry.assetId === locationId);
   return scene ? normalizeSpatialScene(scene) : undefined;
+}
+
+function rotatePointY(point: Vec3, degrees: number): Vec3 {
+  if (!degrees) return point;
+  const r = (degrees * Math.PI) / 180;
+  const c = Math.cos(r);
+  const s = Math.sin(r);
+  return [point[0] * c + point[2] * s, point[1], -point[0] * s + point[2] * c];
+}
+
+function transformPoint(point: Vec3, offset: Vec3, rotationDeg = 0): Vec3 {
+  const rotated = rotatePointY(point, rotationDeg);
+  return [rotated[0] + offset[0], rotated[1] + offset[1], rotated[2] + offset[2]];
+}
+
+/**
+ * Combine the saved scenes listed in shot.locationJourney into one world-space
+ * scene. Each stop is rotated around +Y and translated by offsetM; ids that
+ * collide get the location id as prefix. Returns undefined when the shot has no
+ * journey or none of its locations has a saved scene.
+ */
+export function journeySceneForShot(
+  project: Pick<Project, "spatialScenes">,
+  shot: Pick<Shot, "locationJourney">,
+  assets: Record<string, Asset> = {},
+): { scene: SpatialScene; locationId: string } | undefined {
+  if (!shot.locationJourney?.length) return undefined;
+  const stops: { stop: NonNullable<Shot["locationJourney"]>[number]; scene: SpatialScene; location: Asset | undefined }[] = [];
+  for (const stop of shot.locationJourney) {
+    const location = assets[stop.assetId];
+    if (location && location.kind !== "location") continue;
+    const scene = sceneForLocation(project, stop.assetId);
+    if (!scene) continue;
+    stops.push({ stop, scene, location });
+  }
+  if (!stops.length) return undefined;
+  const anchors: SpatialAnchor[] = [];
+  const anchorIds = new Set<string>();
+  const geometry: SpatialPrimitive[] = [];
+  const cameras: VirtualCamera[] = [];
+  const cameraIds = new Set<string>();
+  const lightingStates = new Map<string, SpatialLightingState>();
+  const subjects: NonNullable<SpatialScene["subjects"]> = [];
+  const subjectIds = new Set<string>();
+  const unobserved: NonNullable<SpatialScene["unobserved"]> = [];
+  for (const { stop, scene } of stops) {
+    const rotation = stop.rotationYDeg ?? 0;
+    for (const anchor of scene.anchors) {
+      const id = anchorIds.has(anchor.id) ? `${stop.assetId}:${anchor.id}` : anchor.id;
+      anchorIds.add(id);
+      anchors.push({ ...anchor, id, positionM: transformPoint(anchor.positionM, stop.offsetM, rotation) });
+    }
+    for (const primitive of scene.geometry ?? []) {
+      geometry.push({
+        ...primitive,
+        id: `${stop.assetId}:${primitive.id}`,
+        centerM: transformPoint(primitive.centerM, stop.offsetM, rotation),
+        ...(primitive.rotationYDeg ? { rotationYDeg: primitive.rotationYDeg + rotation } : rotation ? { rotationYDeg: rotation } : {}),
+        ...(primitive.pointsM ? { pointsM: primitive.pointsM.map((point) => transformPoint(point, stop.offsetM, rotation)) } : {}),
+      });
+    }
+    for (const camera of scene.cameras ?? []) {
+      const id = cameraIds.has(camera.id) ? `${stop.assetId}:${camera.id}` : camera.id;
+      cameraIds.add(id);
+      cameras.push({
+        ...camera,
+        id,
+        positionM: transformPoint(camera.positionM, stop.offsetM, rotation),
+        targetM: transformPoint(camera.targetM, stop.offsetM, rotation),
+      });
+    }
+    for (const light of scene.lightingStates ?? []) {
+      if (!lightingStates.has(light.name)) lightingStates.set(light.name, light);
+    }
+    for (const subject of scene.subjects ?? []) {
+      if (subjectIds.has(subject.assetId)) continue;
+      subjectIds.add(subject.assetId);
+      subjects.push(subject);
+    }
+    for (const zone of scene.unobserved ?? []) {
+      unobserved.push({ ...zone, id: `${stop.assetId}:${zone.id}`, label: zone.label });
+    }
+  }
+  const primary = stops[0];
+  const scene: SpatialScene = {
+    schemaVersion: 2,
+    assetId: primary.stop.assetId,
+    coordinateSystem: primary.scene.coordinateSystem,
+    anchors,
+    geometry,
+    cameras,
+    lightingStates: [...lightingStates.values()],
+    subjects,
+    ...(unobserved.length ? { unobserved } : {}),
+    ...(primary.scene.provider ? { provider: primary.scene.provider } : {}),
+    ...(primary.scene.reconstruction ? { reconstruction: primary.scene.reconstruction } : {}),
+    notes: stops.map(({ stop, location }) => location?.name ?? stop.assetId).join(" → "),
+    updatedAt: primary.scene.updatedAt,
+  };
+  return { scene, locationId: primary.stop.assetId };
 }
 
 export function resolveCamera(project: Pick<Project, "settings">, shot: Shot, scene: SpatialScene): ResolvedCamera | undefined {
@@ -345,6 +446,8 @@ export function resolveShotSpatial(
   assets: Record<string, Asset> = {},
   options: { aspect?: string; apply?: boolean } = {},
 ): ResolvedSpatial | undefined {
+  const journey = journeySceneForShot(project, shot, assets);
+  if (journey) return resolveWithScene(project, shot, assets, journey.scene, journey.locationId, options);
   const locationId = shot.assetIds.find((id) => assets[id]?.kind === "location");
   const scene = sceneForLocation(project, locationId);
   if (!scene) return undefined;
@@ -362,6 +465,8 @@ export function resolveEffectiveSpatial(
   assets: Record<string, Asset> = {},
   options: { aspect?: string; apply?: boolean } = {},
 ): ResolvedSpatial | undefined {
+  const journey = journeySceneForShot(project, shot, assets);
+  if (journey) return resolveWithScene(project, shot, assets, journey.scene, journey.locationId, options);
   const locationId = shot.assetIds.find((id) => assets[id]?.kind === "location");
   const location = locationId ? assets[locationId] : undefined;
   if (!locationId || !location) return undefined;
@@ -413,8 +518,8 @@ export function planSvg(
   const height = options.height ?? 280;
   const points: [number, number][] = scene.anchors.map((anchor) => [anchor.positionM[0], anchor.positionM[2]]);
   for (const primitive of scene.geometry ?? []) {
-    if (primitive.kind !== "box" && primitive.kind !== "plane") continue;
-    const half = primitive.sizeM ? mul(primitive.sizeM, 0.5) : [0.5, 0.5, 0.5] as Vec3;
+    if (!primitive.sizeM) continue;
+    const half = mul(primitive.sizeM, 0.5);
     points.push(
       [primitive.centerM[0] - half[0], primitive.centerM[2] - half[2]],
       [primitive.centerM[0] + half[0], primitive.centerM[2] + half[2]],
@@ -452,14 +557,14 @@ export function planSvg(
   for (let z = Math.ceil(minZ); z <= Math.floor(maxZ); z++) parts.push(`<line x1="0" y1="${py(z)}" x2="${width}" y2="${py(z)}" stroke="#e3e3df" stroke-width="1"/>`);
   const roleFill: Record<string, string> = { ground: "#e9e8e3", architecture: "#d2d0c8", obstacle: "#dfcfb9", landmark: "#f3d4df", backdrop: "#dbe7ea" };
   for (const primitive of scene.geometry ?? []) {
-    if (primitive.kind !== "box" && primitive.kind !== "plane") continue;
-    const half = primitive.sizeM ? mul(primitive.sizeM, 0.5) : [0.5, 0.5, 0.5] as Vec3;
+    if (!primitive.sizeM) continue;
+    const half = mul(primitive.sizeM, 0.5);
     const r = ((primitive.rotationYDeg ?? 0) * Math.PI) / 180;
     const c = Math.cos(r), s = Math.sin(r);
     const corners: Vec3[] = ([[-half[0], -half[2]], [half[0], -half[2]], [half[0], half[2]], [-half[0], half[2]]] as [number, number][])
       .map(([lx, lz]) => [primitive.centerM[0] + lx * c + lz * s, 0, primitive.centerM[2] - lx * s + lz * c] as Vec3);
     const pts = corners.map((corner) => `${px(corner[0])},${py(corner[2])}`).join(" ");
-    const fill = roleFill[primitive.role] ?? "#d9d9d9";
+    const fill = primitive.color ?? roleFill[primitive.role] ?? "#d9d9d9";
     const dash = primitive.provenance === "estimated" ? ` stroke-dasharray="3 2"` : "";
     parts.push(`<polygon points="${pts}" fill="${fill}" fill-opacity="0.72" stroke="#8f8f88" stroke-width="0.8"${dash}/>`);
   }
@@ -542,13 +647,14 @@ export function validVirtualCamera(camera: VirtualCamera) {
 
 export function validSpatialPrimitive(primitive: SpatialPrimitive, scene: SpatialScene) {
   const okRole = ["ground", "architecture", "landmark", "obstacle", "backdrop"].includes(primitive.role);
-  const okKind = ["box", "plane", "landmark", "mesh-ref"].includes(primitive.kind);
+  const okKind = ["box", "plane", "cylinder", "sphere", "cone", "landmark", "mesh-ref"].includes(primitive.kind);
+  const okColor = primitive.color === undefined || /^#[0-9a-fA-F]{6}$/.test(primitive.color);
   const okProv = ["reconstructed", "estimated", "manual", "unobserved"].includes(primitive.provenance);
   const okConf = ["verified", "estimated", "unverified", "unknown"].includes(primitive.confidence);
   const okSize = primitive.sizeM === undefined
     ? primitive.kind === "landmark" || primitive.kind === "mesh-ref"
     : isVec3(primitive.sizeM) && primitive.sizeM.every((v) => v > 0 && v <= 500);
-  return primitive.id.trim().length > 0 && primitive.label.trim().length > 0 && okRole && okKind && okProv && okConf &&
+  return primitive.id.trim().length > 0 && primitive.label.trim().length > 0 && okRole && okKind && okProv && okConf && okColor &&
     isVec3(primitive.centerM) && primitive.centerM.every((v) => Math.abs(v) <= 500) && okSize &&
     (primitive.rotationYDeg === undefined || Math.abs(primitive.rotationYDeg) <= 360) &&
     !scene.geometry?.some((entry) => entry.id === primitive.id);

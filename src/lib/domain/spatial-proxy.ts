@@ -83,7 +83,7 @@ export function sceneHash(scene: SpatialScene): string {
 }
 
 export function geometryBounds(geometry: SpatialPrimitive[]): { min: Vec3; max: Vec3 } | undefined {
-  const boxes = geometry.filter((entry) => entry.kind === "box" || entry.kind === "plane");
+  const boxes = geometry.filter((entry) => !!entry.sizeM && entry.kind !== "mesh-ref");
   if (!boxes.length) return undefined;
   const min: Vec3 = [Infinity, Infinity, Infinity];
   const max: Vec3 = [-Infinity, -Infinity, -Infinity];

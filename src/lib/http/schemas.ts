@@ -110,6 +110,12 @@ export const CameraPathKeyframeInput = z.object({
   focalLengthMm: z.number().min(4).max(1000).optional(),
 });
 
+export const LocationJourneyStopInput = z.object({
+  assetId: z.string().min(1),
+  offsetM: Vec3Input,
+  rotationYDeg: z.number().min(-360).max(360).optional(),
+});
+
 export const ShotBlockingInput = z.object({
   before: z.array(BlockingPoseInput).max(40).optional(),
   after: z.array(BlockingPoseInput).max(40).optional(),
@@ -140,6 +146,7 @@ export const ShotPatch = z
     stateEvents: z.array(StateEventInput).max(40),
     resetContinuity: z.boolean(),
     cameraViewId: z.string().nullable(),
+    locationJourney: z.array(LocationJourneyStopInput).max(12),
     axisSide: z.enum(["A", "B", "on-axis"]).nullable(),
     axisReason: z.string().max(800),
     stillBeat: z.enum(["before", "during", "after"]),
@@ -170,11 +177,12 @@ export const SpatialConfidenceInput = z.enum(["verified", "estimated", "unverifi
 export const SpatialPrimitiveInput = z.object({
   id: z.string().trim().min(1).max(60),
   label: z.string().trim().min(1).max(100),
-  kind: z.enum(["box", "plane", "landmark", "mesh-ref"]),
+  kind: z.enum(["box", "plane", "cylinder", "sphere", "cone", "landmark", "mesh-ref"]),
   role: z.enum(["ground", "architecture", "landmark", "obstacle", "backdrop"]),
   centerM: Vec3Input,
   sizeM: z.tuple([z.number().gt(0).max(500), z.number().gt(0).max(500), z.number().gt(0).max(500)]).optional(),
   rotationYDeg: z.number().min(-360).max(360).optional(),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   pointsM: z.array(Vec3Input).max(200).optional(),
   mediaId: z.string().optional(),
   description: z.string().max(300).optional(),
