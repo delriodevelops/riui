@@ -44,6 +44,16 @@
   <br><span id="note">Reconstrucción 3D con Pi3X a partir de los 32 fotogramas del barrido de video360.mp4. Nube de 284.936 puntos; el área detrás de la cámara no está reconstruida y la escala no está calibrada.</span>
 </div>
 <div class="loading" id="loading">Cargando nube de puntos 3D…</div>
+<script>
+  window.addEventListener('error', (event) => {
+    const el = document.getElementById('loading');
+    if (el) el.textContent = 'Error en el visor: ' + (event.message || event.error?.message || 'desconocido');
+  });
+  window.addEventListener('unhandledrejection', (event) => {
+    const el = document.getElementById('loading');
+    if (el) el.textContent = 'Error en el visor: ' + (event.reason?.message || event.reason || 'desconocido');
+  });
+</script>
 <script type="module">
 import * as THREE from './three.module.js';
 
