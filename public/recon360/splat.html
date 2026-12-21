@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>El Andén · 3D Gaussian Splatting</title>
+<style>
+  :root { color-scheme: dark; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #07090c; color: #e8eaed; overflow: hidden; }
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { display: block; outline: none; }
+  .bar { position: fixed; top: 14px; left: 14px; right: 14px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; z-index: 5; pointer-events: none; }
+  .bar > * { pointer-events: auto; }
+  .pill { background: rgba(15,19,26,.82); border: 1px solid rgba(255,255,255,.12); border-radius: 999px; padding: 8px 12px; font-size: 12px; backdrop-filter: blur(8px); display: flex; gap: 8px; align-items: center; }
+  button { background: #151a22; color: #e8eaed; border: 1px solid rgba(255,255,255,.16); border-radius: 999px; padding: 8px 14px; font-size: 12px; cursor: pointer; font-weight: 600; }
+  button:hover { background: #1f2733; }
+  button.primary { background: #e8eaed; color: #0b0d10; border-color: transparent; }
+  .hint { position: fixed; left: 14px; bottom: 14px; z-index: 5; font-size: 12px; line-height: 1.5; background: rgba(15,19,26,.82); border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 10px 12px; max-width: min(640px, calc(100vw - 28px)); backdrop-filter: blur(8px); }
+  .hint b { color: #fff; }
+  .hint kbd { font-family: ui-monospace, monospace; font-size: 11px; background: rgba(255,255,255,.12); border-radius: 4px; padding: 1px 5px; }
+  .loading { position: fixed; inset: 0; display: grid; place-items: center; z-index: 10; background: #07090c; font-size: 14px; color: #9aa3ae; transition: opacity .25s; }
+  .loading.done { opacity: 0; pointer-events: none; }
+  a.back { position: fixed; top: 56px; right: 14px; z-index: 6; padding: 6px 11px; border-radius: 999px; background: rgba(15,19,26,.82); border: 1px solid rgba(255,255,255,.16); color: #e8eaed; font-size: 12px; text-decoration: none; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div class="bar">
+  <span class="pill"><b>El Andén · 3D Gaussian Splatting</b><span id="stats">cargando…</span></span>
+  <button id="reset" class="primary">Reiniciar vista</button>
+  <button id="overview">Vista general</button>
+</div>
+<div class="hint" id="hint">
+  <b>Raton:</b> arrastra para orbitar · rueda para acercar · clic derecho para desplazar · clic izquierdo fija el punto de mira.
+  <b>Teclado:</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> moverte por el andén · <kbd>Shift</kbd> correr · <kbd>R</kbd> reiniciar.
+  <br>Reconstrucción real con <b>3D Gaussian Splatting</b> (Brush + 64 frames de <code>video360.mp4</code> + poses Pi3X). Es una síntesis de vistas: se ve como el vídeo con parallax real, pero solo existe lo que barrió la cámara.
+</div>
+<div class="loading" id="loading">Cargando gaussianas 3D…</div>
+<a class="back" href="/explorar">Ver maqueta completada →</a>
+<script>
+  window.addEventListener('error', (event) => {
+    const el = document.getElementById('loading');
+    if (el) el.textContent = 'Error en el visor: ' + (event.message || event.error?.message || 'desconocido');
+  });
+  window.addEventListener('unhandledrejection', (event) => {
+    const el = document.getElementById('loading');
+    if (el) el.textContent = 'Error en el visor: ' + (event.reason?.message || event.reason || 'desconocido');
+  });
+</script>
+<script type="importmap">{ "imports": { "three": "./three.module.js" } }</script>
+<script type="module">
+import * as GaussianSplats3D from './gaussian-splats-3d.module.js';
+
+const START_POS = [0, 0, 0.78];
+const START_LOOK = [0, 4.2, 1.0];
+const OVER_POS = [2.3, -2.6, 2.4];
+const OVER_LOOK = [0.7, 4.5, 1.2];
+const BOUNDS = { minX: -2.6, maxX: 4.2, minY: -0.2, maxY: 13.5, minZ: 0.35, maxZ: 3.1 };
+
+const viewer = new GaussianSplats3D.Viewer({
+  rootElement: document.getElementById('stage'),
+  cameraUp: [0, 0, 1],
+  initialCameraPosition: START_POS,
+  initialCameraLookAt: START_LOOK,
+  sharedMemoryForWorkers: false,
+  logLevel: 0,
+});
+
+function setView(pos, look) {
+  const cam = viewer.camera;
+  if (!cam) return;
+  cam.position.set(pos[0], pos[1], pos[2]);
+  cam.up.set(0, 0, 1);
+  if (viewer.controls) {
+    viewer.controls.target.set(look[0], look[1], look[2]);
+    viewer.controls.update();
+  } else {
+    cam.lookAt(look[0], look[1], look[2]);
+  }
+}
+document.getElementById('reset').addEventListener('click', () => setView(START_POS, START_LOOK));
+document.getElementById('overview').addEventListener('click', () => setView(OVER_POS, OVER_LOOK));
+
+const keys = new Set();
+window.addEventListener('keydown', (e) => {
+  if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+  keys.add(e.code);
+  if (e.code === 'KeyR') setView(START_POS, START_LOOK);
+});
+window.addEventListener('keyup', (e) => keys.delete(e.code));
+
+let last = performance.now();
+function moveWithKeys(now) {
+  requestAnimationFrame(moveWithKeys);
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (!keys.size || !viewer.camera) return;
+  let fx = 0, fy = 0, fz = 0;
+  if (keys.has('KeyW') || keys.has('ArrowUp')) fx += 1;
+  if (keys.has('KeyS') || keys.has('ArrowDown')) fx -= 1;
+  if (keys.has('KeyD') || keys.has('ArrowRight')) fy += 1;
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) fy -= 1;
+  if (!fx && !fy) return;
+  const cam = viewer.camera;
+  const target = viewer.controls ? viewer.controls.target : null;
+  const look = target || cam.position.clone().add(new (cam.position.constructor)(0, 1, 0));
+  let dx = look.x - cam.position.x, dy = look.y - cam.position.y;
+  const len = Math.hypot(dx, dy) || 1;
+  dx /= len; dy /= len;
+  const speed = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 3.2 : 1.6) * dt;
+  const mx = (dx * fx + dy * fy) * speed;
+  const my = (dy * fx - dx * fy) * speed;
+  cam.position.x = Math.min(BOUNDS.maxX, Math.max(BOUNDS.minX, cam.position.x + mx));
+  cam.position.y = Math.min(BOUNDS.maxY, Math.max(BOUNDS.minY, cam.position.y + my));
+  cam.position.z = Math.min(BOUNDS.maxZ, Math.max(BOUNDS.minZ, cam.position.z));
+  if (target) {
+    target.x = Math.min(BOUNDS.maxX, Math.max(BOUNDS.minX, target.x + mx));
+    target.y = Math.min(BOUNDS.maxY, Math.max(BOUNDS.minY, target.y + my));
+    target.z = cam.position.z;
+    viewer.controls.update();
+  }
+}
+requestAnimationFrame(moveWithKeys);
+
+viewer.addSplatScene('./video360-3dgs.ply', {
+  showLoadingUI: false,
+  splatAlphaRemovalThreshold: 3,
+  progressiveLoad: false,
+}).then(() => {
+  viewer.start();
+  setView(START_POS, START_LOOK);
+  document.getElementById('loading').classList.add('done');
+  document.getElementById('stats').textContent = '3DGS · 64 frames · Brush';
+}).catch((err) => {
+  document.getElementById('loading').textContent = 'No se pudo cargar la reconstrucción: ' + (err?.message || err);
+});
+</script>
+</body>
+</html>

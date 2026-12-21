@@ -23,6 +23,7 @@ Abre http://localhost:3210. Entregables directos:
 - **Vídeo demostración:** [`demo/RIUI-demo.mp4`](demo/RIUI-demo.mp4) (85 s)
 - **Storyboard de 6 planos (PDF):** [`demo/storyboard-el-anden.pdf`](demo/storyboard-el-anden.pdf)
 - **Recorrido por la app:** [`demo/README.md`](demo/README.md) · http://localhost:3210/guia
+- **El Andén en 3DGS (reconstrucción real):** http://localhost:3210/explorar-3dgs — 3D Gaussian Splatting entrenado con Brush sobre 64 frames de `video360.mp4` y poses Pi3X; órbita con ratón y movimiento con WASD. Solo existe lo que barrió la cámara.
 - **Explorar 3D (El Andén caminable):** http://localhost:3210/explorar — plataforma completa (GLB en `public/recon360/station-hall.glb`) con el tren de vapor, vías, columnas de hierro, marquesina acristalada, reloj, bancos y edificio de ladrillo del barrido `video360.mp4`; modo caminar/WASD, órbita y vista general. Código en `public/recon360/` y `scripts/build_station_platform_glb.py`.
 
 ## En un minuto

@@ -98,7 +98,8 @@ export default function Home() {
       title="Proyectos"
       actions={
         <>
-          <Link href="/explorar" className="btn btn--sm"><Icon name="cube" size={14} /> Explorar 3D</Link>
+          <Link href="/explorar-3dgs" className="btn btn--sm"><Icon name="sparkle" size={14} /> 3DGS El Andén</Link>
+          <Link href="/explorar" className="btn btn--sm"><Icon name="cube" size={14} /> Maqueta 3D</Link>
           <Link href="/guia" className="btn btn--sm"><Icon name="script" size={14} /> Guía interactiva</Link>
         </>
       }
