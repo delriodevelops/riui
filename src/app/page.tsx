@@ -126,7 +126,7 @@ export default function Home() {
           ) : rows.length === 0 ? (
             <div className="empty">
               <b>Todavía no hay proyectos</b>
-              Crea uno, o carga el ejemplo «EL ANDÉN» con <code className="mono">npm run seed</code>.
+              Crea uno para empezar; los proyectos de ejemplo se cargan solos al abrir la app.
               <Button variant="primary" onClick={() => setOpen(true)}>Nuevo proyecto</Button>
             </div>
           ) : (

@@ -332,9 +332,9 @@ export default function ProductionGuide() {
               </p>
               <div className={styles.setup}>
                 <pre>
-                  <code>{`npm ci\nnpm run seed:demo\nnpm run dev`}</code>
+                  <code>{`npm ci\nnpm run dev`}</code>
                 </pre>
-                <Copy text={`npm ci\nnpm run seed:demo\nnpm run dev`} />
+                <Copy text={`npm ci\nnpm run dev`} />
               </div>
             </div>
             <Link href="/" className="btn btn--primary btn--lg">

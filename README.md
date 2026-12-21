@@ -12,10 +12,10 @@ Con Node 22.6 o posterior, ffmpeg y ffprobe disponibles, ejecuta en una instalac
 
 ```sh
 npm ci
-npm run seed        # EL ANDÉN: 6 planos, 7 assets con referencias (historia mínima)
-npm run seed:demo   # añade HANAMI: vídeo final, voces y 25 planos con prompts
 npm run dev
 ```
+
+No hace falta ningún seed: al abrir la app se cargan solos por defecto **EL ANDÉN** (6 planos, 7 assets con referencias), **HANAMI** (vídeo final, voces y 25 planos con prompts) y el **SHOWCASE 3D** (recorrido fotorrealista de 4 salas + mapa de profundidad). Para empezar de cero, borra `data/` o arranca con `RIUI_AUTO_SEED=off`.
 
 Abre http://localhost:3210. Entregables directos:
 
@@ -115,22 +115,18 @@ Copy-Item .env.example .env
 Rellena en `.env` las claves que tengas (todas son opcionales; sin ninguna funciona el modo simulado).
 
 ```powershell
-npm run seed:demo
-```
-
-```powershell
 npm run dev
 ```
 
-Abre http://localhost:3210. `npm run seed` carga el guion revisado de **EL ANDÉN** con sus 7 assets y 6 planos. Para evaluar la prueba con material precargado, usa `npm run seed:demo`. En **HANAMI → Recursos → Lucía → Voz** están las referencias y la hoja de voz. En **Planos → El paseo** están sus tres cortes y el prompt compilado. [Guía de la demo](demo/README.md).
+Abre http://localhost:3210. **No hay que ejecutar ningún seed:** al primer arranque la app carga sola **EL ANDÉN** (7 assets con referencias y 6 planos), **HANAMI** (vídeo final, voces y 25 planos con prompts) y el **SHOWCASE 3D**. Para empezar de cero, borra `data/` o arranca con `RIUI_AUTO_SEED=off`. En **HANAMI → Recursos → Lucía → Voz** están las referencias y la hoja de voz. En **Planos → El paseo** están sus tres cortes y el prompt compilado. [Guía de la demo](demo/README.md).
 
 | Comando | Qué hace |
 |---|---|
 | `npm run dev` | Servidor de desarrollo en el puerto 3210 |
 | `npm test` | Tests del motor de prompts y del linter |
 | `npm run typecheck` | Comprobación de tipos |
-| `npm run seed` | Carga EL ANDÉN en `data/` |
-| `npm run seed:demo` | Carga copias de EL ANDÉN y HANAMI con material de producción |
+| `npm run seed` | (Opcional) recarga EL ANDÉN en `data/` |
+| `npm run seed:demo` | (Opcional) recarga HANAMI y EL ANDÉN |
 | `npm run seed:anden` | Carga [EL ANDÉN · Nueva producción](seed/el-anden-nuevo/README.md), con guion, diálogo y referencias disponibles |
 | `npm run prompts:anden` | Recompila el paquete de prompts de la nueva producción con el motor de RIUI |
 

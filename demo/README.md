@@ -6,11 +6,10 @@
 
 ```sh
 npm ci
-npm run seed:demo
 npm run dev
 ```
 
-Abre [RIUI](http://localhost:3210). La carga crea dos proyectos de demo. Puedes volver a ejecutar el comando. Usa `npm run seed:demo -- --force` si quieres otra copia para editar.
+Abre [RIUI](http://localhost:3210). Los proyectos de demo se cargan solos al abrir la app. Si quieres empezar de cero, borra `data/` o arranca con `RIUI_AUTO_SEED=off`.
 
 1. **HANAMI.** En la guía, reproduce [el montaje final](hanami/hanami-final.mp4), explora los ocho clips originales y compara rostro, vestuario, ficha y voz. Salta a las reacciones en el segundo cinco. En Clips, cada miniatura da acceso a un prompt de producción.
 2. **EL ANDÉN.** En Referencias, voz y continuidad, sigue el tren respecto a las columnas. En Recursos encontrarás la ingesta y los vídeos de 25 y 26 segundos. El montaje usa el de 26.
