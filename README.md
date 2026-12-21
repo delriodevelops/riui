@@ -23,7 +23,7 @@ Abre http://localhost:3210. Entregables directos:
 - **Vídeo demostración:** [`demo/RIUI-demo.mp4`](demo/RIUI-demo.mp4) (85 s)
 - **Storyboard de 6 planos (PDF):** [`demo/storyboard-el-anden.pdf`](demo/storyboard-el-anden.pdf)
 - **Recorrido por la app:** [`demo/README.md`](demo/README.md) · http://localhost:3210/guia
-- **Explorar 3D (barrido de `video360.mp4` reconstruido con Pi3X):** http://localhost:3210/explorar — 284.936 puntos, órbita con ratón y modo caminar con WASD (código en `public/recon360/`).
+- **Explorar 3D (estación completa caminable):** http://localhost:3210/explorar — sala 3D texturizada y cerrada (GLB en `public/recon360/station-hall.glb`, generada desde el barrido `video360.mp4` y las fotos de la estación), con modo caminar/WASD, órbita y vista general. Código en `public/recon360/` y `scripts/build_station_hall_glb.py`.
 
 ## En un minuto
 
