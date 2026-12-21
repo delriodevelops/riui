@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Estación completa · entorno 3D caminable</title>
+<title>El Andén · entorno 3D caminable</title>
 <style>
   :root { color-scheme: dark; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
   * { box-sizing: border-box; }
@@ -31,7 +31,7 @@
 <body>
 <div id="stage"><canvas id="c" tabindex="0"></canvas></div>
 <div class="bar">
-  <span class="pill"><b>Estación · sala completa</b><span id="stats">cargando…</span></span>
+  <span class="pill"><b>El Andén · plataforma completa</b><span id="stats">cargando…</span></span>
   <button id="mode" class="primary">Modo: caminar</button>
   <button id="reset">Reiniciar vista</button>
   <button id="orbit">Vista general</button>
@@ -40,7 +40,7 @@
 <div class="hint" id="hint">
   <span class="orbitOnly"><b>Órbita:</b> arrastra para girar · rueda para acercar · clic derecho (o Shift+arrastrar) para desplazar.</span>
   <span class="walkOnly"><b>Caminar:</b> haz clic en la escena para mirar con el ratón · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> moverse · <kbd>Shift</kbd> correr · <kbd>Esc</kbd> soltar el ratón.</span>
-  <br>Entorno 3D texturizado y completado a partir del barrido de <code>video360.mp4</code> y las fotos de la estación. La sala está cerrada y se puede recorrer entera: puertas, ventanas, bancos, columnas, techo y mar al fondo. <kbd>V</kbd> cambia de modo · <kbd>R</kbd> reinicia.
+  <br>Andén de la estación reconstruido y completado desde el barrido de <code>video360.mp4</code>: tren de vapor a la izquierda, vías, columnas de hierro, marquesina acristalada, reloj colgado, bancos y edificio de ladrillo con ventanas a la derecha. <kbd>V</kbd> cambia de modo · <kbd>R</kbd> reinicia.
 </div>
 <div class="loading" id="loading">Cargando entorno 3D…</div>
 <script>
@@ -72,19 +72,19 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.92;
-renderer.setClearColor(0x06080b, 1);
+renderer.setClearColor(0x9aa9b5, 1);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0x8b98a2, 16, 42);
-const camera = new THREE.PerspectiveCamera(68, 1, 0.04, 120);
+scene.fog = new THREE.Fog(0xb9c3c9, 20, 62);
+const camera = new THREE.PerspectiveCamera(64, 1, 0.04, 160);
 camera.rotation.order = 'YXZ';
 
-scene.add(new THREE.HemisphereLight(0xf3f7ff, 0x3a332c, 1.25));
-const sun = new THREE.DirectionalLight(0xfff1dc, 1.25);
-sun.position.set(-4, 7, -10);
+scene.add(new THREE.HemisphereLight(0xeaf1ff, 0x3a332c, 1.5));
+const sun = new THREE.DirectionalLight(0xffd9a8, 2.1);
+sun.position.set(-12, 5, -24);
 scene.add(sun);
-const fill = new THREE.DirectionalLight(0xcfe0ff, 0.45);
-fill.position.set(4, 4, 2);
+const fill = new THREE.DirectionalLight(0xbfd2e6, 0.5);
+fill.position.set(6, 6, 4);
 scene.add(fill);
 
 function resize() {
@@ -96,11 +96,11 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
-const START = { pos: new THREE.Vector3(0, 1.65, -1.6), look: new THREE.Vector3(0, 1.6, -9) };
-const BOUNDS = { minX: -4.05, maxX: 4.05, minZ: -13.55, maxZ: -0.6, minY: 0.55, maxY: 4.1 };
+const START = { pos: new THREE.Vector3(2.15, 1.65, -1.8), look: new THREE.Vector3(0.5, 1.55, -22) };
+const BOUNDS = { minX: -2.3, maxX: 3.35, minZ: -39.5, maxZ: -1.2, minY: 1.45, maxY: 2.2 };
 let mode = 'walk';
 let yaw = 0, pitch = 0;
-let orbit = { target: new THREE.Vector3(0, 1.5, -7), radius: 10.5, theta: 0, phi: 1.42 };
+let orbit = { target: new THREE.Vector3(0.6, 1.8, -14), radius: 15, theta: 0.2, phi: 1.38 };
 const keys = new Set();
 let dragging = null, lastX = 0, lastY = 0, root = null;
 
@@ -129,7 +129,10 @@ function updateOrbitCamera() {
 }
 function resetView() {
   if (mode === 'walk') pointCameraAt(START.pos, START.look);
-  else { updateOrbitCamera(); }
+  else {
+    orbit.target.set(0.6, 1.8, -14); orbit.radius = 15; orbit.theta = 0.2; orbit.phi = 1.38;
+    updateOrbitCamera();
+  }
 }
 function setMode(next) {
   if (next === mode) return;
@@ -152,8 +155,8 @@ function setMode(next) {
 }
 function overview() {
   if (mode !== 'orbit') setMode('orbit');
-  orbit.target.set(0, 1.5, -7);
-  orbit.radius = 11.5; orbit.theta = 0.08; orbit.phi = 1.32;
+  orbit.target.set(0.7, 2.0, -12);
+  orbit.radius = 14; orbit.theta = 0.22; orbit.phi = 1.36;
   updateOrbitCamera();
 }
 
@@ -238,7 +241,7 @@ loader.load('./station-hall.glb', (gltf) => {
     }
   });
   scene.add(root);
-  document.getElementById('stats').textContent = 'sala completa · GLB texturizado · ~500 KB';
+  document.getElementById('stats').textContent = 'andén completo · tren, marquesina y reloj · GLB texturizado';
   document.body.classList.add('walk');
   document.getElementById('mode').textContent = 'Modo: caminar';
   resetView();
