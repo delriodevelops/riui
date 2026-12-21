@@ -1,0 +1,461 @@
+{
+  "project": {
+    "id": "prj_a9172e102c35",
+    "name": "EL ANDÉN",
+    "script": "EL ANDÉN · muestra de ingesta 1\nEL ANDÉN\nSecuencia ORIGINAL de muestra para prueba de ingesta · 1 secuencia · 5\nplanos\nGUIÓN PARA PRYXON · GPT 2.5 Sunburst · Fotorrealista\n1 secuencias · máx. 5 planos por secuencia\nLOOK / ESTILO VISUAL\nDrama íntimo y atmosférico. Una estación de tren al amanecer, entre niebla y vapor.\nTono sobrio y cinematográfico, luz muy motivada (amanecer frío, vapor\nretroiluminado), materiales mate. Un sujeto claro por plano, composiciones\nestables y emotivas.\nELEMENTOS FIJOS (consistencia)\nREPARTO · ELENA: Mujer de unos 30 años, pelo recogido, mirada serena y triste.\nViste un ABRIGO largo GRANATE (rojo vino). Se despide en el andén.\nREPARTO · TOMÁS: Hombre de unos 35 años, pelo corto. Viste un ABRIGO GRIS oscuro.\nEs quien se marcha en el tren.\nATREZZO · LA MALETA: Una maleta de cuero MARRÓN gastado, con hebillas, a los pies\nde Elena.\nATREZZO · LA CARTA: Un sobre de papel cerrado, color crema (sin texto legible).\nATREZZO · EL RELOJ: Un gran reloj redondo de estación colgado del techo del andén\n(sin números legibles).\nATREZZO · EL TREN: Una locomotora de vapor oscura con sus vagones, detenida junto\nal andén, soltando vapor.\nLOCALIZACIÓN · ANDÉN: El andén de una estación de tren antigua, con columnas de\nhierro y una marquesina; niebla y vapor al amanecer.\nNOTAS DE PRODUCCIÓN\n— Material ORIGINAL y neutro, pensado solo como muestra para probar la ingesta. Las\nfichas de arriba son la verdad esperada: el extractor debería detectar 2\npersonajes, 4 atrezzos y 1 localización.\n— Cada plano se describe por completo, sin dar nada por hecho (quién, ropa y color,\nobjetos, sitio y luz). La app solo pinta lo que se le dice.\n\nEL ANDÉN · muestra de ingesta 2\n— Colores fijados: Elena abrigo GRANATE, Tomás abrigo GRIS, maleta MARRÓN. Sin\ntexto legible (carta y reloj sin números).\n— Un sujeto claro por plano; los dos personajes no aparecen en contacto. Materiales\nmate, luz muy motivada (amanecer, vapor).\nSEC. 1 — EXT. ANDÉN DE LA ESTACIÓN - AMANECER\nLa despedida.\n1. GRAN PLANO GENERAL\nEl andén de una estación de tren antigua al amanecer, con columnas de hierro y una\nmarquesina, entre niebla y vapor. Junto al andén, una locomotora de vapor oscura\n(el TREN) soltando vapor. ELENA, una mujer con un ABRIGO largo GRANATE, está sola\nde pie con una MALETA de cuero MARRÓN a sus pies.\nCÁM.: fija, muy amplio\nLUZ: amanecer frío, vapor retroiluminado\n2. PLANO MEDIO\nELENA, con su ABRIGO GRANATE, sostiene contra el pecho un SOBRE de papel crema\ncerrado (la CARTA) y mira a lo largo del andén, conteniendo la emoción.\nCÁM.: fija, plano medio\nLUZ: amanecer suave sobre su cara\n3. PLANO MEDIO\nMás adelante en el andén, TOMÁS, un hombre con un ABRIGO GRIS oscuro, se gira para\nmirar atrás hacia ella.\nCÁM.: fija, plano medio\nLUZ: amanecer frío, vapor al fondo\n4. INSERTO\nPrimer plano de las manos enguantadas de ELENA guardando la CARTA de papel crema en\nel bolsillo lateral de la MALETA de cuero MARRÓN.\nCÁM.: cenital corto, detalle\nLUZ: amanecer lateral\n5. GRAN PLANO GENERAL\nEl TREN de vapor se aleja entre una nube de vapor; ELENA queda sola en el andén,\nbajo un gran RELOJ redondo de estación colgado del techo (sin números legibles).\nCÁM.: fija, muy amplio\nLUZ: amanecer + vapor, contraluz",
+    "bible": {
+      "logline": "The farewell.",
+      "look": "Intimate, atmospheric drama. An old railway station at dawn with cold damp air and drifting steam. Sober, cinematic tone, motivated cold dawn light and backlit steam, matte materials. One clear subject per shot; stable, emotional compositions.",
+      "light": "Cold early dawn; soft blue-grey ambient light; pale warm-white dawn light backlights the steam. Same time and direction in every shot. The clock face has no legible numbers.",
+      "geography": "Master view (camera behind the woman looking EAST): platform straight to a vanishing point; cast-iron columns and canopy LEFT; track RIGHT. The dark steam locomotive and its carriages stand on the track on the RIGHT: locomotive at the leading far EAST end facing EAST toward screen right in the master view, carriages trailing west; the train never turns or reverses. The woman in the garnet coat waits at 0 m under the clock. The single open coach door is 12 m EAST, frame-right; open in shots 1 to 3, all doors closed in shot 5. Eyelines: the woman always looks EAST toward the coach door or departing train; the man in the dark grey coat always looks WEST back toward her. In shot 5 the train pulls away EAST, locomotive leading.",
+      "rules": [
+        "Fixed colours: woman in garnet coat, man in dark grey coat, worn brown leather suitcase, cream envelope.",
+        "No legible text, numerals, logos or signs: the clock face and envelope are blank.",
+        "One clear subject per shot; the two characters never touch.",
+        "Matte materials, motivated dawn light, steam only from the visible locomotive.",
+        "The locomotive always leads at the far east end facing east toward screen right in the master view; carriages trail west; the train never turns or reverses.",
+        "The woman in the garnet coat always looks east; the man in the dark grey coat always looks west toward her."
+      ],
+      "forbidden": [
+        "On-screen text, numerals, logos or signs not described as physical objects",
+        "People, objects or actions not described in the script",
+        "Changes of location, light or wardrobe between shots",
+        "The locomotive facing west or the train reversing direction"
+      ]
+    },
+    "assetIds": [
+      "ast_9e7a7611d469",
+      "ast_df5b38a002a3",
+      "ast_3728793c1b87",
+      "ast_3879917ed438",
+      "ast_c8262e5921ce",
+      "ast_f5b435d23d48",
+      "ast_d04250fdd8e1"
+    ],
+    "shots": [
+      {
+        "id": "shot_21bd7c719e14",
+        "slug": "secuencia-unica",
+        "title": "Secuencia completa (25 s)",
+        "size": "GPG",
+        "description": "The whole EL AND?N farewell in one 25-second clip: five shots chained in a single Seedance generation with every reference attached.",
+        "action": "shot 1 (0-5 s): EXTREME WIDE. the woman in the garnet coat stands alone at 0 m under the station clock, body facing east, eyes on the open coach door 12 m east; she breathes out and lifts her chin slightly. The worn brown leather suitcase stands upright at her feet, 2 m from the platform edge. The dark steam locomotive and its carriages stand still on the track on the right, locomotive far east facing east, carriages trailing west, steam rising. shot 2 (5-10 s): MEDIUM SHOT, WAIST UP. the woman in the garnet coat holds the sealed cream envelope flat against her chest in both gloved hands, body facing east, eyes off-frame right on the open coach door 12 m east. She presses her lips together; at 2 s she looks down at the envelope and her thumb tightens; at 4 s she lifts her chin and looks east again. The train waits soft on the right, locomotive far east facing east, steam behind her. shot 3 (10-15 s): MEDIUM SHOT, WAIST UP. At 12 m east, the man in the dark grey coat stands in the open doorway of a dark carriage on the track side, body turned back west, looking west toward the woman. At 2 s his hand tightens on the door frame; at 4 s he takes one half-step back into the carriage; no luggage. The train stands still, locomotive far east facing east, carriages trailing west. shot 4 (15-20 s): TOP-DOWN CLOSE INSERT. The worn brown leather suitcase stands on the damp stone platform, its external side pocket open. The gloved hands of the woman in the garnet coat slide the sealed cream envelope into the side pocket; the deep garnet coat cuff is visible at the top edge. At 2 s the envelope is halfway in; at 4 s the pocket flap settles over it. The train waits out of frame, unseen. shot 5 (20-25 s): EXTREME WIDE. The dark steam locomotive and its carriages pull away east along the track on the right, locomotive leading at the far east end facing east, carriages trailing west; the last carriage vanishes into white steam and the track near the camera is empty. the woman in the garnet coat stands alone at 0 m under the station clock, body facing east toward the track, eyes following the train east; the worn brown leather suitcase stands upright at her feet, 2 m from the platform edge. The clock hangs upper centre, face blank. At 3 s the last carriage is gone and she stays still.",
+        "camera": "Locked-off, eye level, 8 m behind her, looking east down the platform.",
+        "lens": "24mm (84°)",
+        "duration": 25,
+        "assetIds": [
+          "ast_9e7a7611d469",
+          "ast_df5b38a002a3",
+          "ast_3728793c1b87",
+          "ast_3879917ed438",
+          "ast_c8262e5921ce",
+          "ast_f5b435d23d48",
+          "ast_d04250fdd8e1"
+        ],
+        "view": "master",
+        "propStates": {
+          "ast_9e7a7611d469": "at 0 m under the station clock, body facing east, eyes on the open coach door 12 m east",
+          "ast_3728793c1b87": "upright at her feet, 2 m from the platform edge",
+          "ast_f5b435d23d48": "standing still on the track on the right, locomotive at the far east end facing east, carriages trailing west",
+          "ast_3879917ed438": "sealed, held against her chest from shot 2, then placed in the suitcase side pocket in shot 4",
+          "ast_c8262e5921ce": "hanging from the canopy upper centre, face blank with hands only",
+          "ast_df5b38a002a3": "at 12 m east in the open carriage doorway, body turned back west, looking west toward her"
+        },
+        "endStates": {
+          "ast_9e7a7611d469": "alone at 0 m under the clock, body facing east toward the track, eyes on the empty track east",
+          "ast_3728793c1b87": "upright at her feet, 2 m from the platform edge, side pocket closed with the envelope inside",
+          "ast_f5b435d23d48": "gone beyond the far east end in the steam, locomotive still leading east",
+          "ast_3879917ed438": "inside the closed side pocket of the suitcase",
+          "ast_c8262e5921ce": "hanging from the canopy upper centre, face blank with hands only",
+          "ast_df5b38a002a3": "aboard the departing train, unseen"
+        },
+        "dialogue": [],
+        "notes": "25 s, 5 shots, 4 hard cuts. Columns and canopy left. Locomotive leads toward screen right. Carriages follow past the fixed columns.",
+        "cuts": [
+          {
+            "size": "GPG",
+            "camera": "Locked-off, eye level, 8 m behind her, looking east down the platform.",
+            "lens": "24mm (84°)",
+            "duration": 5,
+            "action": "EXTREME WIDE. the woman in the garnet coat stands alone at 0 m under the station clock, body facing east, eyes on the open coach door 12 m east; she breathes out and lifts her chin slightly. The worn brown leather suitcase stands upright at her feet, 2 m from the platform edge. The dark steam locomotive and its carriages stand still on the track on the right, locomotive far east facing east, carriages trailing west, steam rising."
+          },
+          {
+            "size": "PM",
+            "camera": "Locked-off, her eye level, 2.5 m in front of her, medium shot, waist up.",
+            "lens": "50mm (47°)",
+            "duration": 5,
+            "action": "MEDIUM SHOT, WAIST UP. the woman in the garnet coat holds the sealed cream envelope flat against her chest in both gloved hands, body facing east, eyes off-frame right on the open coach door 12 m east. She presses her lips together; at 2 s she looks down at the envelope and her thumb tightens; at 4 s she lifts her chin and looks east again. The train waits soft on the right, locomotive far east facing east, steam behind her."
+          },
+          {
+            "size": "PM",
+            "camera": "Locked-off, his eye level, 3 m from the open carriage door, medium shot, waist up.",
+            "lens": "50mm (47°)",
+            "duration": 5,
+            "action": "MEDIUM SHOT, WAIST UP. At 12 m east, the man in the dark grey coat stands in the open doorway of a dark carriage on the track side, body turned back west, looking west toward the woman. At 2 s his hand tightens on the door frame; at 4 s he takes one half-step back into the carriage; no luggage. The train stands still, locomotive far east facing east, carriages trailing west."
+          },
+          {
+            "size": "INSERTO",
+            "camera": "Locked-off, straight down above the suitcase, detail framing.",
+            "lens": "85mm (29°)",
+            "duration": 5,
+            "action": "TOP-DOWN CLOSE INSERT. The worn brown leather suitcase stands on the damp stone platform, its external side pocket open. The gloved hands of the woman in the garnet coat slide the sealed cream envelope into the side pocket; the deep garnet coat cuff is visible at the top edge. At 2 s the envelope is halfway in; at 4 s the pocket flap settles over it. The train waits out of frame, unseen."
+          },
+          {
+            "size": "GPG",
+            "camera": "Locked-off, eye level, 8 m behind her, looking east down the platform.",
+            "lens": "24mm (84°)",
+            "duration": 5,
+            "action": "EXTREME WIDE. The dark steam locomotive and its carriages pull away east along the track on the right, locomotive leading at the far east end facing east, carriages trailing west; steam gradually obscures the trailing carriages. the woman in the garnet coat stands alone at 0 m under the station clock, body facing east toward the track, eyes following the train east; the worn brown leather suitcase stands upright at her feet, 2 m from the platform edge. The clock hangs upper centre, face blank. She stays still as the train moves out of sight.",
+            "travel": "right",
+            "mover": "the dark steam locomotive pulling its carriages",
+            "landmark": "the fixed station columns"
+          }
+        ],
+        "editOf": null,
+        "fromKeyframe": false,
+        "chainFromPrevious": false,
+        "endKeyframeVersions": [],
+        "keyframeVersions": [],
+        "videoVersions": [
+          {
+            "id": "gen_be1ea3416fd6",
+            "kind": "video",
+            "provider": "upload",
+            "model": "subida manual",
+            "prompt": "",
+            "refs": [],
+            "params": {},
+            "status": "done",
+            "mediaId": "med_bd9cb942e2cd",
+            "cost": null,
+            "createdAt": "2026-12-21T13:31:20.780078+00:00",
+            "finishedAt": "2026-12-21T13:31:20.780078+00:00"
+          }
+        ],
+        "approved": false,
+        "video": {
+          "id": "gen_6ebe0e2bdcc3",
+          "kind": "video",
+          "provider": "upload",
+          "model": "subida manual",
+          "prompt": "",
+          "refs": [],
+          "params": {},
+          "status": "done",
+          "mediaId": "med_c589a2f4258e",
+          "cost": null,
+          "createdAt": "2026-12-21T13:31:20.782079+00:00",
+          "finishedAt": "2026-12-21T13:31:20.782079+00:00"
+        }
+      }
+    ],
+    "resources": [
+      {
+        "id": "res_1f672b3a73cf",
+        "slug": "muestra-ingesta-el-anden-1",
+        "name": "MUESTRA_INGESTA_EL_ANDEN (1)",
+        "mediaId": "med_4b908c7a68ab",
+        "type": "document",
+        "note": "",
+        "file": "MUESTRA_INGESTA_EL_ANDEN (1).pdf",
+        "createdAt": "2026-12-20T18:21:43.316Z"
+      },
+      {
+        "id": "res_53712704a4e2",
+        "slug": "salida-25",
+        "name": "EL ANDÉN · 25 s",
+        "mediaId": "med_bd9cb942e2cd",
+        "type": "video",
+        "note": "Versión aportada por el autor",
+        "file": "anden-25.mp4",
+        "createdAt": "2026-12-21T13:31:20.780078+00:00"
+      },
+      {
+        "id": "res_b0d623556db0",
+        "slug": "salida-26",
+        "name": "EL ANDÉN · 26 s",
+        "mediaId": "med_c589a2f4258e",
+        "type": "video",
+        "note": "Versión aportada por el autor",
+        "file": "anden-26.mp4",
+        "createdAt": "2026-12-21T13:31:20.782079+00:00"
+      }
+    ],
+    "settings": {
+      "imageModel": "bytedance/seedream-5-5",
+      "videoModel": "bytedance/seedance-2-5",
+      "aspect": "16:9",
+      "videoResolution": "720p",
+      "draft": true
+    },
+    "createdAt": "2026-12-21T01:10:48.899Z",
+    "updatedAt": "2026-12-21T01:11:22.900Z",
+    "assistantActions": []
+  },
+  "assets": [
+    {
+      "id": "ast_9e7a7611d469",
+      "slug": "elena-17",
+      "handle": "the woman in the garnet coat",
+      "description": "Woman with hair tied back, serene and sad gaze, wearing a long garnet (wine-red) coat and gloves (glove colour unstated).",
+      "locks": [
+        "Long garnet (wine-red) coat, never another colour",
+        "Hair tied back",
+        "Wears gloves throughout the sequence (revealed in shot 4, inferred for all shots); glove colour not specified",
+        "Never in physical contact with the man in the dark grey coat"
+      ],
+      "refs": [
+        {
+          "role": "sheet",
+          "mediaId": "med_d8184e670824"
+        },
+        {
+          "role": "outfit",
+          "mediaId": "med_821efaa366a3"
+        },
+        {
+          "role": "face",
+          "mediaId": "med_54924f5fad3c"
+        }
+      ],
+      "tags": [],
+      "createdAt": "2026-12-20T18:21:43.310Z",
+      "updatedAt": "2026-12-21T00:23:12.541Z",
+      "kind": "character",
+      "name": "Elena",
+      "scale": "Adult woman, average height approx. 1.65 m, slim build"
+    },
+    {
+      "id": "ast_df5b38a002a3",
+      "slug": "tomas-16",
+      "handle": "the man in the dark grey coat",
+      "description": "Man with short hair wearing a dark grey coat.",
+      "locks": [
+        "Dark grey coat, never another colour",
+        "Short hair",
+        "Never in physical contact with the woman in the garnet coat"
+      ],
+      "refs": [
+        {
+          "role": "sheet",
+          "mediaId": "med_9664d0412994"
+        },
+        {
+          "role": "outfit",
+          "mediaId": "med_819a9a3da148"
+        },
+        {
+          "role": "face",
+          "mediaId": "med_38c9d74a1ecb"
+        }
+      ],
+      "tags": [],
+      "createdAt": "2026-12-20T18:21:43.310Z",
+      "updatedAt": "2026-12-21T00:23:12.541Z",
+      "kind": "character",
+      "name": "Tomás",
+      "scale": "Adult man, approx. 1.80 m, average build"
+    },
+    {
+      "id": "ast_3728793c1b87",
+      "slug": "maleta-16",
+      "handle": "the worn brown leather suitcase",
+      "description": "Worn brown leather suitcase with buckles and a buckled side pocket.",
+      "locks": [
+        "Brown worn leather, matte",
+        "Buckles visible",
+        "Only one suitcase in the scene"
+      ],
+      "refs": [
+        {
+          "role": "object",
+          "mediaId": "med_40e7fd87714c"
+        }
+      ],
+      "tags": [],
+      "createdAt": "2026-12-20T18:21:43.310Z",
+      "updatedAt": "2026-12-21T00:23:12.541Z",
+      "kind": "prop",
+      "name": "La maleta",
+      "scale": "Approx. 65 x 45 x 20 cm"
+    },
+    {
+      "id": "ast_3879917ed438",
+      "slug": "carta-12",
+      "handle": "the sealed cream envelope",
+      "description": "Sealed cream-coloured paper envelope with no legible text.",
+      "locks": [
+        "Cream colour",
+        "Sealed",
+        "No legible text or writing"
+      ],
+      "refs": [
+        {
+          "role": "object",
+          "mediaId": "med_20d339615d1b"
+        }
+      ],
+      "tags": [],
+      "createdAt": "2026-12-20T18:21:43.310Z",
+      "updatedAt": "2026-12-21T00:23:12.541Z",
+      "kind": "prop",
+      "name": "La carta",
+      "scale": "Approx. 16 x 11 cm"
+    },
+    {
+      "id": "ast_c8262e5921ce",
+      "slug": "reloj-13",
+      "handle": "the large round station clock",
+      "description": "Large round station clock hanging from the platform canopy roof, face without legible numbers.",
+      "locks": [
+        "Round face with no legible numbers",
+        "Hangs from the canopy roof",
+        "Only one clock"
+      ],
+      "refs": [
+        {
+          "role": "object",
+          "mediaId": "med_ff81919cd4c7"
+        }
+      ],
+      "tags": [],
+      "createdAt": "2026-12-20T18:21:43.310Z",
+      "updatedAt": "2026-12-21T00:23:12.541Z",
+      "kind": "prop",
+      "name": "El reloj",
+      "scale": "Face approx. 1 m diameter, hanging approx. 4.5 m above the platform",
+      "clockTime": "five minutes to seven"
+    },
+    {
+      "id": "ast_f5b435d23d48",
+      "slug": "tren-12",
+      "handle": "the dark steam locomotive and its carriages",
+      "description": "Dark steam locomotive with its carriages, standing alongside the platform and releasing steam.",
+      "locks": [
+        "Dark matte locomotive, releasing steam",
+        "One train only, on the track beside the platform",
+        "Locomotive at the leading east/far end, facing east toward screen right in the master view; the carriages trail west behind it toward the camera",
+        "The train never turns or reverses; the locomotive always leads"
+      ],
+      "refs": [
+        {
+          "role": "object",
+          "mediaId": "med_97972268174f"
+        }
+      ],
+      "tags": [],
+      "createdAt": "2026-12-20T18:21:43.310Z",
+      "updatedAt": "2026-12-21T00:55:07.400Z",
+      "kind": "prop",
+      "name": "El tren",
+      "scale": "Locomotive approx. 4.5 m tall, 20 m long; train approx. 80 m long with carriages"
+    },
+    {
+      "id": "ast_d04250fdd8e1",
+      "slug": "anden-11",
+      "handle": "the old station platform",
+      "description": "Platform of an old railway station with cast-iron columns and a canopy roof, cool damp dawn air holding clean air and drifting locomotive steam.",
+      "locks": [
+        "Cast-iron columns in a single row",
+        "Canopy roof over the platform",
+        "Track runs along one edge of the platform",
+        "Matte materials"
+      ],
+      "refs": [
+        {
+          "role": "reverse",
+          "mediaId": "med_c3108988b981",
+          "view": "reverse"
+        },
+        {
+          "role": "plate",
+          "mediaId": "med_8ab57e30511c",
+          "view": "master"
+        }
+      ],
+      "tags": [],
+      "createdAt": "2026-12-20T18:21:43.310Z",
+      "updatedAt": "2026-12-21T00:23:12.541Z",
+      "kind": "location",
+      "name": "Andén",
+      "scale": "Platform approx. 120 m long, 8 m wide; canopy approx. 6 m high"
+    }
+  ],
+  "media": {
+    "med_9664d0412994": {
+      "file": "med_9664d0412994.jpg",
+      "type": "image",
+      "mime": "image/jpeg"
+    },
+    "med_54924f5fad3c": {
+      "file": "med_54924f5fad3c.jpg",
+      "type": "image",
+      "mime": "image/jpeg"
+    },
+    "med_c3108988b981": {
+      "file": "med_c3108988b981.jpg",
+      "type": "image",
+      "mime": "image/jpeg"
+    },
+    "med_38c9d74a1ecb": {
+      "file": "med_38c9d74a1ecb.jpg",
+      "type": "image",
+      "mime": "image/jpeg"
+    },
+    "med_97972268174f": {
+      "file": "med_97972268174f.jpg",
+      "type": "image",
+      "mime": "image/jpeg"
+    },
+    "med_821efaa366a3": {
+      "file": "med_821efaa366a3.jpg",
+      "type": "image",
+      "mime": "image/jpeg"
+    },
+    "med_20d339615d1b": {
+      "file": "med_20d339615d1b.jpg",
+      "type": "image",
+      "mime": "image/jpeg"
+    },
+    "med_ff81919cd4c7": {
+      "file": "med_ff81919cd4c7.jpg",
+      "type": "image",
+      "mime": "image/jpeg"
+    },
+    "med_d8184e670824": {
+      "file": "med_d8184e670824.jpg",
+      "type": "image",
+      "mime": "image/jpeg"
+    },
+    "med_40e7fd87714c": {
+      "file": "med_40e7fd87714c.jpg",
+      "type": "image",
+      "mime": "image/jpeg"
+    },
+    "med_8ab57e30511c": {
+      "file": "med_8ab57e30511c.jpg",
+      "type": "image",
+      "mime": "image/jpeg"
+    },
+    "med_819a9a3da148": {
+      "file": "med_819a9a3da148.jpg",
+      "type": "image",
+      "mime": "image/jpeg"
+    },
+    "med_4b908c7a68ab": {
+      "file": "ingesta.pdf",
+      "type": "document",
+      "mime": "application/pdf"
+    },
+    "med_bd9cb942e2cd": {
+      "file": "../../public/examples/anden-25.mp4",
+      "type": "video",
+      "mime": "video/mp4"
+    },
+    "med_c589a2f4258e": {
+      "file": "../../public/examples/anden-26.mp4",
+      "type": "video",
+      "mime": "video/mp4"
+    }
+  }
+}

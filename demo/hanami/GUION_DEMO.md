@@ -33,9 +33,9 @@ Estado de cada toma: ✅ grabada · ⏳ pendiente · 💶 necesita la clave de K
 
 | Toma | Fuente | Estado |
 |---|---|---|
-| Hoja de contactos del render A, B y C | `review/*_sheet.jpg` | ✅ (ya existe) |
-| Fotogramas del fallo: tren, maleta y hebilla | `review/*_t3.jpg`, `*_t20.5.jpg`, `*_buckle.jpg` | ✅ |
-| Clip del render multiplano | `renders/A_235135.mp4` | ✅ |
+| Hoja de contactos del render A, B y C | Material de archivo local de EL ANDÉN | ⏳ recuperar del archivo |
+| Fotogramas del fallo: tren, maleta y hebilla | Material de archivo local de EL ANDÉN | ⏳ recuperar del archivo |
+| Clip del render multiplano | Material de archivo local de EL ANDÉN | ⏳ recuperar del archivo |
 
 **Cierre del capítulo:** «La coherencia no se pide: se construye.» (biblia §1)
 
