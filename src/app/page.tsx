@@ -97,7 +97,10 @@ export default function Home() {
     <GlobalShell
       title="Proyectos"
       actions={
-        <Link href="/guia" className="btn btn--sm"><Icon name="script" size={14} /> Guía interactiva</Link>
+        <>
+          <Link href="/explorar" className="btn btn--sm"><Icon name="cube" size={14} /> Explorar 3D</Link>
+          <Link href="/guia" className="btn btn--sm"><Icon name="script" size={14} /> Guía interactiva</Link>
+        </>
       }
     >
       <div className="page" {...homeDrop.handlers}>

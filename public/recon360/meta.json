@@ -1,0 +1,36 @@
+{
+  "source": "video360.mp4",
+  "pointCount": 284936,
+  "frames": 32,
+  "method": "Pi3X multi-frame (32 frames) + world alignment",
+  "bounds": {
+    "min": [
+      -2.3772785663604736,
+      -0.11697088927030563,
+      -13.9983491897583
+    ],
+    "max": [
+      3.9838552474975586,
+      2.835724115371704,
+      -5.605547266895883e-05
+    ]
+  },
+  "center": [
+    0.8032883405685425,
+    1.3593766689300537,
+    -6.999202728271484
+  ],
+  "note": "Single panning sweep, no full 360 coverage; behind-camera area is not reconstructed. Scale is uncalibrated.",
+  "start": {
+    "position": [
+      5.1710564719087415e-08,
+      0.7358360092181755,
+      9.355288277390628e-08
+    ],
+    "target": [
+      -0.0012922475718468718,
+      0.952228864431973,
+      -3.994142790264055
+    ]
+  }
+}

@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Estación reconstruida · Pi3X 3D</title>
+<style>
+  :root { color-scheme: dark; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #06080b; color: #e8eaed; overflow: hidden; }
+  #stage { position: fixed; inset: 0; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
+  .bar { position: fixed; top: 14px; left: 14px; right: 14px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; z-index: 5; pointer-events: none; }
+  .bar > * { pointer-events: auto; }
+  .pill { background: rgba(15,19,26,.82); border: 1px solid rgba(255,255,255,.12); border-radius: 999px; padding: 8px 12px; font-size: 12px; backdrop-filter: blur(8px); display: flex; gap: 8px; align-items: center; }
+  button { background: #151a22; color: #e8eaed; border: 1px solid rgba(255,255,255,.16); border-radius: 999px; padding: 8px 14px; font-size: 12px; cursor: pointer; font-weight: 600; }
+  button:hover { background: #1f2733; }
+  button.primary { background: #e8eaed; color: #0b0d10; border-color: transparent; }
+  input[type=range] { width: 90px; accent-color: #7dd3fc; }
+  .hint { position: fixed; left: 14px; bottom: 14px; z-index: 5; font-size: 12px; line-height: 1.5; background: rgba(15,19,26,.82); border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 10px 12px; max-width: min(560px, calc(100vw - 28px)); backdrop-filter: blur(8px); }
+  .hint b { color: #fff; }
+  .hint kbd { font-family: ui-monospace, monospace; font-size: 11px; background: rgba(255,255,255,.12); border-radius: 4px; padding: 1px 5px; }
+  .loading { position: fixed; inset: 0; display: grid; place-items: center; z-index: 10; background: #06080b; font-size: 14px; color: #9aa3ae; transition: opacity .25s; }
+  .loading.done { opacity: 0; pointer-events: none; }
+  .crosshair { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255,255,255,.8); box-shadow: 0 0 0 1px rgba(0,0,0,.5); display: none; z-index: 4; pointer-events: none; }
+  body.walk .crosshair { display: block; }
+  .walkOnly { display: none; }
+  body.walk .walkOnly { display: inline; }
+  body.walk .orbitOnly { display: none; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c" tabindex="0"></canvas></div>
+<div class="bar">
+  <span class="pill"><b>Estación · barrido reconstruido</b><span id="stats">cargando…</span></span>
+  <button id="mode" class="primary">Modo: órbita</button>
+  <button id="reset">Reiniciar vista</button>
+  <span class="pill">Tamaño punto <input id="size" type="range" min="0.015" max="0.16" step="0.005" value="0.055"></span>
+</div>
+<div class="crosshair"></div>
+<div class="hint" id="hint">
+  <span class="orbitOnly"><b>Órbita:</b> arrastra para girar · rueda para acercar · clic derecho (o Shift+arrastrar) para desplazar.</span>
+  <span class="walkOnly"><b>Caminar:</b> haz clic en la escena para mirar con el ratón · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> moverse · <kbd>Q</kbd>/<kbd>E</kbd> bajar/subir · <kbd>Shift</kbd> correr · <kbd>Esc</kbd> soltar el ratón.</span>
+  <br><span id="note">Reconstrucción 3D con Pi3X a partir de los 32 fotogramas del barrido de video360.mp4. Nube de 284.936 puntos; el área detrás de la cámara no está reconstruida y la escala no está calibrada.</span>
+</div>
+<div class="loading" id="loading">Cargando nube de puntos 3D…</div>
+<script type="module">
+import * as THREE from './three.module.js';
+
+const canvas = document.getElementById('c');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+} catch (err) {
+  document.getElementById('loading').textContent = 'Este navegador no ha podido iniciar WebGL: ' + err.message;
+  throw err;
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.setClearColor(0x06080b, 1);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(62, 1, 0.03, 200);
+
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+resize();
+
+// soft round point sprite
+const spriteCanvas = document.createElement('canvas');
+spriteCanvas.width = spriteCanvas.height = 64;
+const g = spriteCanvas.getContext('2d');
+const grad = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+grad.addColorStop(0, 'rgba(255,255,255,1)');
+grad.addColorStop(0.55, 'rgba(255,255,255,0.95)');
+grad.addColorStop(1, 'rgba(255,255,255,0)');
+g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+const sprite = new THREE.CanvasTexture(spriteCanvas);
+
+let points, material, meta;
+let mode = 'orbit';
+let orbit = { target: new THREE.Vector3(), radius: 4, theta: 0, phi: 1.4 };
+let yaw = 0, pitch = 0;
+const keys = new Set();
+let dragging = null, lastX = 0, lastY = 0;
+
+function setOrbitFromCamera(position, target) {
+  orbit.target.copy(target);
+  const off = new THREE.Vector3().subVectors(position, target);
+  orbit.radius = Math.max(0.4, off.length());
+  orbit.theta = Math.atan2(off.x, off.z);
+  orbit.phi = Math.acos(THREE.MathUtils.clamp(off.y / orbit.radius, -1, 1));
+}
+function updateOrbitCamera() {
+  const sinPhi = Math.sin(orbit.phi);
+  camera.position.set(
+    orbit.target.x + orbit.radius * sinPhi * Math.sin(orbit.theta),
+    orbit.target.y + orbit.radius * Math.cos(orbit.phi),
+    orbit.target.z + orbit.radius * sinPhi * Math.cos(orbit.theta),
+  );
+  camera.lookAt(orbit.target);
+}
+function resetView() {
+  if (!meta) return;
+  const pos = new THREE.Vector3(...meta.start.position);
+  const target = new THREE.Vector3(...meta.start.target);
+  if (mode === 'orbit') {
+    setOrbitFromCamera(pos, target);
+    updateOrbitCamera();
+  } else {
+    camera.position.copy(pos);
+    const dir = new THREE.Vector3().subVectors(target, pos).normalize();
+    yaw = Math.atan2(-dir.x, -dir.z);
+    pitch = Math.asin(THREE.MathUtils.clamp(dir.y, -1, 1));
+    camera.rotation.set(0, 0, 0);
+    camera.rotation.order = 'YXZ';
+    camera.rotation.y = yaw;
+    camera.rotation.x = pitch;
+  }
+}
+function setMode(next) {
+  if (next === mode) return;
+  if (mode === 'walk' && document.pointerLockElement === canvas) document.exitPointerLock();
+  if (next === 'walk') {
+    // keep current position and view direction
+    const dir = new THREE.Vector3();
+    camera.getWorldDirection(dir);
+    yaw = Math.atan2(-dir.x, -dir.z);
+    pitch = Math.asin(THREE.MathUtils.clamp(dir.y, -1, 1));
+    camera.rotation.order = 'YXZ';
+    camera.rotation.set(pitch, yaw, 0);
+  } else {
+    const dir = new THREE.Vector3();
+    camera.getWorldDirection(dir);
+    setOrbitFromCamera(camera.position, camera.position.clone().add(dir.multiplyScalar(3)));
+    updateOrbitCamera();
+  }
+  mode = next;
+  document.body.classList.toggle('walk', mode === 'walk');
+  document.getElementById('mode').textContent = mode === 'walk' ? 'Modo: caminar' : 'Modo: órbita';
+}
+
+document.getElementById('mode').addEventListener('click', () => setMode(mode === 'walk' ? 'orbit' : 'walk'));
+document.getElementById('reset').addEventListener('click', resetView);
+document.getElementById('size').addEventListener('input', (e) => { if (material) material.size = Number(e.target.value); });
+
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.focus();
+  if (mode === 'walk') {
+    if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.();
+    return;
+  }
+  dragging = { button: e.button, shift: e.shiftKey };
+  lastX = e.clientX; lastY = e.clientY;
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (mode === 'walk' && document.pointerLockElement === canvas) {
+    yaw -= e.movementX * 0.0022;
+    pitch = THREE.MathUtils.clamp(pitch - e.movementY * 0.0022, -1.45, 1.45);
+    camera.rotation.set(pitch, yaw, 0);
+    return;
+  }
+  if (!dragging || mode !== 'orbit') return;
+  const dx = e.clientX - lastX, dy = e.clientY - lastY;
+  lastX = e.clientX; lastY = e.clientY;
+  const pan = dragging.button === 2 || dragging.shift;
+  if (pan) {
+    const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+    const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+    const k = orbit.radius * 0.0016;
+    orbit.target.addScaledVector(right, -dx * k).addScaledVector(up, dy * k);
+  } else {
+    orbit.theta -= dx * 0.005;
+    orbit.phi = THREE.MathUtils.clamp(orbit.phi - dy * 0.005, 0.08, Math.PI - 0.08);
+  }
+  updateOrbitCamera();
+});
+canvas.addEventListener('pointerup', (e) => { dragging = null; try { canvas.releasePointerCapture(e.pointerId); } catch {} });
+canvas.addEventListener('wheel', (e) => {
+  if (mode !== 'orbit') return;
+  e.preventDefault();
+  orbit.radius = THREE.MathUtils.clamp(orbit.radius * Math.exp(e.deltaY * 0.0012), 0.25, 80);
+  updateOrbitCamera();
+}, { passive: false });
+window.addEventListener('keydown', (e) => {
+  if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+  keys.add(e.code);
+  if (e.code === 'KeyR') resetView();
+  if (e.code === 'KeyV') setMode(mode === 'walk' ? 'orbit' : 'walk');
+  if (mode === 'walk' && ['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','Space','ShiftLeft'].includes(e.code)) e.preventDefault();
+});
+window.addEventListener('keyup', (e) => keys.delete(e.code));
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement !== canvas && mode === 'walk') {
+    // keep walk mode but stop mouse look until canvas is clicked again
+  }
+});
+
+function updateWalk(dt) {
+  const speed = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 5.2 : 2.3) * dt;
+  const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+  const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+  const move = new THREE.Vector3();
+  if (keys.has('KeyW') || keys.has('ArrowUp')) move.add(forward);
+  if (keys.has('KeyS') || keys.has('ArrowDown')) move.sub(forward);
+  if (keys.has('KeyD') || keys.has('ArrowRight')) move.add(right);
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) move.sub(right);
+  if (keys.has('KeyE') || keys.has('Space')) move.y += 1;
+  if (keys.has('KeyQ')) move.y -= 1;
+  if (move.lengthSq() > 0) camera.position.addScaledVector(move.normalize(), speed);
+  camera.rotation.set(pitch, yaw, 0);
+}
+
+async function load() {
+  const metaRes = await fetch('./meta.json');
+  meta = await metaRes.json();
+  const buf = await (await fetch('./points.bin')).arrayBuffer();
+  const view = new DataView(buf);
+  const n = view.getUint32(0, true);
+  const pos = new Float32Array(buf, 4, n * 3);
+  const col = new Uint8Array(buf, 4 + n * 12, n * 3);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
+  material = new THREE.PointsMaterial({
+    size: Number(document.getElementById('size').value), vertexColors: true, map: sprite,
+    transparent: true, alphaTest: 0.25, depthWrite: true, sizeAttenuation: true, opacity: 0.95,
+  });
+  points = new THREE.Points(geometry, material);
+  points.frustumCulled = false;
+  scene.add(points);
+  document.getElementById('stats').textContent = `${n.toLocaleString('es-ES')} puntos · ${meta.frames} frames · Pi3X`;
+  document.getElementById('note').textContent = `${meta.note} Nube de ${n.toLocaleString('es-ES')} puntos.`;
+  resetView();
+  document.getElementById('loading').classList.add('done');
+}
+
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, clock.getDelta());
+  if (mode === 'walk') updateWalk(dt);
+  renderer.render(scene, camera);
+}
+load().then(animate).catch((err) => {
+  document.getElementById('loading').textContent = 'No se pudo cargar la reconstrucción: ' + err.message;
+});
+</script>
+</body>
+</html>

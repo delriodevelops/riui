@@ -23,6 +23,7 @@ Abre http://localhost:3210. Entregables directos:
 - **Vídeo demostración:** [`demo/RIUI-demo.mp4`](demo/RIUI-demo.mp4) (85 s)
 - **Storyboard de 6 planos (PDF):** [`demo/storyboard-el-anden.pdf`](demo/storyboard-el-anden.pdf)
 - **Recorrido por la app:** [`demo/README.md`](demo/README.md) · http://localhost:3210/guia
+- **Explorar 3D (barrido de `video360.mp4` reconstruido con Pi3X):** http://localhost:3210/explorar — 284.936 puntos, órbita con ratón y modo caminar con WASD (código en `public/recon360/`).
 
 ## En un minuto
 
