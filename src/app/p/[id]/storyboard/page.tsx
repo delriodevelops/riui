@@ -17,7 +17,7 @@ export default function StoryboardPage() {
           </>
         }
       >
-        <Link className="btn btn--ghost btn--sm" href={`/p/${project.id}/print`} target="_blank">
+        <Link aria-label="Imprimir" title="Imprimir" className="btn btn--ghost btn--sm" href={`/p/${project.id}/print`} target="_blank">
           <Icon name="print" size={14} /> Imprimir
         </Link>
       </Topbar>

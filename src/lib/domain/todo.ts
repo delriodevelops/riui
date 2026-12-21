@@ -107,10 +107,10 @@ export function todos(project: Project, assets: Record<string, Asset>): Todo[] {
   const noAction = shots.filter((s) => !s.action.trim());
   if (noAction.length)
     out.push({ id: "action", group: "shots", title: `${noAction.length} plano${noAction.length === 1 ? "" : "s"} sin acción`, why: "La acción visible, en inglés y en orden, es lo que compone el fotograma y el clip.", section: "storyboard", shotId: noAction[0].id, ask: "Escribe la acción visible, la cámara y la lente de los planos que no la tienen." });
-  const noFrame = shots.filter((s) => s.action.trim() && s.keyframe?.status !== "done");
+  const noFrame = shots.filter((s) => s.fromKeyframe !== false && !s.chainFromPrevious && s.action.trim() && s.keyframe?.status !== "done");
   if (noFrame.length)
     out.push({ id: "frames", group: "shots", title: `${noFrame.length} plano${noFrame.length === 1 ? "" : "s"} sin fotograma`, why: "Un fotograma por plano fija el espacio antes de animar.", section: "storyboard", shotId: noFrame[0].id });
-  const unapproved = shots.filter((s) => s.keyframe?.status === "done" && !s.approved);
+  const unapproved = shots.filter((s) => s.fromKeyframe !== false && !s.chainFromPrevious && s.keyframe?.status === "done" && !s.approved);
   if (unapproved.length)
     out.push({ id: "approve", group: "shots", title: `${unapproved.length} fotograma${unapproved.length === 1 ? "" : "s"} por aprobar`, why: "Revisa continuidad y aprueba antes de animar.", section: "storyboard", shotId: unapproved[0].id, mediaId: unapproved[0].keyframe?.mediaId });
   const silentLines = shots.flatMap((s) => s.dialogue.filter((d) => d.line.trim() && !d.audioMediaId && assets[d.assetId]?.voice?.clipMediaId).map(() => s));

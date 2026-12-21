@@ -1,4 +1,6 @@
 "use client";
+import { Button } from "@/components/ui/button";
+import { InputControl, TextControl } from "@/components/ui/input";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -8,35 +10,81 @@ import { Field, Modal } from "@/components/ui";
 import { api, mediaUrl } from "@/components/api";
 import { useToast } from "@/components/toast";
 import { Dropzone, FileList, stageText, useIntake } from "@/components/intake";
+import { DropVeil, useFileDrop } from "@/components/drop";
+import { normalizeSearchText } from "@/lib/search";
 
 interface Row { id: string; name: string; shots: number; cover: string | null; updatedAt: string }
 
 export default function Home() {
   const [rows, setRows] = useState<Row[] | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [notes, setNotes] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [creating, setCreating] = useState(false);
   const [hasLlm, setHasLlm] = useState(true);
+  const [dropProjectId, setDropProjectId] = useState<string | null>(null);
   const intake = useIntake();
   const router = useRouter();
   const toast = useToast();
+  const loadRows = async () => {
+    try {
+      setRows(await api<Row[]>("/api/projects"));
+      setLoadError("");
+    } catch (e) {
+      setLoadError((e as Error).message);
+    }
+  };
   useEffect(() => {
     api<{ llms: { available: boolean }[] }>("/api/settings").then((s) => setHasLlm(s.llms.some((l) => l.available))).catch(() => {});
   }, []);
   useEffect(() => {
-    api<Row[]>("/api/projects").then(setRows).catch((e) => toast((e as Error).message, "err"));
+    void loadRows();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toast]);
+  const addFiles = (incoming: File[]) => {
+    setFiles((current) => [...current, ...incoming]);
+    setOpen(true);
+    if (!name.trim() && incoming[0]) setName(incoming[0].name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim());
+  };
+  const homeDrop = useFileDrop({
+    disabled: open,
+    onFiles: (dropped) => {
+      addFiles(dropped);
+      toast(`${dropped.length} archivo${dropped.length === 1 ? "" : "s"} listo${dropped.length === 1 ? "" : "s"} para el nuevo proyecto`, "info");
+    },
+  });
+  const addToProject = async (projectId: string, dropped: File[]) => {
+    if (dropProjectId) return;
+    setDropProjectId(projectId);
+    try {
+      const { report, skipped } = await intake.run(projectId, dropped, "", { organize: hasLlm });
+      if (skipped.length) toast(`No pude leer: ${skipped.join(", ")}`, "err");
+      if (report) toast(report.created.length ? `Añadido: ${report.created.slice(0, 2).join(" · ")}` : "Material añadido al proyecto", "ok");
+      await loadRows();
+    } catch (e) {
+      toast((e as Error).message, "err");
+    } finally {
+      setDropProjectId(null);
+    }
+  };
 
   const material = files.length > 0 || notes.trim().length > 0;
+  const searchTerm = normalizeSearchText(query);
+  const visibleRows = (rows ?? []).filter((row) => normalizeSearchText(row.name).includes(searchTerm));
   const create = async () => {
     setCreating(true);
     try {
       const p = await api<{ id: string }>("/api/projects", { body: { name: name.trim() || "Sin título" } });
       if (material) {
-        const { skipped } = await intake.run(p.id, files, notes);
-        if (skipped.length) toast(`No pude leer: ${skipped.join(", ")}`, "err");
+        try {
+          const { skipped } = await intake.run(p.id, files, notes, { complete: true });
+          if (skipped.length) toast(`No pude leer: ${skipped.join(", ")}`, "err");
+        } catch (e) {
+          toast(`El proyecto se creó, pero no pude procesar el material: ${(e as Error).message}. Puedes añadirlo desde Recursos.`, "err");
+        }
       }
       router.push(`/p/${p.id}`);
     } catch (e) {
@@ -49,40 +97,54 @@ export default function Home() {
     <GlobalShell
       title="Proyectos"
       actions={
-        <Link href="/guia" className="btn btn--sm"><Icon name="script" size={14} /> Guía de producción</Link>
+        <Link href="/guia" className="btn btn--sm"><Icon name="script" size={14} /> Guía interactiva</Link>
       }
     >
-      <div className="page">
+      <div className="page" {...homeDrop.handlers}>
+        {homeDrop.over && <DropVeil title="Suelta para crear un proyecto con estos archivos" hint="También puedes soltarlos sobre un proyecto de la lista para añadirlos directamente." />}
         <div className="page__inner">
           <div className="page__head">
             <div>
               <h2>Proyectos</h2>
-              <p>Del guion a planos coherentes, y de ahí al montaje.</p>
+              <p>Arrastra un guion, fotos o voces para empezar, o añádelos a un proyecto.</p>
             </div>
           </div>
-          {rows === null ? (
+          {rows && rows.length > 0 && (
+            <div className="collection-tools">
+              <label className="collection-search">
+                <Icon name="search" size={15} />
+                <InputControl type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar proyectos…" aria-label="Buscar proyectos" />
+                {query && <Button type="button" className="collection-search__clear" onClick={() => setQuery("")} aria-label="Borrar búsqueda"><Icon name="close" size={15}/></Button>}
+              </label>
+              <span className="hint" aria-live="polite">{query ? `${visibleRows.length} de ${rows.length} proyectos` : `${rows.length} proyectos`}</span>
+            </div>
+          )}
+          {rows === null ? loadError ? (
+            <div className="empty" role="alert"><b>No se pudieron cargar los proyectos</b>{loadError}<Button variant="default" size="sm" onClick={() => void loadRows()}>Reintentar</Button></div>
+          ) : (
             <div className="row muted"><span className="spinner" /> Cargando…</div>
           ) : rows.length === 0 ? (
             <div className="empty">
               <b>Todavía no hay proyectos</b>
               Crea uno, o carga el ejemplo «EL ANDÉN» con <code className="mono">npm run seed</code>.
-              <button className="btn btn--primary" onClick={() => setOpen(true)}>Nuevo proyecto</button>
+              <Button variant="primary" onClick={() => setOpen(true)}>Nuevo proyecto</Button>
             </div>
           ) : (
             <div className="project-grid">
-              <button className="project-card project-card--new" onClick={() => setOpen(true)} style={{ border: 0, background: "none", padding: 0, textAlign: "left", cursor: "pointer" }}>
+              <Button className="project-card project-card--new" onClick={() => setOpen(true)} style={{ border: 0, background: "none", padding: 0, textAlign: "left", cursor: "pointer" }}>
                 <div className="project-card__cover"><Icon name="plus" size={22} /></div>
                 <div className="project-card__meta"><b>Nuevo proyecto</b><span className="hint">Desde una idea, un guion o tus archivos</span></div>
-              </button>
-              {rows.map((r) => (
-                <Link key={r.id} href={`/p/${r.id}`} className="project-card">
-                  <div className="project-card__cover">{r.cover ? <img src={mediaUrl(r.cover)} alt="" /> : <Icon name="board" size={28} />}</div>
-                  <div className="project-card__meta">
-                    <b>{r.name}</b>
-                    <span className="hint mono">{r.shots} planos · {new Date(r.updatedAt).toLocaleDateString("es")}</span>
-                  </div>
-                </Link>
+              </Button>
+              {visibleRows.map((r) => (
+                <ProjectDropCard key={r.id} row={r} busy={dropProjectId === r.id} disabled={!!dropProjectId} onFiles={(dropped) => addToProject(r.id, dropped)} />
               ))}
+              {visibleRows.length === 0 && (
+                <div className="empty collection-empty">
+                  <b>No hay proyectos con ese nombre</b>
+                  Prueba con otra búsqueda o crea un proyecto nuevo.
+                  <Button variant="default" size="sm" onClick={() => setQuery("")}>Mostrar todos</Button>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -94,29 +156,45 @@ export default function Home() {
         footer={
           <>
             {creating && <span className="row muted" style={{ marginRight: "auto", fontSize: "var(--fs-s)" }}><span className="spinner" /> {stageText(intake.stage, hasLlm) || "Creando…"}</span>}
-            <button className="btn btn--ghost" onClick={() => setOpen(false)} disabled={creating}>Cancelar</button>
-            <button className="btn btn--primary" onClick={create} disabled={creating}>
-              {material && hasLlm ? <><Icon name="sparkle" size={14} /> Crear y organizar</> : "Crear"}
-            </button>
+            <Button variant="ghost" onClick={() => setOpen(false)} disabled={creating}>Cancelar</Button>
+            <Button variant="primary" onClick={create} disabled={creating}>
+              {material && (hasLlm || files.length > 0) ? <><Icon name="sparkle" size={14} /> Crear proyecto completo</> : "Crear"}
+            </Button>
           </>
         }
       >
         <Field label="Nombre">
-          <input className="input" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="EL ANDÉN" disabled={creating} />
+          <InputControl className="input" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="EL ANDÉN" disabled={creating} />
         </Field>
         <Field label="La idea, notas o el guion" hint="Lo que tengas, aunque esté desordenado. Si solo hay una idea, te propongo la historia.">
-          <textarea className="textarea" rows={5} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Una despedida en un andén de los años 40. Ella se queda, él sube al tren con una maleta…" disabled={creating} />
+          <TextControl className="textarea" rows={5} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Una despedida en un andén de los años 40. Ella se queda, él sube al tren con una maleta…" disabled={creating} />
         </Field>
-        <Dropzone onFiles={(f) => setFiles((x) => [...x, ...f])} disabled={creating} />
+        <Dropzone onFiles={addFiles} disabled={creating} />
         <FileList files={files} onRemove={(i) => setFiles((x) => x.filter((_, k) => k !== i))} />
         {material && (
           <p className="hint" style={{ margin: 0 }}>
             {hasLlm
-              ? "La IA lo reparte en personajes, lugares, objetos y material con @, y te dice qué falta. No genera nada ni gasta en imágenes."
-              : "Sin clave de modelo de lenguaje: se guarda todo como material y lo ordenas tú."}
+              ? "Crea el proyecto entero: guion, biblia, personajes, localización, atrezo y todos los planos con sus assets enlazados. No genera imágenes ni gasta en modelos de imagen."
+              : "Sin clave de lenguaje: si el PDF o texto trae un guion estructurado, se crea el proyecto completo con el extractor local; si no, se guarda como material."}
           </p>
         )}
       </Modal>
     </GlobalShell>
+  );
+}
+
+function ProjectDropCard({ row, busy, disabled, onFiles }: { row: Row; busy: boolean; disabled: boolean; onFiles: (files: File[]) => void }) {
+  const cover = row.cover ? mediaUrl(row.cover) : row.name === "HANAMI" && row.shots === 8 ? "/examples/hanami-0.jpg" : row.name === "EL ANDÉN" && row.shots === 1 ? "/examples/anden.jpg" : undefined;
+  const { over, handlers } = useFileDrop({ onFiles, disabled: disabled || busy });
+  return (
+    <Link href={`/p/${row.id}`} className={`project-card${over ? " is-over" : ""}`} {...handlers}>
+      <div className="project-card__cover">{cover ? <img src={cover} alt="" /> : <Icon name="board" size={28} />}</div>
+      <div className="project-card__meta">
+        <b>{row.name}</b>
+        <span className="hint mono">{row.shots} {row.shots === 1 ? "clip" : "clips"} · {new Date(row.updatedAt).toLocaleDateString("es")}</span>
+      </div>
+      {over && <span className="project-card__drop">Soltar para añadir a «{row.name}»</span>}
+      {busy && <span className="project-card__busy"><span className="spinner" /> Añadiendo…</span>}
+    </Link>
   );
 }

@@ -10,7 +10,7 @@ npm run seed:demo
 npm run dev
 ```
 
-Abre [la guía de RIUI](http://localhost:3210/guia). **HANAMI · Demo** contiene los ocho clips y las referencias de producción. **EL ANDÉN · Demo** contiene un guion revisado, referencias y el montaje de la versión anterior en Galería. Para repetir una generación local de prueba, elige **Simulado (sin coste)** en Planos. Puedes consultar el prompt y reproducir los clips cargados sin claves.
+Abre [la visita de RIUI](http://localhost:3210/guia). HANAMI conserva el montaje y las voces. EL ANDÉN incluye el PDF, las referencias y las dos versiones de la secuencia. Puedes consultar los prompts y reproducir los clips sin claves.
 
 ## Recorrido para enseñarlo en tres minutos
 
@@ -38,7 +38,7 @@ Abre [la guía de RIUI](http://localhost:3210/guia). **HANAMI · Demo** contiene
 ## Multiplano con referencias (Shotcaller)
 
 - **Corta por unidad de acción.** En HANAMI dio mejor actuación y ritmo pedir a Seedance 2–4 planos cortos dentro del mismo clip, con referencias, que animar cada plano aislado. Reserva unos 2,5 s o más por corte como punto de partida y deja tiempo real para cada frase y reacción. Usa el fotograma aprobado cuando el plano dependa especialmente de una composición, escala o posición exacta. La prueba larga de EL ANDÉN mostró el riesgo de dejar el espacio a un solo prompt multiplano. [Entradas y salida multiplano de Seedance](https://seed.bytedance.com/en/blog/official-launch-of-seedance-2-0/)
-- **Prepara el paquete de referencias.** Usa las hojas de reparto, la plancha o contraplano en su estado de luz, el atrezo que interviene y las pistas de diálogo. RIUI construye `@imageN`, `@videoN` y `@audioN` en el orden que muestra **Prompt**. Para reproducir la vía de HANAMI, usa **Animar sin fotograma, solo con referencias** cuando haya un fotograma cargado. Si el plano carece de él, RIUI ya compila con referencias y texto.
+- **Prepara el paquete de referencias.** Usa las hojas de reparto, la plancha o contraplano en su estado de luz, el atrezo que interviene y las pistas de diálogo. RIUI construye `@imageN`, `@videoN` y `@audioN` en el orden que muestra **Prompt**. Para reproducir la vía de HANAMI, usa **Sin fotograma inicial** cuando haya un fotograma cargado. Si el plano carece de él, RIUI ya compila con referencias y texto.
 - **Divide el clip en Planos del clip.** Configura el tamaño, duración, cámara, lente y acción de cada tramo. Da una acción visible a cada persona que sale. Fija el segundo de cada reacción, a quién mira cada personaje y cuándo cambia de estado un objeto. Mantén el corte entre frases y las manos lejos de los labios durante el diálogo.
 - **Ancla la continuidad al mundo.** Sitúa a cada persona junto al canal, los puestos o una columna concreta y usa medidas cuando importen. Indica el orden en pantalla por vista. Dentro de un corte conserva los lados. Al invertir la cámara, sigue la geografía. En **Dónde está cada cosa**, registra los estados y posiciones iniciales y finales. RIUI hereda el final del plano anterior cuando el inicio queda sin especificar.
 - **Ajusta los datos y vuelve a compilar.** El diálogo va en su idioma y se asigna a un hablante. La acción, la cámara y la descripción técnica van en inglés con apodos visuales. Simplifica los gestos de dedos, cuenta los objetos únicos, mide los grandes y revisa que el texto en pantalla y los límites técnicos estén controlados. La cotización de MCP enseña el resultado antes de confirmar cualquier gasto.

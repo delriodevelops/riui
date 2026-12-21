@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { Balance, ProjectEstimate, ProviderPlan } from "@/lib/generation/estimate";
@@ -37,16 +38,16 @@ function verdict(p: ProviderPlan) {
  * Everything left to make, what it costs and what each account covers, in
  * production order. One summary line; the detail unfolds.
  */
-export function BudgetCard({ data, error }: { data: EstimateResponse | null; error: string }) {
+export function BudgetCard({ data, error, onRetry }: { data: EstimateResponse | null; error: string; onRetry: () => void }) {
   const [open, setOpen] = useState(false);
-  if (error) return <div className="issue"><span className="dot dot--err" /><div>No pude calcular el presupuesto: {error}</div></div>;
+  if (error) return <div className="issue" role="alert"><span className="dot dot--err" /><div>No pude calcular el presupuesto: {error}<Button variant="default" size="sm" onClick={onRetry}>Reintentar</Button></div></div>;
   if (!data) return <div className="budget row muted"><span className="spinner" /> Calculando el presupuesto…</div>;
   if (!data.units.length) return null;
   const plans = data.plans;
   const short = plans.find((p) => p.fits === false);
   return (
     <section className="budget" aria-label="Presupuesto">
-      <button className="budget__head" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+      <Button className="budget__head" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
         <span className="budget__title">Presupuesto de lo que falta</span>
         <span className="budget__sum mono">
           {data.totals.usd ? usd(data.totals.usd) : ""}
@@ -65,7 +66,7 @@ export function BudgetCard({ data, error }: { data: EstimateResponse | null; err
         <span className="chev">
           <Icon name="chevron" size={14} />
         </span>
-      </button>
+      </Button>
       {!open && short && <p className="budget__alert">{short.label}: {verdict(short).text}. Alcanza para {short.covers}.</p>}
       {open && (
         <div className="budget__body">

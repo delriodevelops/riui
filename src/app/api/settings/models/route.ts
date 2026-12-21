@@ -2,6 +2,7 @@ import { z } from "zod";
 import { handle } from "@/lib/http/handle";
 import { assertLocal } from "@/lib/http/origin";
 import { makeLLM } from "@/lib/llm/providers";
+import { getToolCapability } from "@/lib/llm/capabilities";
 import { llmPreset } from "@/lib/llm/presets";
 import { BadRequest } from "@/lib/store/store";
 
@@ -17,7 +18,13 @@ export async function POST(req: Request) {
     const preset = llmPreset(body.id);
     if (!preset) throw new BadRequest(`Proveedor desconocido: ${body.id}`);
     try {
-      return { models: await makeLLM(preset, { apiKey: body.apiKey, baseUrl: preset.editableBase ? body.baseUrl : undefined }).listModels() };
+      const models = await makeLLM(preset, { apiKey: body.apiKey, baseUrl: preset.editableBase ? body.baseUrl : undefined }).listModels();
+      return {
+        models: await Promise.all(models.map(async (model) => ({
+          ...model,
+          tools: await getToolCapability(preset.id, model.id),
+        }))),
+      };
     } catch (e) {
       const msg = (e as Error).message;
       throw new BadRequest(/fetch failed|ECONNREFUSED/i.test(msg) ? `No responde ${preset.label}. ¿Está arrancado y en esa URL?` : msg);

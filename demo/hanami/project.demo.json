@@ -1,7 +1,7 @@
 {
   "project": {
     "id": "prj_4790b67dbcdd",
-    "name": "HANAMI · Demo",
+    "name": "HANAMI",
     "script": "HANAMI\nCorto de terror · 1 minuto y medio\n\nEXT. PASEO DEL CANAL, FESTIVAL DE LOS CEREZOS — NOCHE (23:40)\n\nUn paseo de piedra recto junto a un canal, en un barrio antiguo de Kioto. Cerezos en flor a ambos lados. Una fila de farolillos de papel cuelga de un cable sobre el lado del canal. Los puestos de comida ya han bajado la persiana. Al fondo, a 120 metros, un torii bermellón; a su derecha, un bosque oscuro de cedros.\n\nLUCÍA (impermeable amarillo, cámara instantánea al cuello), DANI (chaqueta vaquera negra, toalla roja del festival al cuello) y MARTA (yukata índigo con flores blancas) caminan hacia el torii, charlando y riendo. Ya no queda nadie.\n\nDANI\nOs lo juro, el pulpo se ha movido en el plato.\n\nMARTA\n(riendo)\n¡Qué asco, Dani!\n\nLucía se adelanta y se da la vuelta con la cámara.\n\nLUCÍA\n¡Esperad, esperad, que os hago una foto!\n\nDani y Marta posan abrazados. Dani pone una cara absurda.\n\nLUCÍA\nJuntitos… tres, dos…\n\nEl flash los ciega.\n\nDANI\n(riendo)\n¡Ay, joder, que me he quedado ciego!\n\nMARTA\n¡Avisa, tía!\n\nLa cámara escupe la foto. Lucía la agita en el aire para revelarla y los tres se juntan a mirarla.\n\nLUCÍA\nEspera, que sale… sale…\n\nEn la foto: Dani y Marta, riendo. Y detrás, entre dos cerezos, un ciervo de metal negro con la cara de porcelana blanca, mirando a cámara. Las sonrisas se apagan.\n\nDANI\n¿Qué es eso?\n\nMarta mira hacia atrás, por encima del hombro. Entre los troncos no hay nada.\n\nMARTA\n(en un susurro)\nAhí no hay nada.\n\nSe vuelven. El ciervo ya está en mitad del paseo, a ocho metros, bajo los farolillos. Ladea la cabeza con dos chasquidos, arrastra una pezuña. Torpe. Inofensivo.\n\nMARTA\n¡Ay, qué mono!\n\nEl ciervo inclina la cabeza en una reverencia lenta, a golpes de servo.\n\nDANI\n(medio riendo)\nEs como en Nara. Hay que devolver el saludo.\n\nDani se inclina. Luego da un paso y alarga la mano hacia la cabeza de porcelana.\n\nLUCÍA\nDani… no lo toques.\n\nLa cabeza sube de golpe. La cara se abre por la costura como dos puertas: dentro, un anillo de cuchillas de cromo que empieza a girar. En ese instante todos los farolillos se apagan a la vez.\n\nLUCÍA\n¡Corred!\n\nCorren. Detrás de los puestos, entre los troncos, desde el borde del canal, se levantan más caras blancas. Siete ciervos. Marta pierde una geta; Dani tira de ella.\n\nDel bosque junto al torii salta un zorro gigante de acero. Aterriza delante de ellos y la piedra se agrieta. Despliega nueve colas segmentadas. Sus ojos, dos farolillos, se encienden en rojo. Están atrapados.\n\nLUCÍA\n(en un susurro)\nNo mires. Dispara.\n\nLucía levanta la cámara hacia el zorro y dispara el flash.\n\nBLANCO. El sonido de la cámara escupiendo una foto.",
     "bible": {
       "logline": "Tres amigos se quedan los últimos en el festival nocturno de los cerezos y descubren que los ciervos de metal que hacen reverencias no saludan: eligen.",
@@ -866,6 +866,16 @@
           "angle": 180
         },
         "createdAt": "2026-12-18T15:46:17.102Z"
+      },
+      {
+        "id": "res_d14d4db651e0",
+        "slug": "hanami-final",
+        "name": "HANAMI · Montaje final",
+        "mediaId": "med_e0408fd0d31d",
+        "type": "video",
+        "note": "Final edit by the filmmaker, 24 fps.",
+        "file": "Secuencia 01.mp4",
+        "createdAt": "2026-12-21T13:37:06.101860+00:00"
       }
     ],
     "settings": {
@@ -877,7 +887,26 @@
       "voiceSheets": false
     },
     "createdAt": "2026-12-18T14:10:09.027Z",
-    "updatedAt": "2026-12-18T20:01:33.604Z"
+    "updatedAt": "2026-12-18T20:01:33.604Z",
+    "edit": {
+      "trims": {
+        "shot_a12915f74e4b": {
+          "mediaId": "med_d5b7598dab18",
+          "in": 0,
+          "out": 273
+        },
+        "shot_051ef374f35e": {
+          "mediaId": "med_124303995a80",
+          "in": 0,
+          "out": 195
+        },
+        "shot_43210f1f53b2": {
+          "mediaId": "med_af3c11a7f97d",
+          "in": 0,
+          "out": 277
+        }
+      }
+    }
   },
   "assets": [
     {
@@ -1371,6 +1400,11 @@
       "file": "voces/linea_08_0.mp3",
       "type": "audio",
       "mime": "audio/mpeg"
+    },
+    "med_e0408fd0d31d": {
+      "file": "hanami-final.mp4",
+      "type": "video",
+      "mime": "video/mp4"
     }
   }
 }

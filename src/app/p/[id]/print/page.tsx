@@ -1,4 +1,6 @@
 "use client";
+import { Button } from "@/components/ui/button";
+import { InputControl } from "@/components/ui/input";
 import { useState } from "react";
 import { useProject } from "@/components/project-context";
 import { mediaUrl } from "@/components/api";
@@ -19,10 +21,10 @@ export default function PrintPage() {
         <div style={{ textAlign: "right", color: "#555" }}>
           {project.shots.length} planos · {total}s · {project.settings.aspect}
           <div className="no-print board__controls">
-            <label><input type="checkbox" checked={technical} onChange={(e) => setTechnical(e.target.checked)} /> Detalles técnicos</label>
-            <button className="btn btn--sm" onClick={() => window.print()}>
+            <label><InputControl type="checkbox" checked={technical} onChange={(e) => setTechnical(e.target.checked)} /> Detalles técnicos</label>
+            <Button variant="default" size="sm" onClick={() => window.print()}>
               Imprimir / guardar PDF
-            </button>
+            </Button>
           </div>
         </div>
       </header>

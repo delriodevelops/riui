@@ -1,4 +1,5 @@
 import type { Asset, AssetKind, Library, Media, Project, Resource, Shot } from "./types";
+import { lightingStatesFromBible, normalizeSpatialScene } from "./spatial-proxy";
 
 /**
  * @mentions. Every asset, shot and loose resource of a project has a unique
@@ -124,6 +125,13 @@ export function ensureProjectShape(p: Project): boolean {
   const items: { slug: string }[] = [...p.shots, ...p.resources];
   const shots = new Set<unknown>(p.shots);
   changed = fillSlugs(items, (it, i) => (shots.has(it) ? shotSlugBase(it as Shot, i) : (it as Resource).name || "recurso"), taken) || changed;
+  // Spatial scenes added after the first release only had anchors and cameras.
+  // Normalise them to schema 2 without promoting legacy anchors to verified geometry.
+  for (const scene of p.spatialScenes ?? []) {
+    if (scene.schemaVersion === 2 && scene.coordinateSystem && Array.isArray(scene.geometry)) continue;
+    Object.assign(scene, normalizeSpatialScene(scene, lightingStatesFromBible(p.bible)));
+    changed = true;
+  }
   return changed;
 }
 

@@ -17,6 +17,7 @@ export async function POST(req: Request, { params }: Ctx<{ id: string }>) {
         docs: z.array(z.object({ name: z.string(), text: z.string().max(400_000) })).max(30).default([]),
         provider: z.string().optional(),
         organize: z.boolean().optional(),
+        complete: z.boolean().optional(),
       })
       .parse(await req.json());
     return runIntake(id, body);

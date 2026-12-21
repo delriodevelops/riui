@@ -2,13 +2,22 @@ export const MCP_URL = "http://localhost:3210/api/mcp";
 
 /** Client-side fetch helper: JSON in and out, server error messages surfaced as Error. */
 export async function api<T = unknown>(url: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
-  const res = await fetch(url, {
-    method: init.method ?? (init.body === undefined ? "GET" : "POST"),
-    headers: init.body === undefined || init.body instanceof FormData ? undefined : { "content-type": "application/json" },
-    body: init.body === undefined ? undefined : init.body instanceof FormData ? init.body : JSON.stringify(init.body),
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: init.method ?? (init.body === undefined ? "GET" : "POST"),
+      headers: init.body === undefined || init.body instanceof FormData ? undefined : { "content-type": "application/json" },
+      body: init.body === undefined ? undefined : init.body instanceof FormData ? init.body : JSON.stringify(init.body),
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    throw new Error("No se pudo conectar con RIUI. Comprueba que la app sigue activa e inténtalo de nuevo.");
+  }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as { error?: string }).error ?? `Error ${res.status}`);
+  if (!res.ok) {
+    const message = (data as { error?: unknown }).error;
+    throw new Error(typeof message === "string" && message.trim() ? message : `No se pudo completar la petición (HTTP ${res.status}). Vuelve a intentarlo.`);
+  }
   return data as T;
 }
 

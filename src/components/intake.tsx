@@ -1,4 +1,7 @@
 "use client";
+import { NativeDisclosure as FoldPanel } from "@/components/ui";
+import { Button } from "@/components/ui/button";
+import { InputControl } from "@/components/ui/input";
 import { useRef, useState } from "react";
 import type { IntakeReport } from "@/lib/domain/types";
 import { api, uploadFile } from "./api";
@@ -19,7 +22,7 @@ export function useIntake() {
   const [stage, setStage] = useState<IntakeStage>(null);
 
   /** Returns the report, plus the names of files that could not be read. */
-  const run = async (projectId: string, files: File[], notes: string, opts: { organize?: boolean; provider?: string } = {}) => {
+  const run = async (projectId: string, files: File[], notes: string, opts: { organize?: boolean; provider?: string; complete?: boolean } = {}) => {
     const skipped: string[] = [];
     const docs: { name: string; text: string }[] = [];
     let shortNotes = notes.trim();
@@ -50,7 +53,7 @@ export function useIntake() {
     }
     setStage({ stage: "organize" });
     try {
-      const report = await api<IntakeReport>(`/api/projects/${projectId}/intake`, { body: { notes: shortNotes, files: uploaded, docs, organize: opts.organize, provider: opts.provider } });
+      const report = await api<IntakeReport>(`/api/projects/${projectId}/intake`, { body: { notes: shortNotes, files: uploaded, docs, organize: opts.organize, provider: opts.provider, complete: opts.complete } });
       return { report, skipped };
     } finally {
       setStage(null);
@@ -93,10 +96,10 @@ export function Dropzone({ onFiles, compact, disabled, children }: { onFiles: (f
           </>
         )}
       </div>
-      <button type="button" className="btn btn--sm" onClick={() => input.current?.click()} disabled={disabled}>
+      <Button type="button" variant="default" size="sm" onClick={() => input.current?.click()} disabled={disabled}>
         <Icon name="upload" size={14} /> Elegir archivos
-      </button>
-      <input
+      </Button>
+      <InputControl
         ref={input}
         type="file"
         multiple
@@ -119,9 +122,9 @@ export function FileList({ files, onRemove }: { files: File[]; onRemove: (i: num
         <li key={f.name + i}>
           <Icon name={f.type.startsWith("image/") ? "image" : f.type.startsWith("video/") ? "video" : f.type.startsWith("audio/") ? "mic" : "script"} size={14} />
           <span>{f.name}</span>
-          <button type="button" className="btn btn--ghost btn--icon btn--sm" onClick={() => onRemove(i)} aria-label={`Quitar ${f.name}`}>
+          <Button type="button" variant="ghost" size="sm" className="btn--icon" onClick={() => onRemove(i)} aria-label={`Quitar ${f.name}`}>
             <Icon name="close" size={12} />
-          </button>
+          </Button>
         </li>
       ))}
     </ul>
@@ -129,20 +132,10 @@ export function FileList({ files, onRemove }: { files: File[]; onRemove: (i: num
 }
 
 /** What the assistant understood from the last drop: summary, what it created, and its questions. */
-export function IntakeCard({ report, onAsk, onDismiss }: { report: IntakeReport; onAsk: (q: string) => void; onDismiss: () => void }) {
-  return (
-    <section className="intake-card" aria-label="Lo que he entendido">
-      <div className="row">
-        <span className="badge badge--accent">
-          <Icon name="sparkle" size={11} /> Lo que he entendido
-        </span>
-        <span className="spacer" />
-        <button className="btn btn--ghost btn--icon btn--sm" onClick={onDismiss} aria-label="Cerrar resumen">
-          <Icon name="close" size={13} />
-        </button>
-      </div>
+export function IntakeCard({ report, answered, onAsk, onDismiss }: { report: IntakeReport; answered: number; onAsk: (q: string) => void; onDismiss: () => void }) {
+  const original = (
+    <>
       <p>{report.summary}</p>
-      {report.documents?.filter((doc) => doc.warning).map((doc, index) => <p key={index} className="hint">{doc.name} ? {doc.warning}</p>)}
       {report.created.length > 0 && (
         <ul className="intake-card__made">
           {report.created.map((c) => (
@@ -152,14 +145,33 @@ export function IntakeCard({ report, onAsk, onDismiss }: { report: IntakeReport;
           ))}
         </ul>
       )}
+    </>
+  );
+  return (
+    <section className="intake-card" aria-label="Resumen de la ingesta">
+      <div className="row">
+        {answered ? <span className="badge badge--ok">
+          <Icon name="check" size={11} /> {answered === 1 ? "1 respuesta aplicada" : `${answered} respuestas aplicadas`}
+        </span> : <span className="badge badge--accent">
+          <Icon name="sparkle" size={11} /> Lo que he entendido
+        </span>}
+        <span className="spacer" />
+        <Button variant="ghost" size="sm" className="btn--icon" onClick={onDismiss} aria-label="Cerrar resumen">
+          <Icon name="close" size={13} />
+        </Button>
+      </div>
+      {answered ? <FoldPanel className="intake-card__original" title="Ver resumen inicial">
+        {original}
+      </FoldPanel> : original}
+      {report.documents?.filter((doc) => doc.warning).map((doc, index) => <p key={index} className="hint">{doc.name} ? {doc.warning}</p>)}
       {report.questions.length > 0 && (
         <div className="stack-s">
           <span className="label">Para afinar</span>
           {report.questions.map((q) => (
-            <button key={q} className="intake-q" onClick={() => onAsk(q)}>
+            <Button key={q} className="intake-q" onClick={() => onAsk(q)}>
               <span>{q}</span>
               <span className="faint">Responder</span>
-            </button>
+            </Button>
           ))}
         </div>
       )}

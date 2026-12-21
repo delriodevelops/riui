@@ -1,6 +1,5 @@
 import type { Asset } from "@/lib/domain/types";
 import { MUSIC_TAIL, NO_TEXT_VIDEO, SKIN_TAIL } from "./blocks";
-import { faceOnly, wardrobeOnly } from "./castkit";
 import { sentence } from "./context";
 
 /**
@@ -119,7 +118,7 @@ export function compileVoiceSheet(asset: Asset, voiceSeconds: number): string {
     `THE TWO PANELS — CRITICAL: the frame is two equal side-by-side vertical panels on one continuous flat neutral 18% gray field, separated by a thin straight seam of the same gray. Every cut happens inside the LEFT panel only; the RIGHT panel runs unbroken through every left-panel cut, its performance never jumping, resetting, or pausing. Only the right panel speaks — in the left panel ${their} face is fully visible and sharp, ${their} mouth closed, never forming words, never mouthing along with the recording. The two panels never mirror each other or move in sync. The layout never shifts, resizes, or merges.`,
     [
       "ASSETS:",
-      `@image1 = identity and wardrobe reference only — its layout, panel arrangement, and framing are never reproduced. ${sentence(asset.description)}${asset.locks.length ? " " + asset.locks.map(sentence).join(" ") : ""} THIS SCENE: standing alone on the gray field. ${Their} face identical in both panels. 100% match to the reference.`,
+      `@image1 = identity and wardrobe reference only — face, hair, skin and outfit copy unchanged from the attached sheet; never redesign or recolour them. Its layout, panel arrangement, and framing are never reproduced.${asset.locks.length ? " " + asset.locks.map(sentence).join(" ") : ""} THIS SCENE: standing alone on the gray field. ${Their} face identical in both panels. 100% match to the reference.`,
       hasFace && `@image2 = face and bone structure only; its hair, wardrobe, and framing are not used.`,
     ]
       .filter(Boolean)
@@ -134,6 +133,6 @@ export function compileVoiceSheet(asset: Asset, voiceSeconds: number): string {
     `PHYSICS: real gravity and bodyweight — the footwear planting and pivoting with weight transfer through the hips, garments and anything carried swinging and settling, hair moving with real weight. ${They} stands firmly grounded on the shadowless floor. Nothing floats, nothing slides.`,
     `ACTING: RIGHT panel — the presence is ${style.name}, with active brows and eyes matched to each line in order: ${acting}. Every expression lives in real facial muscle, never a frozen mask, never dead eyes. LEFT panel — the carriage is ${style.name}, with a neutral face with natural blinking and small idle shifts of the eyes, never mannequin-stiff.`,
     `AUDIO: the attached clip @video1 is the sole and complete audio source for this sequence. Generate no additional audio of any kind — no room tone, no foley, no ambience, no breath, no added dialogue. ${MUSIC_TAIL}`,
-    `LOCKS: two panels held for the full take — the left panel a ${n}-shot outfit montage from three full-body angles${n > 3 ? ` into ${n - 3} detail insert${n - 3 === 1 ? "" : "s"}` : ""}, the right panel one unbroken close-up speaking with the recording while the head turns through about fifteen to twenty degrees either side of front. Cuts stay inside the left panel. One ${person}, identical to @image1 throughout. Face: ${sentence(faceOnly(asset.description))} Outfit: ${sentence(wardrobeOnly(asset.description))} Only the right panel speaks; the left panel mouth stays closed. Speech applies per THE SPEECH. The background stays completely shadowless and the light stays soft and identical across both panels. The air holds uniform density. ${SKIN_TAIL}`,
+    `LOCKS: two panels held for the full take — the left panel a ${n}-shot outfit montage from three full-body angles${n > 3 ? ` into ${n - 3} detail insert${n - 3 === 1 ? "" : "s"}` : ""}, the right panel one unbroken close-up speaking with the recording while the head turns through about fifteen to twenty degrees either side of front. Cuts stay inside the left panel. One ${person}, identical to @image1 throughout — face, hair, skin and outfit stay exactly as the attached sheet shows them. Only the right panel speaks; the left panel mouth stays closed. Speech applies per THE SPEECH. The background stays completely shadowless and the light stays soft and identical across both panels. The air holds uniform density. ${SKIN_TAIL}`,
   ].join("\n\n");
 }

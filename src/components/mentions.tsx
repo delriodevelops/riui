@@ -1,4 +1,5 @@
 "use client";
+import { TextControl } from "@/components/ui/input";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { findMentions, mentionAtCaret, searchMentionables, type MentionKind, type Mentionable } from "@/lib/domain/mentions";
 import { mediaUrl } from "./api";
@@ -195,7 +196,7 @@ export function MentionTextArea({
   });
   return (
     <div className="m-wrap">
-      <textarea
+      <TextControl
         ref={ref}
         className="textarea"
         rows={rows}

@@ -92,7 +92,7 @@ export function project(shots: Shot[] = [shot()]): Project {
     assetIds: ASSETS.map((a) => a.id),
     shots,
     resources: [],
-    settings: { ...DEFAULT_SETTINGS },
+    settings: { ...DEFAULT_SETTINGS, imageModel: "google/nano-banana-pro" },
     createdAt: t,
     updatedAt: t,
   };

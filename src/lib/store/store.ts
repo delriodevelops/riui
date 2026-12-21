@@ -12,6 +12,7 @@ import {
   type Shot,
 } from "@/lib/domain/types";
 import { ensureLibrarySlugs, ensureProjectShape, isValidSlug } from "@/lib/domain/mentions";
+import { DEFAULT_CLOCK_TIME, isClockAsset } from "@/lib/domain/clocks";
 
 /**
  * File store. Plain JSON on disk so a project can be read, diffed and backed up
@@ -164,6 +165,7 @@ export function newShot(partial: Partial<Shot> = {}): Shot {
     dialogue: [],
     notes: "",
     keyframeVersions: [],
+    endKeyframeVersions: [],
     videoVersions: [],
     approved: false,
     ...partial,
@@ -189,7 +191,7 @@ export function updateLibrary(mutate: (l: Library) => void | Promise<void>): Pro
 }
 
 export function newAsset(partial: Partial<Asset> & Pick<Asset, "kind" | "name">): Asset {
-  return {
+  const asset: Asset = {
     id: newId("ast"),
     slug: "", // filled in on save (ensureLibrarySlugs)
     handle: "",
@@ -201,6 +203,8 @@ export function newAsset(partial: Partial<Asset> & Pick<Asset, "kind" | "name">)
     updatedAt: now(),
     ...partial,
   };
+  if (asset.kind === "prop" && asset.clockTime === undefined && isClockAsset(asset)) asset.clockTime = DEFAULT_CLOCK_TIME;
+  return asset;
 }
 
 /* ---------- slugs ---------- */

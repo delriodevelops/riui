@@ -1,4 +1,5 @@
 import type { Asset, Bible } from "@/lib/domain/types";
+import { stripRosterFromLook } from "./bible";
 import { lightFor } from "./light";
 import { baseRef, EMPTY_BIBLE } from "@/lib/domain/types";
 import type { VideoModel } from "@/lib/providers/catalog";
@@ -55,11 +56,11 @@ export function compileSweep(asset: Asset, model: VideoModel, bible: Bible = EMP
     plate
       ? "FIRST FRAME: the attached image is the opening view, the master plate of this place. The first frame reproduces it exactly — same architecture, materials, colours and light direction — and every direction revealed by the turn belongs to that same place."
       : "FIRST FRAME: the master view of this place, as described below.",
-    `THE PLACE: ${sentence(asset.description)}${asset.scale ? ` Size: ${asset.scale.trim().replace(/\.?$/, ".")}` : ""}${asset.locks.length ? ` ${asset.locks.map(sentence).join(" ")}` : ""}`,
+    `THE PLACE: ${plate ? "the exact place in the attached opening view — keep its architecture, materials, colours and fixed landmarks unchanged; do not redesign or add to them." : sentence(asset.description)}${asset.scale ? ` Size: ${asset.scale.trim().replace(/\.?$/, ".")}` : ""}${asset.locks.length ? ` ${asset.locks.map(sentence).join(" ")}` : ""}`,
     bible.geography && `GEOGRAPHY, fixed as the camera turns: ${sentence(bible.geography)}`,
     "No people, animals or moving traffic enter the place. Any parked vehicle already in the opening plate stays exactly where it is throughout the turn. Only what the air moves may move — leaves, petals, water — slowly. Every object keeps its place; nothing appears or disappears during the turn.",
     lightFor(bible) && `LIGHT: ${sentence(lightFor(bible))} The light direction stays fixed in the world, so it swings across the frame as the camera turns.`,
-    bible.look && sentence(bible.look),
+    stripRosterFromLook(bible.look) && sentence(stripRosterFromLook(bible.look)),
     `AUDIO: only the room tone of the place. Nobody speaks. ${MUSIC_TAIL}`,
     happy &&
       `${IF_ANY}\n- A cut, a zoom or a camera that moves off its fixed point.\n- A person, an animal, moving traffic or a new vehicle appears.\n- The turn stops short of 360° or does not land back on the opening view.\n- Any text, letters or logos anywhere.`,

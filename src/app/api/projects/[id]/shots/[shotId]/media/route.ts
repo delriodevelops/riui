@@ -7,7 +7,7 @@ import { BadRequest } from "@/lib/store/store";
 export async function POST(req: Request, { params }: Ctx<{ id: string; shotId: string }>) {
   return handle(async () => {
     const { id, shotId } = await params;
-    const body = z.object({ slot: z.enum(["set", "keyframe", "video"]), generationId: z.string().optional(), mediaId: z.string().optional() }).parse(await req.json());
+    const body = z.object({ slot: z.enum(["set", "keyframe", "endframe", "video"]), generationId: z.string().optional(), mediaId: z.string().optional() }).parse(await req.json());
     if (body.generationId) return useVersion(id, shotId, body.slot, body.generationId);
     if (body.mediaId) return attachUpload(id, shotId, body.slot, body.mediaId);
     throw new BadRequest("Falta un archivo o una versión disponible");

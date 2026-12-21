@@ -3,7 +3,10 @@ import { handle } from "@/lib/http/handle";
 import { runAssistant } from "@/lib/assistant/assistant";
 
 const Msg = z.union([
-  z.object({ role: z.literal("user"), content: z.string() }),
+  z.object({
+    role: z.literal("user"), content: z.string(),
+    images: z.array(z.object({ mime: z.string().max(80), data: z.string().max(12_000_000) })).max(4).optional(),
+  }),
   z.object({
     role: z.literal("assistant"),
     content: z.string(),

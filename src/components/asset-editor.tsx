@@ -1,14 +1,19 @@
 "use client";
+import { CinemaPlayer } from "./cinema-player";
+import { Button } from "@/components/ui/button";
+import { InputControl, TextControl } from "@/components/ui/input";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Asset, AssetKind, RefRole, Resource } from "@/lib/domain/types";
 import { REF_ROLES_BY_KIND } from "@/lib/domain/types";
+import { DEFAULT_CLOCK_TIME, isClockAsset } from "@/lib/domain/clocks";
 import { aspectLabel, referenceAspect } from "@/lib/domain/reference-aspects";
 import { IMAGE_MODELS, estimateImageCost, imageModel, imageAspectOptions, recommendReferenceModel, VIDEO_MODELS, videoModel, VOICE_MODELS } from "@/lib/providers/catalog";
 import type { SweepCompiled } from "@/lib/prompting/sweep";
 import type { AssetCompiled } from "@/lib/prompting/assets";
 import type { Generation } from "@/lib/domain/types";
 import { api, mediaUrl, money, uploadFile } from "./api";
+import { audioFile, imageFile, useFileDrop, videoFile } from "./drop";
 import { CharacterPreparation } from "./character-preparation";
 import { Icon } from "./icons";
 import { useToast } from "./toast";
@@ -22,7 +27,7 @@ const ROLE: Record<RefRole, { label: string; help: string }> = {
   outfit: { label: "Vestuario", help: "Cuerpo entero con la cara de la referencia. Solo ropa." },
   sheet: { label: "Hoja", help: "Tres paneles: frente sin cabeza, espalda, cara. La que usan los planos." },
   plate: { label: "Plancha", help: "El lugar vacío, vista principal." },
-  reverse: { label: "Contraplano", help: "El mismo lugar visto desde el lado contrario." },
+  reverse: { label: "Contraplano", help: "El mismo lugar visto desde el lado contrario. Genéralo desde la plancha para que la arquitectura, las vías y las columnas coincidan." },
   object: { label: "Objeto", help: "El objeto sobre gris; la escala va en texto." },
   style: { label: "Estilo", help: "Solo color y grano. Se sube, no se genera." },
   sweep: { label: "Barrido 360°", help: "Un giro completo por el lugar vacío. De él salen las planchas de cada ángulo." },
@@ -83,12 +88,12 @@ export function AssetEditor({
           <span className="badge">{KIND_LABEL[asset.kind]}</span>
           <span className="spacer" />
           {onRemove && (
-            <button className="btn btn--ghost btn--sm btn--danger" onClick={onRemove}>
+            <Button variant="ghost" size="sm" className="btn--danger" onClick={onRemove}>
               {removeLabel}
-            </button>
+            </Button>
           )}
         </div>
-        <input className="title-input" defaultValue={asset.name} key={asset.name} aria-label="Nombre" onBlur={(e) => e.target.value.trim() && e.target.value !== asset.name && onPatch({ name: e.target.value })} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
+        <InputControl className="title-input" defaultValue={asset.name} key={asset.name} aria-label="Nombre" onBlur={(e) => e.target.value.trim() && e.target.value !== asset.name && onPatch({ name: e.target.value })} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
         <SlugInput value={asset.slug} onCommit={(slug) => onPatch({ slug })} />
         {asset.kind === "character" && <CharacterPreparation key={asset.id} asset={asset} projectId={projectId} preferred={defaultModel} onReload={onReload} onVoice={() => setOpen("voice")} />}
         <div className="field">
@@ -114,7 +119,7 @@ export function AssetEditor({
               );
             })}
           </div>
-          <span className="hint">{asset.kind === "character" ? "En orden: cara, vestuario y hoja. Los planos usan la hoja." : asset.kind === "location" ? "La plancha fija el lugar; el contraplano, el lado contrario." : "Sobre gris neutro; la escala va en texto."}</span>
+          <span className="hint">{asset.kind === "character" ? "En orden: cara, vestuario y hoja. Los planos usan la hoja." : asset.kind === "location" ? "La plancha fija el lugar; el contraplano sale de editarla (mismo sitio). Si lo subes hecho aparte, verifica sus hitos." : "Sobre gris neutro; la escala va en texto."}</span>
         </div>
         {asset.kind === "location" && lightStates.length > 1 && (
           <div className="field">
@@ -163,6 +168,11 @@ export function AssetEditor({
             <Input value={asset.scale ?? ""} onCommit={(scale) => onPatch({ scale })} placeholder={asset.kind === "location" ? "the locomotive is 4.3 m tall" : "knee-high, 60 cm wide"} />
           </Field>
         )}
+        {isClockAsset(asset) && (
+          <Field label="Hora fija del reloj" hint={`En inglés, igual en todos los planos y clips donde salga (por defecto: ${DEFAULT_CLOCK_TIME}).`}>
+            <Input value={asset.clockTime ?? ""} onCommit={(clockTime) => onPatch({ clockTime })} placeholder={DEFAULT_CLOCK_TIME} />
+          </Field>
+        )}
       </Disclosure>
       <Disclosure title="Lo que nunca cambia" peek={asset.locks.length ? `${asset.locks.length} · ${asset.locks[0]}` : "Nada fijado"} open={open === "locks"} onToggle={() => t("locks")}>
         <LinesField label="Una por línea" hint="El abrigo abotonado, una sola correa…" value={asset.locks} onCommit={(locks) => onPatch({ locks })} />
@@ -170,7 +180,7 @@ export function AssetEditor({
       {asset.kind === "character" && (
         <Disclosure title="Detalles de identidad" peek={asset.dentalReference === "slightly-parted" ? "Dentadura visible" : "Labios cerrados"} open={open === "identity"} onToggle={() => t("identity")}>
               <label className="row">
-                <input type="checkbox" checked={asset.dentalReference === "slightly-parted"} onChange={(e) => onPatch({ dentalReference: e.target.checked ? "slightly-parted" : "closed" })} />
+                <InputControl type="checkbox" checked={asset.dentalReference === "slightly-parted"} onChange={(e) => onPatch({ dentalReference: e.target.checked ? "slightly-parted" : "closed" })} />
                 Mostrar dentadura en la referencia
               </label>
               <p className="hint">Afecta a las próximas imágenes de cara y hoja. {asset.tags.includes("habla") ? "Puede ayudar si los dientes se ven al hablar. " : ""}Las referencias guardadas se conservan.</p>
@@ -202,10 +212,19 @@ export function AssetEditor({
 
 function Slot({ role, label, mediaId, busy, canGenerate, onUpload, onGenerate, onClear }: { role: RefRole; label?: string; mediaId?: string; busy: boolean; canGenerate: boolean; onUpload: (f: File) => void; onGenerate: () => void; onClear: () => void }) {
   const file = useRef<HTMLInputElement>(null);
+  const drop = useFileDrop({
+    disabled: busy,
+    accept: imageFile,
+    onFiles: (files) => {
+      const image = files.find(imageFile);
+      if (image) onUpload(image);
+    },
+  });
   return (
     <div className="slot">
-      <button className={`slot__img${mediaId ? " has" : ""}`} onClick={() => (mediaId ? window.open(mediaUrl(mediaId), "_blank") : file.current?.click())} title={ROLE[role].help}>
+      <Button className={`slot__img${mediaId ? " has" : ""}${drop.over ? " is-over" : ""}`} {...drop.handlers} disabled={busy} aria-label={mediaId ? `Abrir referencia: ${label ?? ROLE[role].label}` : `Subir referencia: ${label ?? ROLE[role].label}`} onClick={() => (mediaId ? window.open(mediaUrl(mediaId), "_blank") : file.current?.click())} title={ROLE[role].help + " · también puedes soltar una imagen aquí"}>
         {mediaId ? <img src={mediaUrl(mediaId)} alt={ROLE[role].label} /> : <Icon name="upload" size={16} />}
+        {drop.over && <span className="slot__drop">Suelta la imagen</span>}
         {busy && (
           <span className="frame__overlay">
             <span className="row">
@@ -213,26 +232,26 @@ function Slot({ role, label, mediaId, busy, canGenerate, onUpload, onGenerate, o
             </span>
           </span>
         )}
-      </button>
+      </Button>
       <div className="slot__row">
         <span className="label">{label ?? ROLE[role].label}</span>
         <div className="row" style={{ gap: 0 }}>
           {canGenerate && (
-            <button className="btn btn--ghost btn--icon btn--sm" onClick={onGenerate} title="Generar con la skill" disabled={busy}>
+            <Button variant="ghost" size="sm" className="btn--icon" onClick={onGenerate} title="Generar con la skill" disabled={busy}>
               <Icon name="sparkle" size={13} />
-            </button>
+            </Button>
           )}
-          <button className="btn btn--ghost btn--icon btn--sm" onClick={() => file.current?.click()} title="Subir imagen">
+          <Button variant="ghost" size="sm" className="btn--icon" onClick={() => file.current?.click()} title="Subir imagen">
             <Icon name="upload" size={13} />
-          </button>
+          </Button>
           {mediaId && (
-            <button className="btn btn--ghost btn--icon btn--sm" onClick={onClear} title="Quitar">
+            <Button variant="ghost" size="sm" className="btn--icon" onClick={onClear} title="Quitar">
               <Icon name="trash" size={13} />
-            </button>
+            </Button>
           )}
         </div>
       </div>
-      <input ref={file} type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && onUpload(e.target.files[0])} />
+      <InputControl ref={file} type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && onUpload(e.target.files[0])} />
     </div>
   );
 }
@@ -300,15 +319,23 @@ function SweepCard({
     }
   };
   const uploadButton = (
-    <button className="btn btn--ghost btn--sm" onClick={() => fileRef.current?.click()} disabled={working} title="Vídeo hecho fuera, por ejemplo en ElevenLabs con el prompt del barrido y la plancha como primer fotograma">
+    <Button variant="ghost" size="sm" onClick={() => fileRef.current?.click()} disabled={working} title="Vídeo hecho fuera, por ejemplo en ElevenLabs con el prompt del barrido y la plancha como primer fotograma">
       <Icon name="upload" size={13} /> Subir vídeo
-    </button>
+    </Button>
   );
 
+  const videoDrop = useFileDrop({
+    disabled: working,
+    accept: videoFile,
+    onFiles: (files) => {
+      const video = files.find(videoFile);
+      if (video) void upload(video);
+    },
+  });
   const sorted = [...angles].sort((a, b) => (a.sweep?.angle ?? 0) - (b.sweep?.angle ?? 0));
   return (
-    <div className="field sweep">
-      <input
+    <div className={`field sweep${videoDrop.over ? " is-over" : ""}`} {...videoDrop.handlers}>
+      <InputControl
         ref={fileRef}
         type="file"
         accept="video/*"
@@ -320,13 +347,13 @@ function SweepCard({
         }}
       />
       <span className="label">
-        Barrido 360°
+        Barrido 360°{videoDrop.over && <span className="hint"> · suelta el vídeo para subirlo</span>}
         {sweepRef && !busy && (
           <span className="row" style={{ gap: 2 }}>
             {uploadButton}
-            <button className="btn btn--ghost btn--sm" onClick={() => setOpen(true)}>
+            <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
               Repetir
-            </button>
+            </Button>
           </span>
         )}
       </span>
@@ -336,7 +363,7 @@ function SweepCard({
         </div>
       ) : sweepRef ? (
         <>
-          <video className="sweep__video" src={mediaUrl(sweepRef.mediaId)} controls muted loop playsInline preload="metadata" />
+          <CinemaPlayer key={sweepRef.mediaId} title={"Barrido del lugar"} src={mediaUrl(sweepRef.mediaId)!} muted loop />
           {sorted.length ? (
             <div className="sweep__angles">
               {sorted.map((r) => (
@@ -347,9 +374,9 @@ function SweepCard({
                     {reverse?.mediaId === r.mediaId ? (
                       <span className="hint">contraplano</span>
                     ) : (
-                      <button className="btn btn--ghost btn--sm" onClick={() => asReverse(r.mediaId)} title="Usar como contraplano del lugar">
+                      <Button variant="ghost" size="sm" onClick={() => asReverse(r.mediaId)} title="Usar como contraplano del lugar">
                         Contraplano
-                      </button>
+                      </Button>
                     )}
                   </figcaption>
                 </figure>
@@ -357,9 +384,9 @@ function SweepCard({
             </div>
           ) : null}
           <div className="row">
-            <button className="btn btn--sm" onClick={takeAngles} disabled={working}>
+            <Button variant="default" size="sm" onClick={takeAngles} disabled={working}>
               {working ? <span className="spinner" /> : null} {sorted.length ? "Volver a sacar los ángulos" : "Sacar 8 ángulos"}
-            </button>
+            </Button>
             <span className="hint">Gratis. Cada ángulo queda con su @ para usarlo en cualquier plano.</span>
           </div>
         </>
@@ -369,9 +396,9 @@ function SweepCard({
             Un giro completo por el lugar vacío, en un solo vídeo. De él salen las planchas de cada ángulo: así el contraplano y los planos laterales son el mismo sitio, no uno parecido.
           </p>
           <div className="row">
-            <button className="btn btn--sm" onClick={() => setOpen(true)} disabled={!plate} title={plate ? "" : "Primero la plancha"}>
+            <Button variant="default" size="sm" onClick={() => setOpen(true)} disabled={!plate} title={plate ? "" : "Primero la plancha"}>
               <Icon name="sparkle" size={13} /> Generar barrido
-            </button>
+            </Button>
             {uploadButton}
           </div>
           {!plate && <span className="hint">Primero la plancha: el giro empieza en ella.</span>}
@@ -413,12 +440,12 @@ function GenerateSweep({ asset, projectId, defaultModel, onClose, onStarted }: {
       onClose={onClose}
       footer={
         <>
-          <button className="btn btn--ghost" onClick={onClose}>
+          <Button variant="ghost" onClick={onClose}>
             Cancelar
-          </button>
-          <button className="btn btn--primary" onClick={go} disabled={busy || !compiled}>
+          </Button>
+          <Button variant="primary" onClick={go} disabled={busy || !compiled}>
             {busy ? <span className="spinner" /> : <Icon name="sparkle" size={14} />} Generar <span className="cost">{money(compiled?.cost ?? null)}</span>
-          </button>
+          </Button>
         </>
       }
     >
@@ -444,7 +471,7 @@ function GenerateSweep({ asset, projectId, defaultModel, onClose, onStarted }: {
             <Copy text={compiled.prompt} />
           </div>
           <Issues issues={compiled.issues} />
-          <textarea className="textarea textarea--mono" rows={10} value={compiled.prompt} readOnly />
+          <TextControl className="textarea textarea--mono" rows={10} value={compiled.prompt} readOnly />
           <ElsewhereHint items={compiled.startFrame ? [{ id: compiled.startFrame, label: "primer fotograma" }] : []} what="la plancha como primer fotograma" upload="«Subir vídeo» en Barrido 360°" />
         </>
       )}
@@ -505,12 +532,12 @@ function GenerateRef({ asset, role, light, projectId, defaultModel, onClose, onS
       onClose={onClose}
       footer={
         <>
-          <button className="btn btn--ghost" onClick={onClose}>
+          <Button variant="ghost" onClick={onClose}>
             Cancelar
-          </button>
-          <button className="btn btn--primary" onClick={go} disabled={busy || !compiled}>
+          </Button>
+          <Button variant="primary" onClick={go} disabled={busy || !compiled}>
             {busy ? <span className="spinner" /> : <Icon name="sparkle" size={14} />} Generar <span className="cost">{money(cost)}</span>
-          </button>
+          </Button>
         </>
       }
     >
@@ -577,7 +604,7 @@ function GenerateRef({ asset, role, light, projectId, defaultModel, onClose, onS
                 <span>Prompt editable</span>
                 <span className="hint mono">{prompt.length} caracteres</span>
               </span>
-              <textarea className="textarea textarea--mono" rows={10} value={prompt} onChange={(e) => setPrompt(e.target.value)} aria-label="Prompt técnico" />
+              <TextControl className="textarea textarea--mono" rows={10} value={prompt} onChange={(e) => setPrompt(e.target.value)} aria-label="Prompt técnico" />
               <span className="hint">Puedes ajustarlo antes de generar. Si lo generas fuera, copia el prompt y adjunta las referencias en este orden.</span>
             </div>
           </Disclosure>
@@ -610,7 +637,7 @@ function VoiceCard({ asset, onPatch, onReload }: {
       toast((e as Error).message, "err");
     }
   };
-  const attachSheet = async (file: File) => {
+  const attachSheetFile = async (file: File) => {
     setBusy(true);
     try {
       const m = await uploadFile(file);
@@ -636,9 +663,24 @@ function VoiceCard({ asset, onPatch, onReload }: {
       setBusy(false);
     }
   };
+  const attachSheet = async (file: File) => {
+    if (!videoFile(file)) { toast("Sube un vídeo (mp4, mov, webm)", "err"); return; }
+    await attachSheetFile(file);
+  };
+  const voiceDrop = useFileDrop({
+    disabled: busy,
+    onFiles: (files) => {
+      const video = files.find(videoFile);
+      if (video && v.videoMediaId) { void attachSheetFile(video); return; }
+      const audio = files.find(audioFile);
+      if (audio) { void generate(audio); return; }
+      if (video) toast("Genera o sube primero el clip de voz; después podrás soltar la hoja de voz.", "info");
+      else toast("Suelta un audio (mp3, wav, m4a…) o la hoja de voz en vídeo.", "err");
+    },
+  });
   return (
     <>
-      <div className="stack">
+      <div className={`stack voice-drop${voiceDrop.over ? " is-over" : ""}`} {...voiceDrop.handlers}>
         <Field label="Diseño de la voz" aside={<span className="badge">inglés</span>} hint="Sexo, rango de edad visible, acento, timbre y actitud.">
           <TextArea value={v.design} onCommit={(design) => set({ design })} placeholder="Female, late twenties, soft Castilian Spanish accent, low warm timbre, restrained" />
         </Field>
@@ -651,7 +693,7 @@ function VoiceCard({ asset, onPatch, onReload }: {
         {v.clipMediaId && (
           <div className="stack-s">
             <span className="label">Clip de referencia</span>
-            <audio src={mediaUrl(v.clipMediaId)} controls style={{ width: "100%" }} />
+            <CinemaPlayer key={v.clipMediaId} title={"Voz de referencia"} src={mediaUrl(v.clipMediaId)!} audio />
             {v.videoMediaId && (
               <a className="btn btn--ghost btn--sm" href={mediaUrl(v.videoMediaId)} download={`${asset.slug}-voz.mp4`}>
                 <Icon name="download" size={14} /> Descargar vídeo de voz
@@ -664,7 +706,7 @@ function VoiceCard({ asset, onPatch, onReload }: {
             <span className="label">Hoja de voz</span>
             {v.sheetVideoMediaId ? (
               <>
-                <video src={mediaUrl(v.sheetVideoMediaId)} controls preload="metadata" style={{ width: "100%", borderRadius: "var(--r-s)", background: "var(--stage)" }} />
+                <CinemaPlayer key={v.sheetVideoMediaId} title={"Hoja de voz"} src={mediaUrl(v.sheetVideoMediaId)!} />
                 <span className="hint">Cuando el proyecto usa hojas de voz, este vídeo aporta cara, voz e interpretación. El vestuario sigue en la hoja de personaje.</span>
               </>
             ) : (
@@ -678,26 +720,26 @@ function VoiceCard({ asset, onPatch, onReload }: {
               </div>
             ) : <span className="hint">Añade la hoja de personaje para compilar la hoja de voz.</span>}
             <div className="row">
-              <button className="btn btn--ghost" onClick={copySheetPrompt} disabled={busy || !sheet}>
+              <Button variant="ghost" onClick={copySheetPrompt} disabled={busy || !sheet}>
                 <Icon name="copy" size={14} /> Copiar prompt
-              </button>
-              <button className="btn btn--ghost" onClick={() => sheetRef.current?.click()} disabled={busy}>
+              </Button>
+              <Button variant="ghost" onClick={() => sheetRef.current?.click()} disabled={busy}>
                 <Icon name="upload" size={14} /> {v.sheetVideoMediaId ? "Cambiar hoja" : "Subir hoja"}
-              </button>
-              <input ref={sheetRef} type="file" accept="video/*" hidden onChange={(e) => e.target.files?.[0] && attachSheet(e.target.files[0])} />
+              </Button>
+              <InputControl ref={sheetRef} type="file" accept="video/*" hidden onChange={(e) => e.target.files?.[0] && attachSheet(e.target.files[0])} />
             </div>
           </div>
         )}
         <div className="row">
-          <button className="btn" onClick={() => generate()} disabled={busy || !v.sample.trim()}>
+          <Button variant="default" onClick={() => generate()} disabled={busy || !v.sample.trim()}>
             {busy ? <span className="spinner" /> : <Icon name="mic" size={14} />} {v.clipMediaId ? "Regenerar voz" : "Generar voz"}
-          </button>
-          <button className="btn btn--ghost" onClick={() => fileRef.current?.click()} disabled={busy} title="Clip hecho fuera, por ejemplo en la web de ElevenLabs con la voz diseñada y la frase de muestra">
+          </Button>
+          <Button variant="ghost" onClick={() => fileRef.current?.click()} disabled={busy} title="Clip hecho fuera, por ejemplo en la web de ElevenLabs con la voz diseñada y la frase de muestra">
             <Icon name="upload" size={14} /> Subir clip
-          </button>
-          <input ref={fileRef} type="file" accept="audio/*" hidden onChange={(e) => e.target.files?.[0] && generate(e.target.files[0])} />
+          </Button>
+          <InputControl ref={fileRef} type="file" accept="audio/*" hidden onChange={(e) => e.target.files?.[0] && generate(e.target.files[0])} />
         </div>
-        <span className="hint">RIUI convierte la muestra subida a un MP4 negro de 720p. <Link className="help-link" href="/guia#hoja-voz" target="_blank">Cómo preparar una hoja de voz</Link></span>
+        <span className="hint">Puedes soltar un audio o la hoja de voz aquí. RIUI convierte la muestra subida a un MP4 negro de 720p. <Link className="help-link" href="/guia#hoja-voz" target="_blank">Cómo preparar una hoja de voz</Link></span>
       </div>
     </>
   );
@@ -719,7 +761,7 @@ export function SlugInput({ value, onCommit }: { value: string; onCommit: (slug:
   return (
     <label className="slug-input" title="Escribe @ en cualquier campo para llamarlo">
       <Icon name="at" size={13} />
-      <input value={v} onChange={(e) => setV(clean(e.target.value))} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} aria-label="Identificador para mencionar con @" spellCheck={false} maxLength={32} />
+      <InputControl value={v} onChange={(e) => setV(clean(e.target.value))} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} aria-label="Identificador para mencionar con @" spellCheck={false} maxLength={32} />
       <Copy text={`@${value}`} />
     </label>
   );
@@ -729,7 +771,7 @@ export function SlugInput({ value, onCommit }: { value: string; onCommit: (slug:
 export function AssetCard({ asset, selected, onClick }: { asset: Asset; selected?: boolean; onClick: () => void }) {
   const cover = asset.refs.find((r) => r.role === "sheet" || r.role === "plate" || r.role === "object") ?? asset.refs[0];
   return (
-    <button className="asset-card" aria-pressed={selected} onClick={onClick}>
+    <Button className="asset-card" aria-pressed={selected} onClick={onClick}>
       <div className="asset-card__img">
         <Thumb id={cover?.mediaId} fallback={<Icon name="image" size={20} />} />
       </div>
@@ -739,7 +781,7 @@ export function AssetCard({ asset, selected, onClick }: { asset: Asset; selected
           <span className="mono">@{asset.slug}</span> · {asset.refs.length ? `${asset.refs.length} ref.` : "sin referencias"}
         </span>
       </div>
-    </button>
+    </Button>
   );
 }
 

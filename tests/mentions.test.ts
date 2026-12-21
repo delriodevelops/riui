@@ -7,6 +7,21 @@ import type { Asset, Project, Resource } from "@/lib/domain/types";
 import { ASSETS, elena, maleta, project, shot, tomas } from "./fixtures.ts";
 
 const map = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
+
+test("face lock keeps identity in a mixed wardrobe sentence, and tied hair travels with the cast", async () => {
+  const { compileFaceLock, compileSheet, compileOutfit } = await import("@/lib/prompting/castkit");
+  const actor = { ...elena, description: "Woman with hair pulled back, calm and sad gaze, wearing a long garnet coat and dark gloves. Standing at the platform saying goodbye.", locks: ["hair pulled back", "long garnet coat"] };
+  const face = compileFaceLock(actor);
+  assert.match(face, /calm and sad gaze/);
+  assert.doesNotMatch(face, /garnet|gloves|platform/);
+  const s = shot();
+  const ctx = buildContext(project([s]), { ...map, [actor.id]: actor }, s);
+  for (const prompt of [face, compileOutfit(actor), compileSheet(actor), compileShotImage(ctx).prompt, compileShotVideo(ctx).prompt]) {
+    assert.match(prompt, /hair gathered and secured/i);
+  }
+  assert.match(compileFaceLock({ ...actor, description: "A woman.", locks: ["pelo recogido"] }), /hair gathered and secured/i);
+  assert.doesNotMatch(compileFaceLock({ ...actor, description: "A woman with her hair down.", locks: [] }), /hair gathered and secured/i);
+});
 const pistola: Resource = { id: "r1", slug: "pistola", name: "Pistola", mediaId: "m_gun", type: "image", note: "a black 1940s revolver with a worn wooden grip", createdAt: "" };
 
 test("slugs: accents and spaces go, reserved video tags are never slugs, collisions get a suffix", () => {

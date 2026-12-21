@@ -7,6 +7,7 @@ import { joinParas, sentence } from "./context";
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 import { compileFaceLock, compileOutfit, compileSheet } from "./castkit";
 import { compileLocationPlate, compilePropPlate } from "./scenecraft";
+import { placeClockLine } from "./clocks";
 import { lintPrompt, type Issue } from "./lint";
 
 /**
@@ -83,13 +84,18 @@ export function compileLightPlate(asset: Asset, role: "plate" | "reverse", bible
   return { prompt, refs: base ? [base] : [], aspect: "16:9", skill: "scenecraft", issues };
 }
 
+/** Trains, large vehicles and fixed pieces of the world are never worn or carried on an outfit. */
+const FIXED_OR_LARGE_PROP = /\b(?:locomotives?|locomotoras?|trains?|tren(?:es)?|trams?|railcars?|carriages?|coaches|vagones?|wagons?|ships?|ferries|ferry|boats?|yachts?|planes?|aircraft|airliners?|buses|bus|trucks?|station\s+clocks?|wall\s+clocks?|clocks?|reloj(?:es)?|buildings?|towers?)\b/i;
+
 /**
  * Whether a character carries a prop: its description or locks name the prop by @slug or by its
  * visual handle. HANAMI: the outfit was drawn from text alone and its camera came out unlike the
- * camera prop, so the clips got two different cameras.
+ * camera prop, so the clips got two different cameras. A character merely mentioning a train
+ * ("leaving on the steam train") does not carry it: the prop image must not be drawn from their outfit.
  */
 export function carries(character: Asset, prop: Asset): boolean {
   if (character.kind !== "character" || prop.kind !== "prop") return false;
+  if (FIXED_OR_LARGE_PROP.test(`${prop.name} ${prop.handle} ${prop.slug}`)) return false;
   const text = [character.description, ...character.locks].join(" ").toLowerCase();
   const handle = prop.handle.toLowerCase().replace(/^(the|a|an) /, "").trim();
   return text.includes(`@${prop.slug.toLowerCase()}`) || (handle.length > 3 && text.includes(handle));
@@ -115,22 +121,27 @@ export function compileAssetRef(asset: Asset, role: RefRole, bible: Bible = EMPT
       refs = [refOf(asset, "face"), ...(role === "sheet" ? [refOf(asset, "outfit")] : []), ...props.map((o) => refOf(o, "object"))];
       break;
     }
-    case "plate":
-      prompt = compileLocationPlate(asset, bible, "master");
+    case "plate": {
+      const clockLine = placeClockLine([asset.description, ...asset.locks, bible.look, bible.geography].join(" "), others);
+      prompt = compileLocationPlate(asset, bible, "master", clockLine);
       skill = "scenecraft";
       break;
-    case "reverse":
-      prompt = compileLocationPlate(asset, bible, "reverse");
+    }
+    case "reverse": {
+      const clockLine = placeClockLine([asset.description, ...asset.locks, bible.look, bible.geography].join(" "), others);
+      prompt = compileLocationPlate(asset, bible, "reverse", clockLine);
       refs = [refOf(asset, "plate")];
       skill = "scenecraft";
       break;
+    }
     case "object": {
       // A prop a character already wears on its sheet is copied from it, not redrawn from text.
       const carrier = others.find((o) => carries(o, asset) && (refOf(o, "outfit") || refOf(o, "sheet")));
-      prompt = compilePropPlate(asset);
       if (carrier) {
-        prompt = joinParas(`Copy ${asset.handle} exactly as the person carries it in the attached image — shape, proportions, colour, lens, strap and every detail. Only the object is used: the person, the outfit and the background are not.`, prompt);
+        prompt = joinParas(`Copy ${asset.handle} exactly as the person carries it in the attached image — shape, proportions, colour and every detail. Only the object is used: the person, the outfit and the background are not.`, compilePropPlate(asset, true));
         refs = [refOf(carrier, "outfit") ?? refOf(carrier, "sheet")];
+      } else {
+        prompt = compilePropPlate(asset);
       }
       skill = "scenecraft";
       break;
@@ -139,7 +150,10 @@ export function compileAssetRef(asset: Asset, role: RefRole, bible: Bible = EMPT
       throw new Error("Las referencias de estilo se suben, no se generan");
   }
   const attached = refs.filter((r): r is string => !!r);
-  const issues = lintPrompt({ prompt, kind: "image", skill, names: [asset.name], refCount: attached.length });
+  const referenceDescriptions = attached.length && (role === "sheet" || role === "reverse" || role === "object")
+    ? [{ name: asset.name, description: asset.description }]
+    : undefined;
+  const issues = lintPrompt({ prompt, kind: "image", skill, names: [asset.name], referenceDescriptions, refCount: attached.length });
   if (attached.length < refs.length)
     issues.unshift({
       rule: "asset-ref-order",

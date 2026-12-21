@@ -53,6 +53,12 @@ export interface AssetRef {
    * plate, in the first light state. A variant is an edit of the base: same place, only the light.
    */
   light?: string;
+  /**
+   * For a reverse plate: the master plate media id it was edited or swept from. A reverse made from
+   * the plate is the same place; a reverse uploaded or generated on its own is unproven and gets a
+   * warning, because it can show different architecture, tracks or columns.
+   */
+  derivedFrom?: string;
 }
 
 /** The base reference of a role: never a light variant. */
@@ -85,6 +91,8 @@ export interface Asset {
   locks: string[];
   /** Real-world size, so the model never guesses scale (e.g. "4.3 m tall"). */
   scale?: string;
+  /** Clock props only: the fixed hour every face/hands show across every prompt. */
+  clockTime?: string;
   refs: AssetRef[];
   tags: string[];
   /** Characters only: how they sound (voicesheet-v1). */
@@ -204,6 +212,12 @@ export interface Generation {
   error?: string;
   /** Estimated cost in USD, from the model catalogue. */
   cost?: number | null;
+  /** Durable key so a retried confirmation cannot submit the same paid job twice. */
+  idempotencyKey?: string;
+  /** Set once the finished media has been saved and attached; polling is idempotent after this. */
+  finalizedAt?: string;
+  /** A submit crashed after the request may have reached the provider; needs explicit reconciliation. */
+  reconcileRequired?: boolean;
   createdAt: string;
   finishedAt?: string;
 }
@@ -219,6 +233,74 @@ export interface VisualAudit {
   auditedAt: string;
   checks: Partial<Record<ReviewFact, { status: ReviewStatus; evidence: string }>>;
   repair?: { fact: ReviewFact; target: string; change: string; protect: string };
+  /** Present when more than one judge evaluated the same image. */
+  judges?: VisualAuditJudge[];
+  agreement?: Partial<Record<ReviewFact, AuditAgreement>>;
+  disagreementFacts?: ReviewFact[];
+}
+
+export interface VisualAuditJudge {
+  provider: string;
+  model: string;
+  checks: Partial<Record<ReviewFact, { status: ReviewStatus; evidence: string }>>;
+  repair?: { fact: ReviewFact; target: string; change: string; protect: string };
+}
+
+export interface AuditAgreement {
+  /** Fraction of judges that chose the consensus status; 0 when there is no consensus. */
+  ratio: number;
+  consensus?: ReviewStatus;
+  statuses: Partial<Record<ReviewStatus, number>>;
+}
+
+/** A human label paired with one judge's prediction, for calibration statistics. */
+export interface CalibrationObservation {
+  id: string;
+  generationId: string;
+  model: string;
+  fact: ReviewFact;
+  predicted: ReviewStatus;
+  human: ReviewStatus;
+  note?: string;
+  createdAt: string;
+}
+
+export type TemporalFact = "duration" | "cuts" | "audio" | "dialogue" | "motion";
+
+export interface TemporalSample {
+  atS: number;
+  mediaId?: string;
+  luma?: number;
+}
+
+export interface TemporalAudit {
+  id: string;
+  shotId: string;
+  generationId: string;
+  mediaId: string;
+  expectedCutsS: number[];
+  detectedCutsS: number[];
+  cutDriftS: number[];
+  durationS: number;
+  expectedDurationS: number;
+  audio: { present: boolean; silent: boolean; meanVolumeDb?: number | null };
+  dialogue: { expectedLines: number; hasAudio: boolean; note?: string };
+  samples: TemporalSample[];
+  checks: Partial<Record<TemporalFact, { status: ReviewStatus; evidence: string }>>;
+  createdAt: string;
+}
+
+/** Normalized rectangle in the image (0..1) for a localized edit. */
+export interface RepairMask {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Optional feathering in pixels when the provider supports a mask bitmap. */
+  feather?: number;
+  /** Optional grayscale mask media; providers without mask input ignore it only after validation. */
+  mediaId?: string;
+  note?: string;
 }
 
 export interface ShotRepair {
@@ -226,6 +308,7 @@ export interface ShotRepair {
   target: string;
   change: string;
   protect?: string;
+  mask?: RepairMask;
 }
 
 export interface ShotReview {
@@ -266,6 +349,16 @@ export interface Shot {
   /** A storyboard may choose a representative instant later than the clip opening. */
   stillBeat?: StateBeat;
   stillAction?: string;
+  /** Optional world-space staging for this shot (anchors resolved against a Project.spatialScenes entry). */
+  blocking?: ShotBlocking;
+  /** Optional spatial guidance switch; a fresh rendered guide is attached automatically unless mode is "off". */
+  spatialGuidance?: ShotSpatialGuidance;
+  /** Optional camera azimuth in degrees clockwise from master, for choosing a verified view. */
+  cameraAzimuth?: number;
+  /** Advanced performance direction and optional motion/expression transfer reference. */
+  performance?: PerformanceDirection;
+  /** Local temporal QC runs on a finished clip, keyed by generation id. */
+  temporalAudits?: Record<string, TemporalAudit>;
   /**
    * Where each person or prop ends up by the last frame (assetId -> place), anchored to the location.
    * The next shot starts from here when it does not say otherwise.
@@ -296,8 +389,17 @@ export interface Shot {
    * warning). Undefined or true = the keyframe, when there is one, is the start frame.
    */
   fromKeyframe?: boolean;
+  useEndFrame?: boolean;
   keyframe?: Generation;
   keyframeVersions: Generation[];
+  /** Scene text for the last frame of this shot (the end frame image prompt), in English. */
+  endAction?: string;
+  /** Final frame of this shot: the video lands on it and the next shot can start from it. */
+  endKeyframe?: Generation;
+  endKeyframeVersions?: Generation[];
+  endKeyframeCandidate?: Generation;
+  /** This shot's start frame is the previous shot's final frame. */
+  chainFromPrevious?: boolean;
   video?: Generation;
   videoVersions: Generation[];
   approved: boolean;
@@ -321,6 +423,9 @@ export interface Shot {
  */
 /** One shot inside a multi-shot clip. */
 export interface Cut {
+  travel?: "left" | "right";
+  mover?: string;
+  landmark?: string;
   size: ShotSize;
   /** Position, height, distance and movement, in English. */
   camera: string;
@@ -329,6 +434,8 @@ export interface Cut {
   duration: number;
   /** What happens, in English, with timed beats; @mentions allowed. */
   action: string;
+  /** Optional per-cut performance direction. */
+  performance?: PerformanceDirection;
 }
 
 /** A clip with cuts lasts as long as its cuts together. */
@@ -342,9 +449,23 @@ export function firstCutShot(shot: Shot): Shot {
   return c ? { ...shot, size: c.size, camera: c.camera, lens: c.lens ?? shot.lens, action: c.action, duration: c.duration } : shot;
 }
 
+/** The media id the shot's video ends on, or undefined when no final frame is attached. */
+export const endFrameOf = (shot: Pick<Shot, "endKeyframe" | "useEndFrame">): string | undefined => shot.useEndFrame === false ? undefined : shot.endKeyframe?.mediaId;
+
 /** The media id the shot's video starts from, or undefined when it is animated from references only. */
 export const startFrameOf = (shot: Pick<Shot, "keyframe" | "fromKeyframe">): string | undefined =>
   shot.fromKeyframe === false ? undefined : shot.keyframe?.mediaId;
+
+/** Effective start frame including chaining from the previous shot's final frame. */
+export function chainedStartFrameOf(project: Pick<Project, "shots">, shot: Shot): string | undefined {
+  if (shot.fromKeyframe === false) return undefined;
+  if (shot.chainFromPrevious) {
+    const index = project.shots.findIndex((entry) => entry.id === shot.id);
+    const previous = index > 0 ? project.shots[index - 1] : undefined;
+    if (previous?.endKeyframe?.mediaId) return previous.endKeyframe.mediaId;
+  }
+  return shot.keyframe?.mediaId;
+}
 
 export function setKeyframeApproval(shot: Shot, approved: boolean) {
   shot.approved = approved;
@@ -367,7 +488,106 @@ export interface Resource {
   file?: string;
   /** An angle plate taken from a location's 360° sweep (degrees clockwise from the master view). */
   sweep?: { assetId: string; angle: number };
+  /** A schematic camera-specific guidance render saved from the spatial viewer. Never a canonical reference. */
+  spatialGuidance?: SpatialGuidanceMeta;
+  /** A cached spatial analysis of a location image (for example estimated relative depth). */
+  spatialAnalysis?: SpatialAnalysisMeta;
   createdAt: string;
+}
+
+/** Distinguishes how a piece of geometry was obtained. Estimated geometry is never verified truth. */
+export type SpatialProvenance = "reconstructed" | "estimated" | "manual" | "unobserved";
+export type SpatialConfidence = "verified" | "estimated" | "unverified" | "unknown";
+
+export interface SpatialCoordinateSystem {
+  handedness: "right";
+  right: "+X";
+  up: "+Y";
+  /** +Z points toward the master camera; the master camera looks along -Z. */
+  towardMasterCamera: "+Z";
+  units: "m";
+  /** Azimuth in degrees clockwise from 0 = looking toward -Z. */
+  azimuthZero: "looks toward -Z, clockwise positive";
+  origin: { kind: "manual" | "anchor" | "master-camera-ground"; anchorId?: string; note?: string };
+}
+
+export type SpatialPrimitiveKind = "box" | "plane" | "landmark" | "mesh-ref";
+export type SpatialPrimitiveRole = "ground" | "architecture" | "landmark" | "obstacle" | "backdrop";
+
+/** Lightweight geometry primitive in world metres (x right, y up, z toward the master camera). */
+export interface SpatialPrimitive {
+  id: string;
+  label: string;
+  kind: SpatialPrimitiveKind;
+  role: SpatialPrimitiveRole;
+  centerM: Vec3;
+  /** Full extents [width x, height y, depth z] in metres. Landmarks may omit it. */
+  sizeM?: Vec3;
+  /** Rotation around +Y in degrees; 0 is axis-aligned. */
+  rotationYDeg?: number;
+  /** Optional preview vertices in world metres for mesh-ref primitives. */
+  pointsM?: Vec3[];
+  /** Imported mesh media id when a real provider supplies one. */
+  mediaId?: string;
+  description?: string;
+  provenance: SpatialProvenance;
+  confidence: SpatialConfidence;
+  source?: string;
+  /** SpatialView ids or media ids this geometry was observed in. */
+  observedFrom?: string[];
+}
+
+/** A scene lighting state linked by name to Bible.lightStates. Angles are estimates unless marked verified. */
+export interface SpatialLightingState {
+  name: string;
+  sunAzimuthDeg?: number;
+  sunElevationDeg?: number;
+  keyColorK?: number;
+  ambient?: number;
+  provenance: SpatialProvenance;
+  confidence: SpatialConfidence;
+}
+
+/** Approximate body or object proxy used for framing, collision and occlusion checks. */
+export interface SpatialProxy {
+  assetId: string;
+  shape: "box" | "capsule";
+  /** Full dimensions [width, height, depth] in metres. */
+  dimensionsM: Vec3;
+  provenance: SpatialProvenance;
+  confidence: SpatialConfidence;
+  note?: string;
+}
+
+export interface SpatialGuidanceMeta {
+  shotId: string;
+  locationId: string;
+  kind: "rgb" | "plate" | "depth" | "segmentation" | "placement";
+  sceneHash: string;
+  cameraHash: string;
+  blockingHash: string;
+  lightState?: string;
+  aspect: string;
+  width: number;
+  height: number;
+  provenance: SpatialProvenance;
+  providerId: string;
+  legend?: { assetId?: string; label: string; color: string; role: "character" | "prop" | "environment" | "landmark" | "ground" }[];
+  note?: string;
+}
+
+export interface SpatialAnalysisMeta {
+  assetId: string;
+  locationId: string;
+  kind: "depth";
+  providerId: string;
+  model?: string;
+  provenance: SpatialProvenance;
+  confidence: SpatialConfidence;
+  limitations: string[];
+  sourceMediaId: string;
+  cacheKey?: string;
+  stats?: { min: number; max: number; mean: number };
 }
 
 /** What the assistant understood the last time material was dropped in. */
@@ -417,6 +637,125 @@ export interface SpatialView {
   verified: boolean;
 }
 
+export type Vec3 = [number, number, number];
+
+/**
+ * Named place in a lightweight location plan, in metres.
+ * Canonical world convention: +x screen-right in the master view, +y up, +z toward
+ * the master camera (the master camera looks along -z).
+ */
+export interface SpatialAnchor {
+  id: string;
+  label: string;
+  positionM: Vec3;
+  description?: string;
+  /** How this anchor was obtained. Legacy anchors without it are treated as estimated/unverified. */
+  provenance?: SpatialProvenance;
+  confidence?: SpatialConfidence;
+  source?: string;
+}
+
+/** A reusable virtual camera position in the location plan. */
+export interface VirtualCamera {
+  id: string;
+  name: string;
+  positionM: Vec3;
+  targetM: Vec3;
+  focalLengthMm?: number;
+  sensorWidthMm?: number;
+  rollDeg?: number;
+}
+
+export interface CameraPathKeyframe {
+  atS: number;
+  positionM: Vec3;
+  targetM: Vec3;
+  focalLengthMm?: number;
+}
+
+export interface ShotCameraIntent {
+  cameraId?: string;
+  positionM?: Vec3;
+  targetM?: Vec3;
+  focalLengthMm?: number;
+  sensorWidthMm?: number;
+  rollDeg?: number;
+  path?: CameraPathKeyframe[];
+}
+
+/**
+ * Persistent lightweight spatial representation of a location. It is a plan,
+ * proxy-geometry and camera contract, not a photogrammetric reconstruction.
+ * Every piece of geometry carries provenance and confidence.
+ */
+export interface SpatialScene {
+  schemaVersion?: 2;
+  assetId: string;
+  coordinateSystem?: SpatialCoordinateSystem;
+  anchors: SpatialAnchor[];
+  geometry?: SpatialPrimitive[];
+  lightingStates?: SpatialLightingState[];
+  subjects?: SpatialProxy[];
+  cameras?: VirtualCamera[];
+  unobserved?: { id: string; label: string; reason: string }[];
+  provider?: { id: string; model?: string; license?: string; mode: "proxy" | "local" | "external"; generatedAt: string };
+  notes?: string;
+  updatedAt?: string;
+}
+
+export interface BlockingPose {
+  assetId: string;
+  anchorId?: string;
+  positionM?: Vec3;
+  /** Facing direction in world space, or a short English note when geometry is unknown. */
+  facing?: Vec3 | string;
+  /** Body yaw around +Y in degrees (0 = looking toward -Z). Ignored when facing is a vector. */
+  yawDeg?: number;
+  pose?: "standing" | "sitting" | "lying";
+  /** What this entity looks at: an assetId, an anchor id, "camera" or "off-screen". */
+  lookAt?: string;
+}
+
+export interface ShotBlocking {
+  /** Starting positions for the opening frame; after drives end states and physical travel checks. */
+  before?: BlockingPose[];
+  after?: BlockingPose[];
+  camera?: ShotCameraIntent;
+}
+
+/** Per-shot switch for spatial guidance. "auto" (default when a fresh guide exists) or "off". */
+export interface ShotSpatialGuidance {
+  mode?: "auto" | "off";
+  /** Explicit guidance resource; when absent the latest fresh guidance for the shot is used. */
+  resourceId?: string;
+}
+
+export interface PerformanceBeat {
+  atS: number;
+  action: string;
+  gesture?: string;
+  gaze?: string;
+  expression?: string;
+}
+
+/**
+ * Performance transfer: a reference video that governs motion and/or expression
+ * only, never identity or wardrobe (mirrors the voice sheet scope).
+ */
+export interface PerformanceTransfer {
+  mediaId: string;
+  govern: "motion" | "expression" | "motion+expression";
+  preserveIdentity: boolean;
+}
+
+export interface PerformanceDirection {
+  style?: string;
+  entryPose?: string;
+  exitPose?: string;
+  beats?: PerformanceBeat[];
+  transfer?: PerformanceTransfer;
+}
+
 export interface Project {
   id: string;
   name: string;
@@ -435,6 +774,12 @@ export interface Project {
   lastIntake?: IntakeReport;
   visualVariants?: VisualVariant[];
   spatialViews?: SpatialView[];
+  /** Lightweight location plans and reusable virtual cameras. */
+  spatialScenes?: SpatialScene[];
+  /** Human-labelled pairs used to measure judge calibration locally. */
+  calibration?: CalibrationObservation[];
+  /** Last local transition analysis between consecutive clips. */
+  temporalTransitions?: TransitionAudit[];
   settings: ProjectSettings;
   createdAt: string;
   updatedAt: string;
@@ -448,12 +793,24 @@ export interface ClipTrim {
   out: number;
 }
 
+/** Local transition check between two finished clips (frame statistics, not photogrammetry). */
+export interface TransitionAudit {
+  fromShotId: string;
+  toShotId: string;
+  fromMediaId: string;
+  toMediaId: string;
+  lumaDiff: number;
+  rgbDiff: number;
+  issues: string[];
+  createdAt: string;
+}
+
 export interface Library {
   assets: Asset[];
 }
 
 export const DEFAULT_SETTINGS: ProjectSettings = {
-  imageModel: "google/nano-banana-pro",
+  imageModel: "bytedance/seedream-5-5",
   videoModel: "bytedance/seedance-2-5",
   aspect: "16:9",
   videoResolution: "720p",

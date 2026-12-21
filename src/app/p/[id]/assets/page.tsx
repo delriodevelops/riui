@@ -1,7 +1,9 @@
 "use client";
+import { Button } from "@/components/ui/button";
+import { InputControl } from "@/components/ui/input";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import type { AssetKind, Media, RefRole } from "@/lib/domain/types";
+import type { AssetKind, Media, RefRole, Resource } from "@/lib/domain/types";
 import { useProject } from "@/components/project-context";
 import { useAssistant } from "@/components/assistant";
 import { Topbar } from "@/components/topbar";
@@ -11,12 +13,28 @@ import { useToast } from "@/components/toast";
 import { mediaUrl } from "@/components/api";
 import { AssetCard, AssetEditor, KIND_LABEL, KIND_PLURAL } from "@/components/asset-editor";
 import { SpatialViews } from "@/components/spatial-views";
+import { SpatialSceneEditor } from "@/components/spatial-plan";
 import { VisualVariants } from "@/components/visual-variants";
 import { ResourceEditor } from "@/components/resource-editor";
 import { Dropzone, stageText, useIntake } from "@/components/intake";
+import { DropVeil, useFileDrop } from "@/components/drop";
+import { normalizeSearchText } from "@/lib/search";
 
 const KINDS: AssetKind[] = ["character", "location", "prop", "style"];
 const ROLE_LABEL: Record<RefRole, string> = { face: "cara", outfit: "vestuario", sheet: "hoja", plate: "plancha", reverse: "contraplano", object: "objeto", style: "estilo", sweep: "barrido 360°" };
+const GUIDE_KIND_LABEL: Record<NonNullable<Resource["spatialGuidance"]>["kind"], string> = {
+  rgb: "encaje RGB",
+  plate: "encuadre",
+  depth: "profundidad",
+  segmentation: "siluetas",
+  placement: "colocación",
+};
+
+function resourceSubLabel(r: Resource): string {
+  if (r.spatialGuidance) return `Guía espacial (estimada) · ${GUIDE_KIND_LABEL[r.spatialGuidance.kind]} · no canónica`;
+  if (r.spatialAnalysis) return `Análisis espacial (estimado) · ${r.spatialAnalysis.kind === "depth" ? "profundidad relativa" : r.spatialAnalysis.kind} · no canónico`;
+  return r.note ? "Material" : "Material · sin describir";
+}
 
 type Tab = "cast" | "gallery";
 type Filter = "all" | "loose" | "cast" | "shots";
@@ -46,13 +64,17 @@ export default function ResourcesPage() {
   const intake = useIntake();
   const [tab, setTab] = useState<Tab>("cast");
   const [filter, setFilter] = useState<Filter>("all");
+  const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [resource, setResource] = useState<string | null>(null);
   const [picker, setPicker] = useState(false);
+  const [pickerQuery, setPickerQuery] = useState("");
   const [organize, setOrganize] = useState(true);
   const current = projectAssets.find((x) => x.id === selected);
   const currentRes = project.resources.find((r) => r.id === resource);
   const others = assets.filter((x) => !project.assetIds.includes(x.id));
+  const pickerTerm = normalizeSearchText(pickerQuery);
+  const pickerAssets = others.filter((asset) => !pickerTerm || [asset.name, asset.slug, asset.handle, asset.description, ...asset.tags].some((value) => normalizeSearchText(value).includes(pickerTerm)));
 
   // Deep links: ?asset=<id> opens it, ?tab=galeria opens the gallery.
   useEffect(() => {
@@ -79,23 +101,27 @@ export default function ResourcesPage() {
     }
   };
 
+  const galleryDrop = useFileDrop({ onFiles: drop, disabled: !!intake.stage || tab !== "gallery" });
+
   const items = useMemo<Item[]>(() => {
     const out: Item[] = [];
     for (const r of project.resources)
-      out.push({ key: r.id, mediaId: r.mediaId, type: r.type, slug: r.slug, title: r.name, sub: r.note ? "Material" : "Material · sin describir", filter: "loose", open: { resource: r.id } });
+      out.push({ key: r.id, mediaId: r.mediaId, type: r.type, slug: r.slug, title: r.name, sub: resourceSubLabel(r), filter: "loose", open: { resource: r.id } });
     for (const x of projectAssets) {
       for (const ref of x.refs) out.push({ key: `${x.id}-${ref.role}-${ref.mediaId}`, mediaId: ref.mediaId, type: ref.role === "sweep" ? "video" : "image", slug: x.slug, title: x.name, sub: `${KIND_LABEL[x.kind]} · ${ROLE_LABEL[ref.role]}`, filter: "cast", open: { asset: x.id } });
       if (x.voice?.clipMediaId) out.push({ key: `${x.id}-voice`, mediaId: x.voice.clipMediaId, type: "audio", slug: x.slug, title: x.name, sub: "Voz", filter: "cast", open: { asset: x.id } });
     }
     project.shots.forEach((s, i) => {
       const n = String(i + 1).padStart(2, "0");
-      if (s.set?.status === "done" && s.set.mediaId) out.push({ key: `${s.id}-set`, mediaId: s.set.mediaId, type: "image", slug: s.slug, title: `${n} · ${s.title}`, sub: "Decorado vacío", filter: "shots", open: { shot: s.id, view: "set" } });
+      if (s.set?.status === "done" && s.set.mediaId) out.push({ key: `${s.id}-set`, mediaId: s.set.mediaId, type: "image", slug: s.slug, title: `${n} · ${s.title}`, sub: "Decorado", filter: "shots", open: { shot: s.id, view: "set" } });
       if (s.keyframe?.status === "done" && s.keyframe.mediaId) out.push({ key: `${s.id}-kf`, mediaId: s.keyframe.mediaId, type: "image", slug: s.slug, title: `${n} · ${s.title}`, sub: s.approved ? "Fotograma aprobado" : "Fotograma", filter: "shots", open: { shot: s.id, view: "keyframe" } });
       if (s.video?.status === "done" && s.video.mediaId) out.push({ key: `${s.id}-v`, mediaId: s.video.mediaId, type: "video", slug: s.slug, title: `${n} · ${s.title}`, sub: "Clip", filter: "shots", open: { shot: s.id, view: "video" } });
     });
     return out;
   }, [project, projectAssets]);
-  const shown = items.filter((i) => filter === "all" || i.filter === filter);
+  const normalizedQuery = normalizeSearchText(query);
+  const matches = (item: Item) => !normalizedQuery || [item.title, item.slug, item.sub].some((value) => normalizeSearchText(value).includes(normalizedQuery));
+  const shown = items.filter((i) => (filter === "all" || i.filter === filter) && matches(i));
   const count = (f: Filter) => items.filter((i) => f === "all" || i.filter === f).length;
 
   return (
@@ -103,18 +129,18 @@ export default function ResourcesPage() {
       <Topbar title="Recursos">
         {tab === "cast" ? (
           <>
-            <button className="btn btn--ghost btn--sm" onClick={() => setPicker(true)} disabled={!others.length}>
+            <Button variant="ghost" size="sm" onClick={() => setPicker(true)} disabled={!others.length}>
               <Icon name="library" size={14} /> De la biblioteca
-            </button>
-            <button className="btn btn--sm" onClick={() => a.ask("Analiza el guion y crea los personajes, el lugar y los objetos que falten, con descripción en inglés, apodo visual y medidas.")}>
+            </Button>
+            <Button variant="default" size="sm" onClick={() => a.ask("Analiza el guion y crea los personajes, el lugar y los objetos que falten, con descripción en inglés, apodo visual y medidas.")}>
               <Icon name="wand" size={14} /> Sacar del guion
-            </button>
+            </Button>
           </>
         ) : (
           project.resources.length > 0 && (
-            <button className="btn btn--sm" onClick={() => a.ask("Revisa el material suelto del proyecto: describe cada recurso en inglés y propón cuáles convertir en personaje, lugar u objeto.")}>
+            <Button variant="default" size="sm" onClick={() => a.ask("Revisa el material suelto del proyecto: describe cada recurso en inglés y propón cuáles convertir en personaje, lugar u objeto.")}>
               <Icon name="wand" size={14} /> Ordenar material
-            </button>
+            </Button>
           )
         )}
       </Topbar>
@@ -122,23 +148,31 @@ export default function ResourcesPage() {
         <div className="page__inner stack" style={{ gap: 28 }}>
           <div className="row">
             <div className="seg" role="group" aria-label="Vista">
-              <button aria-pressed={tab === "cast"} onClick={() => setTab("cast")}>
+              <Button variant="custom" aria-pressed={tab === "cast"} onClick={() => setTab("cast")}>
                 <Icon name="assets" size={13} /> Reparto y lugares
-              </button>
-              <button aria-pressed={tab === "gallery"} onClick={() => setTab("gallery")}>
+              </Button>
+              <Button variant="custom" aria-pressed={tab === "gallery"} onClick={() => setTab("gallery")}>
                 <Icon name="gallery" size={13} /> Galería <span className="mono faint">{items.length}</span>
-              </button>
+              </Button>
             </div>
             <span className="spacer" />
             <span className="hint row">
               <Icon name="at" size={13} /> Todo tiene un @: escríbelo en cualquier campo para usarlo.
             </span>
           </div>
+          <div className="collection-tools">
+            <label className="collection-search">
+              <Icon name="search" size={15} />
+              <InputControl type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tab === "cast" ? "Buscar en los recursos del proyecto…" : "Buscar en la galería…"} aria-label={tab === "cast" ? "Buscar en reparto y lugares" : "Buscar en la galería"} />
+              {query && <Button type="button" className="collection-search__clear" onClick={() => setQuery("")} aria-label="Borrar búsqueda"><Icon name="close" size={15}/></Button>}
+            </label>
+            <span className="hint" aria-live="polite">{tab === "gallery" ? `${shown.length} de ${items.length} elementos` : `${projectAssets.filter((asset) => !normalizedQuery || [asset.name, asset.slug, asset.handle, asset.description, ...asset.tags].some((value) => normalizeSearchText(value).includes(normalizedQuery))).length} assets`}</span>
+          </div>
 
           {tab === "cast" ? (
             <div className="asset-groups">
               {KINDS.filter((k) => k !== "style" || projectAssets.some((x) => x.kind === "style")).map((kind) => {
-                const list = projectAssets.filter((x) => x.kind === kind);
+                const list = projectAssets.filter((x) => x.kind === kind && (!normalizedQuery || [x.name, x.slug, x.handle, x.description, ...x.tags].some((value) => normalizeSearchText(value).includes(normalizedQuery))));
                 return (
                   <section key={kind}>
                     <div className="group-head">
@@ -149,7 +183,7 @@ export default function ResourcesPage() {
                       {list.map((x) => (
                         <AssetCard key={x.id} asset={x} selected={x.id === selected} onClick={() => setSelected(x.id)} />
                       ))}
-                      <button className="asset-card asset-card--add" onClick={() => add(kind)}>
+                      <Button className="asset-card asset-card--add" onClick={() => add(kind)}>
                         <div className="asset-card__img">
                           <Icon name="plus" size={20} />
                         </div>
@@ -157,14 +191,15 @@ export default function ResourcesPage() {
                           <b>Nuevo</b>
                           <span>{KIND_LABEL[kind].toLowerCase()}</span>
                         </div>
-                      </button>
+                      </Button>
                     </div>
                   </section>
                 );
               })}
             </div>
           ) : (
-            <div className="stack" style={{ gap: 20 }}>
+            <div className={`stack gallery-drop${galleryDrop.over ? " is-over" : ""}`} style={{ gap: 20 }} {...galleryDrop.handlers}>
+              {galleryDrop.over && <DropVeil title="Suelta los archivos en la galería" hint={organize ? "La IA los clasificará como personaje, lugar, objeto o material." : "Se guardarán como material con su @."} />}
               <Dropzone onFiles={drop} compact disabled={!!intake.stage}>
                 {intake.stage ? (
                   <b className="row">
@@ -174,7 +209,7 @@ export default function ResourcesPage() {
                   <>
                     <b>Añadir archivos</b>
                     <label className="row" style={{ gap: 6 }} onClick={(e) => e.stopPropagation()}>
-                      <input type="checkbox" checked={organize} onChange={(e) => setOrganize(e.target.checked)} />
+                      <InputControl type="checkbox" checked={organize} onChange={(e) => setOrganize(e.target.checked)} />
                       <span>Que la IA los clasifique (personaje, lugar, objeto o material)</span>
                     </label>
                   </>
@@ -189,15 +224,16 @@ export default function ResourcesPage() {
                     ["shots", "Planos"],
                   ] as [Filter, string][]
                 ).map(([f, label]) => (
-                  <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                  <Button variant="custom" key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>
                     {label} <span className="mono">{count(f)}</span>
-                  </button>
+                  </Button>
                 ))}
               </div>
               {shown.length === 0 ? (
                 <div className="empty">
-                  <b>{filter === "loose" ? "No hay material suelto" : "Todavía no hay nada aquí"}</b>
-                  Suelta archivos arriba, o genera referencias y fotogramas: todo aparece aquí con su @.
+                  <b>{normalizedQuery ? "No hay resultados" : filter === "loose" ? "No hay material suelto" : "Todavía no hay nada aquí"}</b>
+                  {normalizedQuery ? "Prueba con otro término o cambia el filtro." : "Suelta archivos arriba, o genera referencias y fotogramas: todo aparece aquí con su @."}
+                  {normalizedQuery && <Button variant="default" size="sm" onClick={() => setQuery("")}>Borrar búsqueda</Button>}
                 </div>
               ) : (
                 <div className="gallery">
@@ -226,9 +262,9 @@ export default function ResourcesPage() {
                         {body}
                       </Link>
                     ) : (
-                      <button key={it.key} className="gallery__item" onClick={() => (it.open.asset ? setSelected(it.open.asset) : setResource(it.open.resource!))}>
+                      <Button key={it.key} className="gallery__item" onClick={() => (it.open.asset ? setSelected(it.open.asset) : setResource(it.open.resource!))}>
                         {body}
-                      </button>
+                      </Button>
                     );
                   })}
                 </div>
@@ -256,6 +292,7 @@ export default function ResourcesPage() {
             }}
           />
           {(current.kind === "character" || current.kind === "prop") && <VisualVariants key={"variants-" + current.id} asset={current} />}
+          {current.kind === "location" && <SpatialSceneEditor key={"scene-" + current.id} asset={current} />}
           {current.kind === "location" && <SpatialViews key={"views-" + current.id} asset={current} />}
         </Drawer>
       )}
@@ -271,10 +308,16 @@ export default function ResourcesPage() {
           />
         </Drawer>
       )}
-      <Modal open={picker} title="Añadir desde la biblioteca" onClose={() => setPicker(false)}>
+      <Modal open={picker} title="Añadir desde la biblioteca" onClose={() => { setPicker(false); setPickerQuery(""); }}>
         <p className="muted" style={{ margin: 0 }}>Assets de otros proyectos. Se comparten: si los editas, cambian en todos.</p>
+        <label className="collection-search">
+          <Icon name="search" size={15} />
+          <InputControl type="search" value={pickerQuery} onChange={(event) => setPickerQuery(event.target.value)} placeholder="Buscar por nombre, @ o descripción…" aria-label="Buscar assets de la biblioteca" />
+          {pickerQuery && <Button type="button" className="collection-search__clear" onClick={() => setPickerQuery("")} aria-label="Borrar búsqueda"><Icon name="close" size={15}/></Button>}
+        </label>
+        <span className="hint" aria-live="polite">{pickerAssets.length} de {others.length} assets disponibles</span>
         <div className="asset-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", maxHeight: 420, overflow: "auto" }}>
-          {others.map((x) => (
+          {pickerAssets.map((x) => (
             <AssetCard
               key={x.id}
               asset={x}
@@ -282,10 +325,12 @@ export default function ResourcesPage() {
                 patchProject({ assetIds: [...project.assetIds, x.id] });
                 setSelected(x.id);
                 setPicker(false);
+                setPickerQuery("");
               }}
             />
           ))}
         </div>
+        {pickerAssets.length === 0 && <div className="empty"><b>No hay resultados</b>Prueba otro nombre o apodo con @.</div>}
       </Modal>
     </>
   );

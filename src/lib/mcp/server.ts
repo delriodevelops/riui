@@ -43,9 +43,10 @@ const SERVER_INFO = { name: "riui", title: "RIUI", version: "0.1.0" };
 
 const INSTRUCTIONS = `RIUI turns an idea or a script into a coherent storyboard and video. Every project has a script, a visual bible, assets (characters, locations, props, styles), shots and loose resources. Every asset, shot and resource has a unique @slug: tools accept @slugs wherever they take an id, and @slug inside a shot's action, camera or notes is resolved by the prompt engine (an asset becomes its visual handle, never its name).
 Project edit tools prepare a proposal first; they do not write by themselves. If a result says status "proposed", nothing was changed: show its title, before/after summary and impact to the user. For significant changes, call apply_action with the projectId and actionId only after an explicit yes. Routine reversible changes are applied and verified automatically. Status "verified" is the only status that means persisted and read back; "failed" means do not claim success. list_actions shows the durable history, undo_action reverts a verified action, discard_action drops a proposal.
-Start with list_projects, then get_project. get_todo says what is missing, in order. add_files drops local files into a project and lets RIUI's language model sort them.
+Start with list_projects, then get_project. get_todo says what is missing, in order. add_files drops local files into a project and lets RIUI's language model sort them. Documents already in a project appear in resources with type "document" (PDF, Word, TXT, Markdown…): read their extracted text with read_document (accepts id or @slug). Do not claim a project PDF cannot be read without calling read_document first.
 Text that goes to image/video models (asset descriptions, action, camera, bible) is written in English, with no character names or ages. Dialogue stays in its original language.
 Craft: read the resources riui://bible (production bible: what makes shots coherent) and riui://skills/<id> before writing prompts or descriptions, and riui://prompt-guide before improving a prompt. Prompts are always compiled by RIUI from the data: improve the data (action, camera, bible, asset descriptions), not the compiled text.
+Spatial intelligence: spatialScenes, shot blocking/camera intent and spatialGuidance are optional staging helpers in metres (right-handed: +X screen-right, +Y up, +Z toward the master camera). Every anchor, primitive and subject carries provenance and confidence: reconstructed+verified is a real reconstruction, estimated/manual/unobserved is not. Never present an estimated proxy, relative depth map or schematic guidance render as verified physical truth. Spatial guidance resources (resources with spatialGuidance, nonCanonical) are optional framing diagrams attached only when fresh (sceneHash/cameraHash/blockingHash/lightState/aspect match), when the model declares spatial conditioning, and never in place of canonical plate, set, face, wardrobe or prop references. Use update_spatial_scene and update_shot (blocking, spatialGuidance) to propose spatial edits; the assistant/MCP cannot declare reconstructed or verified geometry, and spatial impact reports affected shots, provenance/confidence and guidance that goes stale or off. Do not download or run research-only models.
 Generating costs the user money. Always two steps: quote_generation (compiles, lints and prices; nothing is spent) → show the user what, the prompt and the estimated cost and ask → only after an explicit yes, generate with the quoteId → generation_status until done. Never chain quote and generate without the user's answer in between. estimate_project gives the whole remaining cost and what each account's balance covers: check it before a batch and adapt (cheaper model, key shots first) when it does not fit. Recommended order (law 6): character face → outfit → sheet; location plate, then its 360° sweep (target sweep) and take_sweep_angles so every axis is the same place; voice for characters who speak; then each shot's keyframe, the user approves it in the app, then its video.`;
 
 const str = { type: "string" };
@@ -110,7 +111,7 @@ const GEN_TOOLS = [
   {
     name: "quote_generation",
     description:
-      "Step 1 of 2 to generate. Compiles the prompt with RIUI's engine, lints it and estimates the cost. Spends nothing. target: set (shotId: the empty set from the shot's camera, made from the location plate; approve it, then the keyframe adds the cast onto it so the place and framing stay fixed) | keyframe | video (shotId), asset_ref (assetId + role face/outfit/sheet/plate/reverse/object/style), sweep (assetId of a location: one 360° pan of the empty place starting on its plate, production bible §9), voice (assetId: character reference clip, voicesheet), line (shotId + index: one dialogue line). model: catalog id (list_models), default the project's. prompt: optional override of the compiled prompt (discouraged). Returns a quoteId to pass to generate after the user agrees.",
+      "Step 1 of 2 to generate. Compiles the prompt with RIUI's engine, lints it and estimates the cost. Spends nothing. target: set (shotId: the unoccupied set from the shot's camera, with visible vehicles and large props positioned on the site; approve it, then the keyframe adds the cast onto it so the place and framing stay fixed) | keyframe | video (shotId), asset_ref (assetId + role face/outfit/sheet/plate/reverse/object/style), sweep (assetId of a location: one 360° pan of the empty place starting on its plate, production bible §9), voice (assetId: character reference clip, voicesheet), line (shotId + index: one dialogue line). model: catalog id (list_models), default the project's. prompt: optional override of the compiled prompt (discouraged). Returns a quoteId to pass to generate after the user agrees.",
     inputSchema: withProject({
       required: ["target"],
       properties: {
@@ -376,6 +377,11 @@ function actionSummary(action: Awaited<ReturnType<typeof prepareToolAction>>) {
     noop: !!action.noop,
     requiresConfirmation: action.status === "proposed" && action.risk === "significant",
     riskReasons: action.riskReasons,
+    ...(action.impact.spatial ? {
+      affectedShotIds: action.impact.affectedShotIds,
+      spatial: action.impact.spatial,
+    } : {}),
+    ...(action.impact.staleGenerations.length ? { staleGenerations: action.impact.staleGenerations } : {}),
     changes: action.changes.map((change) => ({
       label: change.label,
       operation: change.operation,

@@ -1,5 +1,7 @@
 import { startFrameOf, type Asset, type Project, type Shot } from "@/lib/domain/types";
+import { hasReverseGeography, sideContradictions } from "@/lib/domain/directions";
 import type { ImageModel, PromptSkill, VideoModel } from "@/lib/providers/catalog";
+import { JOEY_MAX_CUTS, JOEY_MIN_CUT_SECONDS } from "./directing-guidance";
 
 /**
  * Best-practice linter. Every rule comes from docs/PRODUCTION_BIBLE.md and
@@ -24,6 +26,8 @@ export interface LintInput {
   skill: PromptSkill | "castkit";
   /** Names of characters and props: they must never appear in a prompt. */
   names: string[];
+  /** Assets attached as images in this prompt: their look must not be re-described in the text. */
+  referenceDescriptions?: { name: string; description: string }[];
   refCount: number;
   imageModel?: ImageModel;
   videoModel?: VideoModel;
@@ -49,23 +53,29 @@ function findAll(text: string, re: RegExp, skipNegated = true): string[] {
 /** Joey: smoke or fog that is part of the story is declared as a physical thing, and then allowed. */
 const storySmoke = (p: string) => /\bTHE (SMOKE|FOG|MIST|HAZE|STEAM) IS REAL\b/i.test(p);
 
-/** Multi-shot prompts: the timing header must add up, and shots shorter than ~2.5 s get compressed (Joey, IVY #52→#53). */
+/** Multi-shot prompts: the timing header must add up, and short cuts can compress actions (Joey, IVY #52→#53). */
 function lintMultishot(p: string, duration: number | undefined, add: (i: Issue) => void) {
   const head = /\b(\d+) shots?\.\s*Total (\d+(?:\.\d+)?) seconds?/i.exec(p);
   if (!head) return;
   const n = Number(head[1]);
   const total = Number(head[2]);
   if (n < 2) return;
-  const runs = [...p.matchAll(/shot (\d+) runs (\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?)\s*s/gi)].map((m) => [Number(m[2]), Number(m[3])]);
+  const runs = [...p.matchAll(/shot (\d+) runs (\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?)\s*s/gi)]
+    .map((m) => ({ index: Number(m[1]), start: Number(m[2]), end: Number(m[3]) }));
   const src = "Joey (cabecera de tiempos en todos sus multiplano)";
   if (runs.length !== n)
     add({ rule: "multishot-timing", severity: "warning", message: `Dice ${n} planos pero hay ${runs.length} tramos «shot k runs a–b s». Cada plano necesita su tramo.`, source: src });
-  else if (Math.abs(runs[runs.length - 1][1] - total) > 0.05 || runs.some(([a], i) => i > 0 && Math.abs(a - runs[i - 1][1]) > 0.05))
+  else if (Math.abs(runs[runs.length - 1].end - total) > 0.05 || runs.some((run, i) =>
+    run.index !== i + 1 || run.end <= run.start || Math.abs(run.start - (runs[i - 1]?.end ?? 0)) > 0.05))
     add({ rule: "multishot-timing", severity: "warning", message: "Los tramos de tiempo no encadenan o no suman la duración total.", source: src });
   if (duration !== undefined && Math.abs(duration - total) > 0.05)
     add({ rule: "multishot-timing", severity: "warning", message: `La cabecera dice ${total} s y el plano dura ${duration} s.`, source: src });
-  if (n > 10 || total / n < 2.5)
-    add({ rule: "multishot-density", severity: "warning", message: `${n} planos en ${total} s: con menos de ~2,5 s por plano el modelo comprime o salta acciones. Parte la secuencia.`, source: "Joey (IVY #52→#53: 11 planos en 30 s → 3 en 10 s)" });
+  const short = runs.filter(run => run.end > run.start && run.end - run.start < JOEY_MIN_CUT_SECONDS);
+  if (n > JOEY_MAX_CUTS || short.length)
+    add({ rule: "multishot-density", severity: "warning", message: [
+      n > JOEY_MAX_CUTS && `La secuencia tiene ${n} tomas. Valora repartirla en varios clips.`,
+      short.length && `Tomas de menos de ${JOEY_MIN_CUT_SECONDS.toLocaleString("es")} s: ${short.map(run => run.index).join(", ")}. Revisa si la acción y el diálogo caben.`,
+    ].filter(Boolean).join(" "), source: "Joey (IVY #52→#53)" });
 }
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -79,6 +89,16 @@ export function lintPrompt(input: LintInput): Issue[] {
     const hits = findAll(p, new RegExp(`\\b${escape(name.trim())}\\b`, "i"), false);
     if (hits.length)
       add({ rule: "no-names", severity: "error", message: `El nombre «${name}» aparece en el prompt. Usa su apodo visual: el nombre no aporta nada y a veces hace que el modelo invente.`, source: "skills (castkit, shotcaller) + pruebas", match: hits[0] });
+  }
+
+  // An attached reference already carries its own look: repeating its description in text makes
+  // the model redraw and transform the reference.
+  for (const ref of input.referenceDescriptions ?? []) {
+    const sentences = (ref.description.match(/[^.!?]+(?:[.!?]+|$)/g) ?? [])
+      .map((s) => s.trim()).filter((s) => s.length >= 28 && s.split(/\s+/).length >= 4);
+    const hit = sentences.find((s) => p.toLowerCase().includes(s.toLowerCase()));
+    if (hit)
+      add({ rule: "reference-redescription", severity: "warning", message: `«${ref.name}» viaja como referencia adjunta y el prompt vuelve a describirla («${hit.slice(0, 80)}${hit.length > 80 ? "…" : ""}»). Deja que la imagen lleve su aspecto y describe solo colocación, estado, acción y escala; repetir la descripción hace que el modelo la redibuje y la transforme.`, source: "skills (scenecraft, banana-pro-director) + usuario", match: hit });
   }
 
   // Prompts go in English: models follow it better. Dialogue in quotes keeps its own language.
@@ -117,7 +137,8 @@ export function lintPrompt(input: LintInput): Issue[] {
     if (!/\b(no music|no bgm|no score)\b/i.test(p))
       add({ rule: "no-music", severity: "warning", message: "Falta prohibir la música. Sin «no music» el modelo añade banda sonora y hay que separarla después.", source: "Joey (ZARA, IVY: «NO MUSIC — CRITICAL») + vídeos-guía" });
 
-    const speaks = /\bsays\b[^"\n]{0,80}"|\bTHE SCRIPT\b|\bDIALOGUE:/i.test(p);
+    // "THE SCRIPT" is an uppercase section marker; plain prose like "described in the script" is not dialogue.
+    const speaks = /\bsays\b[^"\n]{0,80}"/i.test(p) || p.includes("THE SCRIPT") || /\bDIALOGUE:/i.test(p);
     if (speaks) {
       if (!/nothing improvised|exactly as written/i.test(p))
         add({ rule: "dialogue-script", severity: "warning", message: "Diálogo sin la fórmula anti-improvisación: añade que se dice tal cual, en orden, sin improvisar, añadir ni saltar nada.", source: "Joey (SW, RE: THE SCRIPT)" });
@@ -131,7 +152,10 @@ export function lintPrompt(input: LintInput): Issue[] {
     add({ rule: "door-spec", severity: "info", message: "Hay una puerta sin especificar. Fija cuántas hay, de qué lado está la bisagra y hacia dónde abre (o que está abierta o cerrada todo el plano).", source: "Joey (RE #412→#416, IVY)", match: door[0] });
 
   const tags = [...new Set(p.match(/@image\d+/g) ?? [])];
-  const ungoverned = tags.filter((t) => !p.split("\n").some((sent) => sent.includes(t) && /\b(governs?|controls?|only|source of truth|not used|never for|100% (this|match))\b/i.test(sent)));
+  const refLines = p.split("\n");
+  const ungoverned = tags.filter((t) => !refLines.some((line) =>
+    (line.match(/@image\d+/g) ?? []).some(tag => tag === t) &&
+    /\b(governs?|controls?|only|source of truth|not used|never for|100% (this|match)|visual reference for this object|site materials, colours and light)\b/i.test(line)));
   if (ungoverned.length)
     add({ rule: "ref-governance", severity: "warning", message: `${ungoverned.join(", ")} no dice qué gobierna. Cada referencia controla una cosa («governs face and outfit only, never the backdrop»); si no, el modelo copia también encuadre, luz o vestuario.`, source: "Joey (RE #27→#28, ZARA #8)", match: ungoverned[0] });
 
@@ -190,6 +214,13 @@ export const blockingIssues = (issues: Issue[]) => issues.filter((i) => i.severi
 /** Data checks on a shot, independent of the prompt text. */
 export function lintShot(shot: Shot, project: Project, assets: Record<string, Asset>, kind: "image" | "video"): Issue[] {
   const issues: Issue[] = [];
+  const lightState = shot.lightState?.trim();
+  if (lightState && !project.bible.lightStates?.some(state => state.name.trim().toLowerCase() === lightState.toLowerCase())) {
+    issues.push({
+      rule: "unknown-light-state", severity: "warning", source: "biblia §5",
+      message: `El estado de luz «${lightState}» no figura en la biblia. El prompt usa la luz base. Elige un estado existente o añádelo a la biblia.`,
+    });
+  }
   const used = shot.assetIds.map((id) => assets[id]).filter(Boolean);
   for (const a of used) {
     if (a.refs.length === 0)
@@ -211,30 +242,83 @@ export function lintShot(shot: Shot, project: Project, assets: Record<string, As
   }
   // Everyone in frame has their own action, micro-action and expression, not only whoever drives the shot.
   const cast = used.filter((a) => a.kind === "character");
-  if (cast.length >= 2 && shot.action.trim()) {
+  if (cast.length && shot.action.trim()) {
     const text = shot.action.toLowerCase();
+    const microAction = /\b(breath(?:es|ing)?|blink(?:s|ing)?|jaw|shoulder(?:s)?|weight|grip(?:s|ping)?|adjust(?:s|ing)?|tighten(?:s|ing)?|swallow(?:s|ing)?|glance(?:s|d|ing)?|fidget(?:s|ing)?|shifts?|turns?|steps?|walks?|reaches?|sets? down|holds?|holding|slides?|sliding|lowers?|raises?|reaction|micro-expression)\b/i;
     // The context may already have resolved @slug to the visual handle.
-    for (const c of new Set(cast))
-      if (!text.includes(`@${c.slug.toLowerCase()}`) && !(c.handle && text.includes(c.handle.toLowerCase())))
+    for (const c of new Set(cast)) {
+      const handle = c.handle.toLowerCase();
+      const shortHandle = handle.replace(/\b(long|short|dark|light)\s+/g, "");
+      const identified = text.includes(`@${c.slug.toLowerCase()}`) || (handle && text.includes(handle))
+        || (cast.length === 1 && shortHandle.split(" ").length >= 4 && text.includes(shortHandle));
+      if (!identified || !microAction.test(text))
         issues.push({
           rule: "everyone-acts",
           severity: "warning",
           message: `La acción no dice qué hace «${c.name}» (menciónalo con @${c.slug}): escribe su acción, su microacción y su expresión con segundos, aunque no sea quien lleva el plano. Si no, se queda congelado mientras otro actúa.`,
           source: "biblia §4",
         });
+    }
   }
   // HANAMI 04→07: with no place written for each person, every clip set the cast down anew.
   const unplaced = cast.filter((c) => !shot.propStates[c.id]?.trim());
-  if (cast.length >= 2 && unplaced.length)
+  if (unplaced.length)
     issues.push({
       rule: "cast-placed",
       severity: "warning",
-      message: `No dice dónde está ${unplaced.map((c) => `«${c.name}»`).join(", ")} al empezar (en metros del lugar y a qué lado): el modelo los colocará a su manera y cambiarán de sitio respecto al plano anterior. Escríbelo en «Dónde está cada cosa», o en el plano anterior dónde acaba cada uno.`,
+      message: `No dice dónde está ${unplaced.map((c) => `«${c.name}»`).join(", ")} al empezar (en metros del lugar y a qué lado): el modelo lo colocará a su manera y cambiará de sitio respecto al plano anterior. Escríbelo en «Dónde está cada cosa», o en el plano anterior dónde acaba cada uno.`,
       source: "biblia §8 (HANAMI)",
     });
+  // Gaze and facing are the first thing models reinvent between shots: require them in the data
+  // (or in a bible rule) anchored to the place, not only to the camera.
+  const facingCue = /\b(face|faces|faced|facing|look|looks|looked|looking|gaze[ds]?|eyes?|toward|towards|away from|profile|back view|front view|three-quarter|left|right|east|west|north|south)\b/i;
+  const bibleDirection = /\b(look|looks|looking|gaze[ds]?|eyes?|facing|faces?|turns? to face|toward|towards)\b/i;
+  const bibleHasDirection = bibleDirection.test(`${project.bible.geography} ${project.bible.rules.join(" ")}`);
+  const unoriented = cast.filter((c) => {
+    const state = shot.propStates[c.id]?.trim();
+    return !!state && !facingCue.test(state) && !bibleHasDirection;
+  });
+  if (unoriented.length)
+    issues.push({
+      rule: "cast-facing",
+      severity: "warning",
+      message: `El estado de ${unoriented.map((c) => `«${c.name}»`).join(", ")} no dice hacia dónde mira ni hacia dónde está girado. Añádelo anclado al lugar («body facing east, eyes on the open coach door»): si no, la mirada cambia entre planos.`,
+      source: "biblia §4 (direcciones ancladas al lugar) + pruebas",
+    });
+  // Screen-direction contradictions between the shot text and the place map.
+  const sideNames: Record<string, string> = {
+    train: "el tren", track: "las vías", column: "las columnas", wall: "la pared", bench: "el banco",
+    clock: "el reloj", sea: "el mar", railing: "la barandilla", canopy: "la marquesina", door: "la puerta",
+    window: "la ventana", platform: "el andén", building: "el edificio", sun: "el sol",
+    suitcase: "la maleta", envelope: "el sobre",
+  };
+  const fieldNames = { camera: "la cámara", action: "la acción", notes: "las notas", propStates: "el estado inicial", endStates: "el estado final" } as const;
+  for (const conflict of sideContradictions(project.bible, shot, assets)) {
+    issues.push({
+      rule: "side-contradiction",
+      severity: "warning",
+      source: "biblia §4 (direcciones ancladas al lugar)",
+      message: `El mapa sitúa ${sideNames[conflict.keyword] ?? `«${conflict.keyword}»`} a la ${conflict.expected === "left" ? "izquierda" : "derecha"} en la vista ${shot.view === "reverse" ? "de contraplano" : "principal"}, pero ${fieldNames[conflict.field]} lo coloca a la ${conflict.actual === "left" ? "izquierda" : "derecha"} («${conflict.match}»). Corrige el texto o la vista del plano.`,
+      match: conflict.match,
+    });
+  }
+  if (shot.view === "reverse" && used.some((asset) => asset.kind === "location") && !hasReverseGeography(project.bible)) {
+    issues.push({
+      rule: "reverse-geography",
+      severity: "warning",
+      source: "biblia §4 (mapa del lugar)",
+      message: "El plano usa el contraplano, pero el mapa del lugar no dice qué queda a cada lado en la vista inversa. Añade una frase al mapa (p. ej. «Reverse view: train frame-right, wall and columns frame-left») o el modelo copiará el lado de la vista principal.",
+    });
+  }
   if (!shot.action.trim())
     issues.push({ rule: "shot-action", severity: "warning", message: "Falta la acción visible en inglés: es lo que el modelo convierte en imagen.", source: "skill shotcaller (escribe lo visible)" });
-  if (kind === "video" && !startFrameOf(shot))
+  if (kind === "video") shot.cuts?.forEach((cut, i) => {
+    if (cut.travel && !cut.mover?.trim())
+      issues.push({ rule: "motion-subject", severity: "warning", message: `Plano ${i + 1} · Indica quién se mueve para aplicar la dirección.`, source: "biblia §8" });
+    if (cut.travel && (cut.travel === "right" ? /right to (screen )?left/i : /left to (screen )?right/i).test(cut.action))
+      issues.push({ rule: "motion-conflict", severity: "warning", message: `Plano ${i + 1} · Revisa si la acción contradice el sentido elegido.`, source: "biblia §8" });
+  });
+  if (kind === "video" && !startFrameOf(shot) && !(shot.cuts && shot.cuts.length > 1 && shot.fromKeyframe === false))
     issues.push({ rule: "video-needs-keyframe", severity: "warning", message: "Sin fotograma, el vídeo se construye solo con referencias y texto, y el lugar, la escala y las posiciones pueden cambiar respecto a los otros planos. Se puede; lo recomendado es aprobar antes un fotograma.", source: "constitución, ley 6 (recomendación)" });
   if (kind === "video" && startFrameOf(shot) && !shot.approved)
     issues.push({ rule: "video-approved-keyframe", severity: "info", message: "El fotograma no está aprobado. Animar un fotograma con fallos cuesta más que repetirlo.", source: "biblia §7" });

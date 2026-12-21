@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 
 export type ThemeChoice = "system" | "light" | "dark";
@@ -35,9 +36,9 @@ export function ThemeSelect() {
   return (
     <div className="seg" role="group" aria-label="Apariencia">
       {(["system", "light", "dark"] as const).map((v) => (
-        <button key={v} type="button" aria-pressed={choice === v} onClick={() => pick(v)}>
+        <Button variant="custom" key={v} type="button" aria-pressed={choice === v} onClick={() => pick(v)}>
           {v === "system" ? "Sistema" : v === "light" ? "Claro" : "Oscuro"}
-        </button>
+        </Button>
       ))}
     </div>
   );

@@ -8,7 +8,7 @@ Basado en las 1507 generaciones revisadas (ver `patterns.md` para las reglas y s
 2. **Tipo de pieza:** plate de lugar · hoja de personaje, prop o vehículo · hoja de voz · plano a partir de un fotograma · secuencia multiplano · extend (hacia delante o hacia atrás) · edit.
 3. **Duración, resolución y modo** (borrador o final).
 4. **Referencias adjuntas,** con su handle y qué debe gobernar cada una.
-5. **Personajes en el plano:** descripción, altura en cm, vestuario del estado actual y voz.
+5. **Personajes en el plano:** apodo visual, altura en cm, vestuario del estado actual y voz. Si el personaje ya viaja como referencia adjunta, anota qué imagen lo representa y no copies su descripción.
 6. **Lugar:** mapa (puntos cardinales y metros), puertas y fuentes de luz; estado de luz si difiere del plate.
 7. **Diálogo** (frases literales, idioma, acento, destinatario) o «sin diálogo».
 8. **Qué falló en la generación anterior** (síntoma observado), si es una iteración.
@@ -17,11 +17,11 @@ Basado en las 1507 generaciones revisadas (ver `patterns.md` para las reglas y s
 
 1. **Clasifica y elige la columna vertebral** del modelo (`patterns.md` §1). Reordena los bloques existentes en ese orden sin perder contenido.
 2. **Cabecera de tiempos** (multiplano): `N shots. Total X s — shot 1 runs a–b s …`. Comprueba que suma la duración. Si hay más de 1 plano cada 2,5 s o más de 10 planos, propón partirlo (IVY #52→#53).
-3. **Referencias:** a cada `@handle` le añades qué gobierna y qué no («governs face, hair, voice … never her outfit»; «controls geography … its framing is never reproduced»).
+3. **Referencias:** a cada `@handle` le añades qué gobierna y qué no («governs face, hair, voice … never her outfit»; «controls geography … its framing is never reproduced»). **No re-describas lo que ya está en la imagen adjunta:** repite solo el apodo visual, el estado/colocación/acción, la escala que la imagen no lleva y los locks cortos; si repites la descripción detallada de la cara, el vestuario, el lugar o el objeto, el modelo redibuja la referencia y la transforma.
 4. **Conflicto plate ↔ escena:** si la luz o el estado difiere del plate, escribe un bloque «… — CRITICAL, THIS OVERRIDES THE PLATE COMPLETELY» con exposición o estado concretos.
-5. **Personajes:** descripción completa en cada prompt (altura en cm, piel, pelo, prendas, joyas contadas, voz) + «THIS SCENE:» con su estado + prohibiciones propias. Si hay dos parecidos, añade un bloque de diferencias «never merge».
-6. **Geografía:** mapa del mundo (cardinales + metros) + SCREEN POSITIONS si hay dos o más personajes + puertas (número, bisagra y sentido de apertura) + lo que nunca se ve.
-7. **Objetos:** tamaño en cm + comparación con un objeto común; recuentos «exactly N»; estado (mojado o seco, abierto o cerrado) respecto al plano anterior; «no object moves before a hand or body touches it».
+5. **Personajes:** si el personaje NO tiene referencia adjunta, descripción completa en el prompt (altura en cm, piel, pelo, prendas, joyas contadas, voz). Si SÍ tiene referencia adjunta (hoja, cara o vestuario), NO repitas su descripción: usa el apodo visual + «identity, hair and outfit come unchanged from the attached reference» + «THIS SCENE:» con su estado y acción + prohibiciones propias. Si hay dos parecidos, añade un bloque de diferencias «never merge».
+6. **Geografía:** mapa del mundo (cardinales + metros) + SCREEN POSITIONS si hay dos o más personajes + puertas (número, bisagra y sentido de apertura) + lo que nunca se ve. Con plancha adjunta, describe cámara y colocación, no vuelvas a describir la arquitectura.
+7. **Objetos:** tamaño en cm + comparación con un objeto común (aunque haya referencia: la imagen no lleva escala); recuentos «exactly N»; estado (mojado o seco, abierto o cerrado) respecto al plano anterior; «no object moves before a hand or body touches it». Si el objeto tiene referencia adjunta, no repitas su diseño ni su descripción.
 8. **Cámara:** LENS LOCK por plano (mm + grados); movimiento único declarado como excluyente («panning only — no tilt, no push…»); el primer fotograma ya está en acción.
 9. **Interpretación:** microacciones observables; destinatario de cada mirada; vida constante (parpadeo irregular); ritmo (camina o corre; «every stage played in full»).
 10. **Atmósfera:** por defecto «the air is completely clear». Si el humo, la lluvia o la niebla son argumentales, descríbelos como un objeto físico con volumen y continuidad.
@@ -30,7 +30,7 @@ Basado en las 1507 generaciones revisadas (ver `patterns.md` para las reglas y s
 13. **Síntoma previo:** si viene de una iteración fallida, aplica la fila de la tabla síntoma → arreglo (`patterns.md` §10) como un bloque CRITICAL nuevo con título afirmativo.
 14. **CRITICAL:** prioriza. Lo específico de este plano va arriba; si hay más de 8, fusiona los afines.
 15. **LOCKS** al final: un resumen de una línea por bloqueo.
-16. **Reglas propias del modelo** (linter de RIUI): longitud, «IF ANY…» de HappyWan, sin grano en MAGI-2, NO ON-SCREEN TEXT, sin nombres ni edades (Joey sí usa nombres en los handles; en RIUI se mantienen los handles @ y las descripciones).
+16. **Reglas propias del modelo** (linter de RIUI): longitud, «IF ANY…» de HappyWan, sin grano en MAGI-2, NO ON-SCREEN TEXT, sin nombres ni edades, y sin repetir la descripción de un asset que viaja como referencia adjunta (`reference-redescription`).
 17. **Salida:** el prompt reescrito + una lista «cambio → motivo» + los supuestos hechos + el aviso de coste si se va a generar (lo lanza el usuario).
 
 ## C. Checklist rápido (sí/no)
@@ -38,8 +38,9 @@ Basado en las 1507 generaciones revisadas (ver `patterns.md` para las reglas y s
 - [ ] Columna vertebral del modelo en orden
 - [ ] Tiempos que suman la duración (multiplano)
 - [ ] Cada referencia con su frase de gobierno
+- [ ] Cada referencia adjunta SIN re-describir: apodo + estado/acción + escala; descripción completa solo si no hay imagen adjunta
 - [ ] OVERRIDE si la escena contradice al plate
-- [ ] Personajes completos + altura + voz + «THIS SCENE»
+- [ ] Personajes completos + altura + voz + «THIS SCENE» (o apodo + referencia si ya están adjuntos)
 - [ ] Mapa del mundo + posiciones en pantalla + puertas
 - [ ] Tamaños en cm y recuentos exactos
 - [ ] Óptica en mm y grados; movimiento único

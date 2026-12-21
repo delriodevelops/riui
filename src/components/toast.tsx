@@ -15,9 +15,9 @@ export function Toaster({ children }: { children: React.ReactNode }) {
   return (
     <Ctx.Provider value={push}>
       {children}
-      <div className="toasts" role="status" aria-live="polite">
+      <div className="toasts">
         {items.map((t) => (
-          <div key={t.id} className="toast">
+          <div key={t.id} className="toast" role={t.tone === "err" ? "alert" : "status"} aria-live={t.tone === "err" ? "assertive" : "polite"} aria-atomic="true">
             <span className={`dot ${t.tone === "ok" ? "dot--ok" : t.tone === "err" ? "dot--err" : "dot--run"}`} />
             <span>{t.text}</span>
           </div>

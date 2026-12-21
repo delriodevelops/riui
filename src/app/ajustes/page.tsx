@@ -1,9 +1,13 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { InputControl } from "@/components/ui/input";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { GlobalShell } from "@/components/shell";
 import { api, MCP_URL } from "@/components/api";
-import { Copy } from "@/components/ui";
+import { Copy, Picker } from "@/components/ui";
 import { ThemeSelect } from "@/components/theme";
+import { ProviderIcon } from "@/components/provider-icon";
+import { Icon } from "@/components/icons";
 import { useToast } from "@/components/toast";
 
 const MCP_CMD = `claude mcp add --transport http riui ${MCP_URL}`;
@@ -51,9 +55,12 @@ const fmt = (b: Balance, n: number) => (b.unit === "usd" ? `$${n.toLocaleString(
 function BalanceLine({ b, onSaved }: { b: Balance; onSaved: () => void }) {
   const toast = useToast();
   const [amount, setAmount] = useState("");
+  const [busy, setBusy] = useState(false);
   const manual = b.provider === "krea";
   const valid = amount.trim() !== "" && Number(amount) >= 0;
   const save = async (v: number | null) => {
+    if (busy) return;
+    setBusy(true);
     try {
       await api("/api/settings", { method: "PUT", body: { budgets: { [b.provider]: v } } });
       setAmount("");
@@ -61,6 +68,8 @@ function BalanceLine({ b, onSaved }: { b: Balance; onSaved: () => void }) {
       toast(v === null ? "Saldo borrado" : "Saldo apuntado");
     } catch (e) {
       toast((e as Error).message, "err");
+    } finally {
+      setBusy(false);
     }
   };
   return (
@@ -87,7 +96,7 @@ function BalanceLine({ b, onSaved }: { b: Balance; onSaved: () => void }) {
       )}
       {manual && (
         <div className="row">
-          <input
+          <InputControl
             className="input mono"
             inputMode="decimal"
             value={amount}
@@ -96,9 +105,9 @@ function BalanceLine({ b, onSaved }: { b: Balance; onSaved: () => void }) {
             aria-label={`Saldo de ${b.label} en dólares`}
             onKeyDown={(e) => e.key === "Enter" && valid && save(Number(amount))}
           />
-          <button className="btn btn--sm" onClick={() => save(Number(amount))} disabled={!valid}>
-            Apuntar
-          </button>
+          <Button variant="default" size="sm" onClick={() => save(Number(amount))} disabled={!valid || busy} aria-busy={busy}>
+            {busy ? "Guardando…" : "Apuntar"}
+          </Button>
         </div>
       )}
     </div>
@@ -122,7 +131,9 @@ function LlmEditor({ llm, active, onSaved }: { llm: Llm; active: boolean; onSave
   const [key, setKey] = useState("");
   const [base, setBase] = useState(llm.baseUrl);
   const [model, setModel] = useState(llm.model);
-  const [models, setModels] = useState<{ id: string; label?: string }[] | null>(null);
+  const [models, setModels] = useState<{ id: string; label?: string; tools?: boolean | null }[] | null>(null);
+  const [hiddenModels, setHiddenModels] = useState(0);
+  const [manual, setManual] = useState(false);
   const [busy, setBusy] = useState<"" | "models" | "save" | "test">("");
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -130,39 +141,43 @@ function LlmEditor({ llm, active, onSaved }: { llm: Llm; active: boolean; onSave
     setBusy("models");
     setResult(null);
     try {
-      const r = await api<{ models: { id: string; label?: string }[] }>("/api/settings/models", { body: { id: llm.id, apiKey: key || undefined, baseUrl: llm.editableBase ? base : undefined } });
-      setModels(r.models);
-      if (!model && r.models[0]) setModel(r.models[0].id);
-      if (!r.models.length) setResult({ ok: false, text: "El proveedor no ha devuelto modelos de chat. Escribe el id a mano." });
+      const r = await api<{ models: { id: string; label?: string; tools?: boolean | null }[] }>("/api/settings/models", { body: { id: llm.id, apiKey: key || undefined, baseUrl: llm.editableBase ? base : undefined } });
+      const compatible = r.models.filter((entry) => entry.tools !== false);
+      setHiddenModels(r.models.length - compatible.length);
+      setModels(compatible);
+      setModel((current) => compatible.some((entry) => entry.id === current) ? current : compatible.find((entry) => entry.id === llm.model)?.id || compatible[0]?.id || current);
+      if (!compatible.length) {
+        setResult({ ok: false, text: r.models.length ? "Ningún modelo de este proveedor admite tool calling." : "El proveedor no ha devuelto modelos de chat. Puedes escribir el id a mano y se comprobará." });
+      } else setManual(false);
     } catch (e) {
       setResult({ ok: false, text: (e as Error).message });
     } finally {
       setBusy("");
     }
-  }, [base, key, llm.editableBase, llm.id, model]);
+  }, [base, key, llm.editableBase, llm.id, llm.model]);
 
-  // Connected providers list their models straight away.
+  // Connected providers fetch their list as soon as they become ready (including after saving a new key).
   useEffect(() => {
-    if (llm.available) loadModels();
+    if (llm.available) void loadModels();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [llm.available, llm.id]);
 
   const save = async (test: boolean) => {
     setBusy("save");
     setResult(null);
     try {
+      const check = await api<{ tools: boolean; error?: string; model: string; ms: number }>("/api/settings/models/verify", {
+        body: { id: llm.id, model, apiKey: key || undefined, baseUrl: llm.editableBase ? base : undefined },
+      });
+      if (!check.tools) {
+        setResult({ ok: false, text: `Este modelo no admite tool calling y no se ha guardado. ${check.error ?? "Elige otro modelo."}`.trim() });
+        return;
+      }
       await api("/api/settings", { method: "PUT", body: { llm: { id: llm.id, apiKey: key || undefined, baseUrl: llm.editableBase ? base : undefined, model } } });
       setKey("");
       onSaved();
-      if (test) {
-        setBusy("test");
-        const r = await api<{ tools: boolean; model: string; ms: number }>("/api/settings/test", { body: { id: llm.id } });
-        setResult(
-          r.tools
-            ? { ok: true, text: `Funciona: ${r.model} responde y usa herramientas (${(r.ms / 1000).toFixed(1)} s).` }
-            : { ok: false, text: `${r.model} responde pero no ha llamado a la herramienta: el asistente y la ingesta lo necesitan. Prueba otro modelo.` },
-        );
-      } else toast("Guardado");
+      setResult({ ok: true, text: `Funciona: ${check.model} responde y usa herramientas (${(check.ms / 1000).toFixed(1)} s).` });
+      if (!test) toast("Guardado: el modelo admite herramientas");
     } catch (e) {
       setResult({ ok: false, text: (e as Error).message });
     } finally {
@@ -171,15 +186,35 @@ function LlmEditor({ llm, active, onSaved }: { llm: Llm; active: boolean; onSave
   };
 
   const disconnect = async () => {
-    await api("/api/settings", { method: "PUT", body: { llm: { id: llm.id, remove: true } } });
-    setModels(null);
-    setModel("");
+    setBusy("save");
     setResult(null);
-    onSaved();
+    try {
+      await api("/api/settings", { method: "PUT", body: { llm: { id: llm.id, remove: true } } });
+      setModels(null);
+      setModel("");
+      setResult({ ok: true, text: "Proveedor desconectado." });
+      await onSaved();
+    } catch (e) {
+      setResult({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy("");
+    }
   };
 
   const canSave = (llm.needsKey ? key.trim() || llm.hasKey : true) && (!llm.editableBase || /^https?:\/\//.test(base.trim()));
-  const listId = `models-${llm.id}`;
+  const modelOptions = useMemo(() => {
+    const list = (models ?? []).map((entry) => ({
+      value: entry.id,
+      label: entry.id,
+      ...(entry.tools === true
+        ? { badge: <span className="tool-badge" title="Tool calling verificado" aria-label="Tool calling verificado"><Icon name="tool" size={11} /></span>, ...(entry.label && entry.label !== entry.id ? { hint: entry.label } : {}) }
+        : entry.label && entry.label !== entry.id ? { hint: entry.label } : {}),
+    }));
+    if (model && !list.some((entry) => entry.value === model)) {
+      list.unshift({ value: model, label: model, hint: "modelo guardado / actual" });
+    }
+    return list;
+  }, [models, model]);
 
   return (
     <div className="llm-editor stack-s">
@@ -194,54 +229,69 @@ function LlmEditor({ llm, active, onSaved }: { llm: Llm; active: boolean; onSave
               </a>
             )}
           </span>
-          <input className="input mono" type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder={llm.hasKey ? `Guardada ${llm.keyHint} · escribe otra para cambiarla` : "Pega tu clave"} />
+          <InputControl className="input mono" type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder={llm.hasKey ? `Guardada ${llm.keyHint} · escribe otra para cambiarla` : "Pega tu clave"} />
         </label>
       )}
       {llm.editableBase && (
         <label className="field">
           <span className="label">URL del servidor</span>
-          <input className="input mono" value={base} onChange={(e) => setBase(e.target.value)} placeholder="https://…/v1" spellCheck={false} />
+          <InputControl className="input mono" value={base} onChange={(e) => setBase(e.target.value)} placeholder="https://…/v1" spellCheck={false} />
         </label>
       )}
-      <label className="field">
+      <div className="field">
         <span className="label">
-          Modelo
-          <button type="button" className="btn btn--ghost btn--sm" onClick={loadModels} disabled={busy !== "" || (llm.needsKey && !key.trim() && !llm.hasKey)}>
-            {busy === "models" ? <span className="spinner" /> : null} {models ? "Recargar lista" : "Cargar modelos del proveedor"}
-          </button>
+          <span>Modelo</span>
+          <Button type="button" variant="ghost" size="sm" onClick={() => { if (models?.length) setManual((value) => !value); else void loadModels(); }} disabled={busy !== "" || (llm.needsKey && !key.trim() && !llm.hasKey)}>
+            {busy === "models" ? <span className="spinner" /> : null} {models?.length ? (manual ? "Elegir de la lista" : "Escribir otro id") : models ? "Reintentar lista" : "Cargar modelos del proveedor"}
+          </Button>
         </span>
-        <input className="input mono" list={listId} value={model} onChange={(e) => setModel(e.target.value)} placeholder={models ? "Elige o escribe un id" : "Carga la lista o escribe el id del modelo"} spellCheck={false} />
-        <datalist id={listId}>
-          {(models ?? []).map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.label ?? ""}
-            </option>
-          ))}
-        </datalist>
-        {models && <span className="hint">{models.length} modelos disponibles con esta clave.</span>}
-      </label>
+        {models && models.length > 0 && !manual ? (
+          <Picker
+            value={model}
+            onChange={setModel}
+            label="Modelo"
+            placeholder="Elige un modelo"
+            leading={<ProviderIcon id={llm.id} size={15} />}
+            searchable
+            searchPlaceholder="Buscar modelo…"
+            options={modelOptions}
+          />
+        ) : (
+          <InputControl
+            className="input mono"
+            value={model}
+            onChange={(e) => setModel(e.target.value)}
+            placeholder={models ? "El proveedor no devolvió lista; escribe el id" : "Carga la lista o escribe el id del modelo"}
+            spellCheck={false}
+            aria-label="Id del modelo"
+          />
+        )}
+        {(models?.length ?? 0) > 0 && <span className="hint">{models!.length} modelos de {llm.label} compatibles con herramientas{hiddenModels > 0 ? ` · ${hiddenModels} sin tool calling ocultos` : ""}.</span>}
+        {models && models.length === 0 && <span className="hint">Ningún modelo de la lista admite tool calling.</span>}
+        {!models && busy !== "models" && <span className="hint">Pulsa «Cargar modelos del proveedor» para ver la lista; al guardar se comprueba que el modelo admite tool calling.</span>}
+      </div>
       {result && (
-        <div className="issue" role="status">
+        <div className="issue" role={result.ok ? "status" : "alert"}>
           <span className={`dot ${result.ok ? "dot--ok" : "dot--warn"}`} />
           <div>{result.text}</div>
         </div>
       )}
       <div className="row">
-        <button className="btn btn--primary btn--sm" onClick={() => save(true)} disabled={!canSave || !model.trim() || busy !== ""}>
+        <Button variant="primary" size="sm" onClick={() => save(true)} disabled={!canSave || !model.trim() || busy !== ""}>
           {busy === "save" || busy === "test" ? <span className="spinner" /> : null} Guardar y probar
-        </button>
-        <button className="btn btn--sm" onClick={() => save(false)} disabled={!canSave || busy !== ""}>
-          Solo guardar
-        </button>
+        </Button>
+        <Button variant="default" size="sm" onClick={() => save(false)} disabled={!canSave || !model.trim() || busy !== ""}>
+          Guardar
+        </Button>
         <span className="spacer" />
         {llm.source === "ajustes" && (
-          <button className="btn btn--ghost btn--sm btn--danger" onClick={disconnect}>
+          <Button variant="ghost" size="sm" className="btn--danger" onClick={disconnect} disabled={busy !== ""}>
             Desconectar
-          </button>
+          </Button>
         )}
       </div>
       <span className="hint">
-        {API_LABEL[llm.api]} · la clave se guarda solo en este ordenador (<code className="mono">data/settings.json</code>) y nunca vuelve al navegador.{active ? " Es el modelo que usan el asistente y la ingesta." : ""}
+        {API_LABEL[llm.api]} · solo se guardan modelos que superan la prueba de tool calling. La clave se guarda solo en este ordenador (<code className="mono">data/settings.json</code>) y nunca vuelve al navegador.{active ? " Es el modelo que usan el asistente y la ingesta." : ""}
       </span>
     </div>
   );
@@ -278,7 +328,7 @@ function SecretRow({ s, balance, onSaved }: { s: S["secrets"][number]; balance?:
       </div>
       <p className="hint" style={{ margin: 0 }}>{info.what}</p>
       <div className="row">
-        <input
+        <InputControl
           className="input mono"
           type="password"
           autoComplete="off"
@@ -289,13 +339,13 @@ function SecretRow({ s, balance, onSaved }: { s: S["secrets"][number]; balance?:
           aria-label={`Clave de ${info.label}`}
           onKeyDown={(e) => e.key === "Enter" && value.trim() && save(value)}
         />
-        <button className="btn btn--sm" onClick={() => save(value)} disabled={!value.trim() || busy}>
+        <Button variant="default" size="sm" onClick={() => save(value)} disabled={!value.trim() || busy}>
           Guardar
-        </button>
+        </Button>
         {s.source === "ajustes" && (
-          <button className="btn btn--ghost btn--sm btn--danger" onClick={() => save(null)} disabled={busy}>
+          <Button variant="ghost" size="sm" className="btn--danger" onClick={() => save(null)} disabled={busy}>
             Quitar
-          </button>
+          </Button>
         )}
       </div>
       {s.hasKey && balance && <BalanceLine b={balance} onSaved={onSaved} />}
@@ -307,17 +357,40 @@ function SecretRow({ s, balance, onSaved }: { s: S["secrets"][number]; balance?:
 export default function SettingsPage() {
   const toast = useToast();
   const [s, setS] = useState<S | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [all, setAll] = useState(false);
-  const load = useCallback(() => api<S>("/api/settings").then(setS), []);
+  const [activating, setActivating] = useState(false);
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      setS(await api<S>("/api/settings"));
+      setLoadError("");
+      return true;
+    } catch (e) {
+      setLoadError((e as Error).message);
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   const activate = async (id: string) => {
-    await api("/api/settings", { method: "PUT", body: { activeLlm: id } });
-    load();
-    toast("Modelo activo cambiado");
+    if (activating) return;
+    setActivating(true);
+    try {
+      await api("/api/settings", { method: "PUT", body: { activeLlm: id } });
+      if (await load()) toast("Modelo activo cambiado");
+      else toast("El modelo se activó, pero no pude actualizar la pantalla. Reintenta la carga.", "err");
+    } catch (e) {
+      toast((e as Error).message, "err");
+    } finally {
+      setActivating(false);
+    }
   };
 
   const connected = s?.llms.filter((l) => l.available) ?? [];
@@ -332,14 +405,15 @@ export default function SettingsPage() {
     return (
       <div key={l.id} className={`llm-row ${isOpen ? "is-open" : ""}`}>
         <div className="row">
-          <button className="llm-row__head" onClick={() => setOpen(isOpen ? null : l.id)} aria-expanded={isOpen}>
+          <Button className="llm-row__head" onClick={() => setOpen(isOpen ? null : l.id)} aria-expanded={isOpen}>
             <span className={`dot ${l.available ? "dot--ok" : ""}`} />
+            <ProviderIcon id={l.id} size={17} />
             <b>{l.label}</b>
             {l.available && l.model && <code className="mono hint">{l.model}</code>}
             <Source source={l.source} />
-          </button>
-          {l.available && (active ? <span className="badge badge--accent">activo</span> : <button className="btn btn--ghost btn--sm" onClick={() => activate(l.id)}>Usar este</button>)}
-          {!l.available && !isOpen && <button className="btn btn--sm" onClick={() => setOpen(l.id)}>Conectar</button>}
+          </Button>
+          {l.available && (active ? <span className="badge badge--accent">activo</span> : <Button variant="ghost" size="sm" onClick={() => activate(l.id)} disabled={activating} aria-busy={activating}>Usar este</Button>)}
+          {!l.available && !isOpen && <Button variant="default" size="sm" onClick={() => setOpen(l.id)}>Conectar</Button>}
         </div>
         {isOpen && <LlmEditor llm={l} active={active} onSaved={load} />}
       </div>
@@ -365,10 +439,13 @@ export default function SettingsPage() {
               <p className="hint" style={{ margin: 0 }}>Por defecto sigue el tema del sistema. La elección se guarda en este navegador.</p>
             </div>
           </div>
-          {!s ? (
-            <div className="row muted"><span className="spinner" /> Cargando.</div>
+          {!s ? loadError ? (
+            <div className="empty" role="alert"><b>No se pudieron cargar los ajustes</b>{loadError}<Button variant="default" size="sm" onClick={() => void load()} disabled={loading}>{loading ? "Reintentando…" : "Reintentar"}</Button></div>
+          ) : (
+            <div className="row muted"><span className="spinner" /> Cargando…</div>
           ) : (
             <>
+              {loadError && <div className="empty" role="alert"><b>No se pudo actualizar la pantalla</b>{loadError}<Button variant="default" size="sm" onClick={() => void load()} disabled={loading}>{loading ? "Reintentando…" : "Reintentar"}</Button></div>}
               <div className="card">
                 <div className="card__head"><h3>Modelo de lenguaje</h3></div>
                 <div className="card__body stack-s" style={{ paddingTop: 0 }}>
@@ -379,9 +456,9 @@ export default function SettingsPage() {
                     {shown.map(llmRow)}
                   </div>
                   {hidden > 0 && (
-                    <button className="btn btn--ghost btn--sm" style={{ justifySelf: "start" }} onClick={() => setAll(true)}>
+                    <Button variant="ghost" size="sm" style={{ justifySelf: "start" }} onClick={() => setAll(true)}>
                       Más proveedores ({hidden})
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>
@@ -409,8 +486,10 @@ export default function SettingsPage() {
                   {[...s.models.image.map((m) => ({ ...m, kind: "imagen" })), ...s.models.video.map((m) => ({ ...m, kind: `vídeo · ${m.skill}` }))].map((m) => (
                     <div key={m.id} style={{ display: "grid", gridTemplateColumns: "180px 1fr", gap: 12, fontSize: "var(--fs-s)", padding: "6px 0", borderBottom: "1px solid var(--line)" }}>
                       <span>
-                        <b style={{ fontWeight: 500 }}>{m.label}</b>
-                        <br />
+                        <span className="row" style={{ gap: 7 }}>
+                          <ProviderIcon id={m.provider} size={15} />
+                          <b style={{ fontWeight: 500 }}>{m.label}</b>
+                        </span>
                         <span className="hint mono">{m.kind}</span>
                         {!s.providers.find((p) => p.id === m.provider)?.available && <span className="hint"> · falta la clave</span>}
                       </span>

@@ -1,11 +1,15 @@
 import "server-only";
+import { pendingIntake } from "@/lib/domain/intake-questions";
 import { z } from "zod";
 import { SHOT_SIZES, type Asset, type Project } from "@/lib/domain/types";
 import { IMAGE_MODELS, VIDEO_MODELS } from "@/lib/providers/catalog";
 import { buildContext, compileShotImage, compileShotVideo } from "@/lib/prompting";
+import { directingGuidance } from "@/lib/prompting/directing-guidance";
 import { getLLM } from "@/lib/llm/providers";
+import { getToolCapability } from "@/lib/llm/capabilities";
 import type { ChatMessage, ToolSpec } from "@/lib/llm/types";
-import { getLibrary, getProject } from "@/lib/store/store";
+import { getLibrary, getMedia, getProject } from "@/lib/store/store";
+import { readDocument } from "@/lib/intake/documents";
 import { todos } from "@/lib/domain/todo";
 import { STATE_EVENT_TOOL } from "@/lib/http/schemas";
 import {
@@ -62,23 +66,55 @@ const shotFields = {
   cuts: {
     type: "array",
     description: "Shot calling: varios planos dentro de un mismo clip, con corte seco entre ellos (shotcaller-v2, Seedance). Cada uno con tamaño, cámara, lente opcional, segundos y acción en inglés con tiempos y @menciones. La duración del clip pasa a ser la suma. Vacío = un solo plano continuo.",
-    items: { type: "object", required: ["size", "camera", "duration", "action"], properties: { size: { type: "string", enum: ["GPG", "PG", "PA", "PM", "PMC", "PP", "PPP", "PD", "INSERTO"] }, camera: str, lens: str, duration: { type: "number" }, action: str } },
+    items: { type: "object", required: ["size", "camera", "duration", "action"], properties: { size: { type: "string", enum: ["GPG", "PG", "PA", "PM", "PMC", "PP", "PPP", "PD", "INSERTO"] }, travel: { type: "string", enum: ["left", "right"] }, mover: str, landmark: str, camera: str, lens: str, duration: { type: "number" }, action: str } },
   },
+  useEndFrame: { type: "boolean", description: "Adjuntar el fotograma final si existe." },
   fromKeyframe: { type: "boolean", description: "false = el vídeo se anima solo con referencias y texto, sin usar el fotograma (ley 6 lo permite con aviso). Por defecto, true." },
+  endAction: { type: "string", description: "Acción visible en inglés para el último fotograma del plano (su fotograma final)." },
+  chainFromPrevious: { type: "boolean", description: "true = el fotograma inicial del vídeo es el fotograma final del plano anterior." },
   stateEvents: STATE_EVENT_TOOL,
   stillBeat: { type: "string", enum: ["before", "during", "after"] },
   stillAction: { type: "string", description: "Acción visible en inglés para el instante elegido del fotograma." },
-  propStates: { type: "object", additionalProperties: { type: "string" }, description: "assetId → estado en este plano (en inglés). Para un personaje ausente: dónde está." },
+  propStates: { type: "object", additionalProperties: { type: "string" }, description: "assetId → estado al empezar este plano (en inglés). Para un personaje: dónde está anclado al lugar (metros), hacia dónde gira el cuerpo y hacia dónde miran sus ojos; para un personaje ausente: dónde está fuera de cuadro. Para un objeto: su estado." },
+  endStates: { type: "object", additionalProperties: { type: "string" }, description: "assetId → dónde y cómo acaba cada personaje u objeto en el último fotograma (en inglés, anclado al lugar y con su mirada). El plano siguiente empieza desde aquí." },
   dialogue: {
     type: "array",
     description: "Frases habladas, en su idioma original. Vacío = nadie habla.",
     items: { type: "object", required: ["assetId", "line"], properties: { assetId: str, line: str, delivery: { type: "string", description: "Cómo se dice, en inglés" } } },
   },
   notes: str,
+  blocking: {
+    type: "object",
+    description: "Puesta en escena espacial opcional del plano: posiciones inicial/final y cámara virtual en metros (reemplaza el bloqueo completo). Di qué parte es estimada y no la llames verificada.",
+    properties: {
+      before: { type: "array", items: { type: "object", required: ["assetId"], properties: { assetId: str, anchorId: str, positionM: { type: "array", items: { type: "number" } }, facing: { type: "string" }, yawDeg: { type: "number" }, pose: { type: "string", enum: ["standing", "sitting", "lying"] }, lookAt: str } } },
+      after: { type: "array", items: { type: "object", required: ["assetId"], properties: { assetId: str, anchorId: str, positionM: { type: "array", items: { type: "number" } }, facing: { type: "string" }, yawDeg: { type: "number" }, pose: { type: "string", enum: ["standing", "sitting", "lying"] }, lookAt: str } } },
+      camera: { type: "object", properties: { cameraId: str, positionM: { type: "array", items: { type: "number" } }, targetM: { type: "array", items: { type: "number" } }, focalLengthMm: { type: "number" }, sensorWidthMm: { type: "number" }, rollDeg: { type: "number" }, path: { type: "array", items: { type: "object", properties: { atS: { type: "number" }, positionM: { type: "array", items: { type: "number" } }, targetM: { type: "array", items: { type: "number" } }, focalLengthMm: { type: "number" } } } } } },
+    },
+  },
+  spatialGuidance: { type: "object", description: "Interruptor de la guía espacial esquemática opcional: mode 'auto' o 'off'. off = no se adjunta ninguna guía a este plano.", properties: { mode: { type: "string", enum: ["auto", "off"] }, resourceId: str } },
+  cameraViewId: { type: "string", description: "Id de vista o cámara virtual usada por el plano" },
+  cameraAzimuth: { type: "number", description: "Acimut de cámara en grados desde la vista principal (0-360)" },
+  axisSide: { type: "string", enum: ["A", "B", "on-axis"] },
+  axisReason: str,
+  resetContinuity: { type: "boolean", description: "true = el plano no hereda el estado final del plano anterior" },
 };
 
 export const TOOLS: ToolSpec[] = [
-  { name: "get_project", description: "Lee el proyecto: guion, biblia, assets, planos, material suelto (resources), lo que falta (todo), la biblioteca fuera del proyecto, edición y última ingesta. Cada cosa tiene un @slug único.", parameters: { type: "object", properties: {} } },
+  { name: "get_project", description: "Lee el proyecto: guion, biblia, assets, planos, material suelto (resources), lo que falta (todo), la biblioteca fuera del proyecto, edición y última ingesta. Cada cosa tiene un @slug único. Los documentos (PDF, Word, TXT, Markdown…) aparecen en resources con type 'document'; usa read_document para leer su contenido.", parameters: { type: "object", properties: {} } },
+  {
+    name: "read_document",
+    description: "Lee el texto extraído de un documento que ya está en el proyecto (PDF, Word, TXT, Markdown, FDX, RTF…): recursos con type 'document'. Acepta id o @slug del recurso. Devuelve el texto, avisos de extracción y permite buscar un fragmento con query o ampliar maxChars. Úsalo siempre que el usuario pida analizar, resumir, citar o trabajar con un documento del proyecto; nunca digas que no puedes leer un PDF sin haber llamado antes a esta herramienta.",
+    parameters: {
+      type: "object",
+      required: ["id"],
+      properties: {
+        id: { type: "string", description: "Id o @slug del recurso documento (aparece en get_project.resources)" },
+        query: { type: "string", description: "Opcional: palabras a buscar; devuelve solo los párrafos que las contienen" },
+        maxChars: { type: "number", description: "Máximo de caracteres devueltos (por defecto 30000; máximo 100000)" },
+      },
+    },
+  },
   {
     name: "update_script",
     description: "Sustituye el guion del proyecto (en el idioma del usuario). Úsalo para escribir un borrador desde una idea o para aplicar cambios que el usuario pida.",
@@ -147,8 +183,26 @@ export const TOOLS: ToolSpec[] = [
     description: "Añade un plano a la timeline (al final o tras afterShotId).",
     parameters: { type: "object", required: ["title", "size", "description"], properties: { afterShotId: str, ...shotFields } },
   },
-  { name: "update_shot", description: "Edita un plano.", parameters: { type: "object", required: ["id"], properties: { id: str, ...shotFields } } },
+  { name: "update_shot", description: "Edita un plano (incluido blocking y spatialGuidance para la puesta en escena espacial; los objetos blocking/spatialGuidance se reemplazan completos).", parameters: { type: "object", required: ["id"], properties: { id: str, ...shotFields } } },
   { name: "move_shot", description: "Mueve un plano a otra posición (índice desde 0).", parameters: { type: "object", required: ["id", "index"], properties: { id: str, index: { type: "number" } } } },
+  {
+    name: "update_spatial_scene",
+    description: "Crea o edita el plano espacial liviano de un lugar (anclas, geometría proxy, cámaras virtuales, sujetos, luz y zonas no observadas). Solo declara procedencia manual/estimada/no observada y confianza sin verificar/estimada/desconocida: nunca geometría reconstruida ni verificada. No renderiza ni genera guías.",
+    parameters: {
+      type: "object",
+      required: ["assetId"],
+      properties: {
+        assetId: { type: "string", description: "Id o @slug del asset de lugar" },
+        anchors: { type: "array", description: "Anclas del lugar en metros (+X derecha, +Y arriba, +Z hacia la cámara principal). Reemplaza todas las anclas.", items: { type: "object", required: ["id", "label", "positionM"], properties: { id: str, label: str, positionM: { type: "array", items: { type: "number" } }, description: str, provenance: { type: "string", enum: ["estimated", "manual", "unobserved"] }, confidence: { type: "string", enum: ["estimated", "unverified", "unknown"] }, source: str } } },
+        geometry: { type: "array", description: "Primitivas (caja, plano, hito) en metros. Reemplaza todas.", items: { type: "object", required: ["id", "label", "kind", "role", "centerM", "provenance", "confidence"], properties: { id: str, label: str, kind: { type: "string", enum: ["box", "plane", "landmark", "mesh-ref"] }, role: { type: "string", enum: ["ground", "architecture", "landmark", "obstacle", "backdrop"] }, centerM: { type: "array", items: { type: "number" } }, sizeM: { type: "array", items: { type: "number" } }, rotationYDeg: { type: "number" }, description: str, provenance: { type: "string", enum: ["estimated", "manual", "unobserved"] }, confidence: { type: "string", enum: ["estimated", "unverified", "unknown"] }, source: str } } },
+        cameras: { type: "array", items: { type: "object", required: ["id", "name", "positionM", "targetM"], properties: { id: str, name: str, positionM: { type: "array", items: { type: "number" } }, targetM: { type: "array", items: { type: "number" } }, focalLengthMm: { type: "number" }, sensorWidthMm: { type: "number" }, rollDeg: { type: "number" } } } },
+        subjects: { type: "array", items: { type: "object", required: ["assetId", "shape", "dimensionsM", "provenance", "confidence"], properties: { assetId: str, shape: { type: "string", enum: ["box", "capsule"] }, dimensionsM: { type: "array", items: { type: "number" } }, provenance: { type: "string", enum: ["estimated", "manual", "unobserved"] }, confidence: { type: "string", enum: ["estimated", "unverified", "unknown"] }, note: str } } },
+        lightingStates: { type: "array", items: { type: "object", required: ["name", "provenance", "confidence"], properties: { name: str, sunAzimuthDeg: { type: "number" }, sunElevationDeg: { type: "number" }, keyColorK: { type: "number" }, ambient: { type: "number" }, provenance: { type: "string", enum: ["estimated", "manual", "unobserved"] }, confidence: { type: "string", enum: ["estimated", "unverified", "unknown"] } } } },
+        unobserved: { type: "array", items: { type: "object", required: ["id", "label", "reason"], properties: { id: str, label: str, reason: str } } },
+        notes: str,
+      },
+    },
+  },
   {
     name: "compile_prompt",
     description: "Compila el prompt de un plano (fotograma o vídeo) con el motor de skills y devuelve el texto y los avisos del linter. model: id del catálogo (por defecto, el del proyecto).",
@@ -156,8 +210,8 @@ export const TOOLS: ToolSpec[] = [
   },
   {
     name: "read_prompt_guide",
-    description: "Lee la guía de mejora de prompts sacada de 1.507 generaciones reales de Joey: procedimiento, checklist y tabla síntoma → arreglo. Léela siempre antes de mejorar un prompt o diagnosticar una generación fallida.",
-    parameters: { type: "object", properties: {} },
+    description: "Lee la guía de Joey antes de mejorar un prompt o diagnosticar una generación. Sin capítulo devuelve el checklist y el índice. Consulta el capítulo del problema concreto o usa all para la investigación completa.",
+    parameters: { type: "object", properties: { chapter: { description: "Capítulo del 0 al 11 o all", anyOf: [{ type: "integer", minimum: 0, maximum: 11 }, { type: "string", enum: ["all"] }] } } },
   },
   { name: "read_skill", description: `Lee una skill completa. Disponibles: ${SKILLS.map((s) => `${s.id} (${s.use})`).join("; ")}.`, parameters: { type: "object", required: ["id"], properties: { id: str } } },
   { name: "list_models", description: "Lista los modelos de imagen y vídeo disponibles con sus capacidades.", parameters: { type: "object", properties: {} } },
@@ -194,14 +248,50 @@ function summary(p: Project, assets: Asset[]) {
   return {
     contextDigest: digestValue({ project: canonical, assets: used.map((a) => ({ ...a, refs: a.refs.map((r) => ({ ...r })) })) }).slice(0, 16),
     todo: todos(p, map).map((t) => ({ title: t.title, why: t.why, section: t.section })),
-    resources: p.resources.map((r) => ({ id: r.id, slug: r.slug, name: r.name, type: r.type, note: r.note, file: r.file })),
+    resources: p.resources.map((r) => ({
+      id: r.id,
+      slug: r.slug,
+      name: r.name,
+      type: r.type,
+      note: r.note,
+      file: r.file,
+      ...(r.spatialGuidance ? {
+        spatialGuidance: {
+          shotId: r.spatialGuidance.shotId,
+          locationId: r.spatialGuidance.locationId,
+          kind: r.spatialGuidance.kind,
+          sceneHash: r.spatialGuidance.sceneHash,
+          cameraHash: r.spatialGuidance.cameraHash,
+          blockingHash: r.spatialGuidance.blockingHash,
+          lightState: r.spatialGuidance.lightState,
+          aspect: r.spatialGuidance.aspect,
+          provenance: r.spatialGuidance.provenance,
+          providerId: r.spatialGuidance.providerId,
+          nonCanonical: true,
+        },
+      } : {}),
+      ...(r.spatialAnalysis ? {
+        spatialAnalysis: {
+          assetId: r.spatialAnalysis.assetId,
+          kind: r.spatialAnalysis.kind,
+          providerId: r.spatialAnalysis.providerId,
+          model: r.spatialAnalysis.model,
+          provenance: r.spatialAnalysis.provenance,
+          confidence: r.spatialAnalysis.confidence,
+          limitations: r.spatialAnalysis.limitations,
+          nonCanonical: true,
+        },
+      } : {}),
+      ...(r.sweep ? { sweep: r.sweep } : {}),
+    })),
     name: p.name,
     script: p.script,
     bible: p.bible,
     visualVariants: p.visualVariants ?? [],
     spatialViews: p.spatialViews ?? [],
+    spatialScenes: p.spatialScenes ?? [],
     edit: p.edit ?? null,
-    lastIntake: p.lastIntake ?? null,
+    lastIntake: pendingIntake(p.lastIntake, p.assistantActions) ?? null,
     settings: p.settings,
     assets: used.map((a) => ({
       ...compactAsset(a),
@@ -227,12 +317,18 @@ function summary(p: Project, assets: Asset[]) {
       view: s.view,
       lightState: s.lightState,
       fromKeyframe: s.fromKeyframe,
+      useEndFrame: s.useEndFrame,
+      endAction: s.endAction,
+      chainFromPrevious: s.chainFromPrevious,
       cuts: s.cuts,
       editOf: s.editOf,
       propStates: s.propStates,
       endStates: s.endStates,
       stateEvents: s.stateEvents,
       cameraViewId: s.cameraViewId,
+      cameraAzimuth: s.cameraAzimuth,
+      blocking: s.blocking,
+      spatialGuidance: s.spatialGuidance ?? null,
       axisSide: s.axisSide,
       axisReason: s.axisReason,
       stillBeat: s.stillBeat,
@@ -240,6 +336,7 @@ function summary(p: Project, assets: Asset[]) {
       dialogue: s.dialogue.map((d) => ({ assetId: d.assetId, line: d.line, delivery: d.delivery, hasAudio: !!d.audioMediaId })),
       notes: s.notes,
       hasKeyframe: !!s.keyframe?.mediaId,
+      hasEndKeyframe: !!s.endKeyframe?.mediaId,
       hasSet: !!s.set?.mediaId,
       setApproved: s.setApproved,
       approved: s.approved,
@@ -275,7 +372,12 @@ async function readTool(projectId: string, name: string, rawArgs: Record<string,
       const { shotId, kind, model } = z.object({ shotId: z.string(), kind: z.enum(["image", "video"]), model: z.string().optional() }).parse(resolved);
       const shot = p.shots.find((s) => s.id === shotId);
       if (!shot) throw new Error("plano no encontrado");
-      const c = kind === "image" ? compileShotImage(buildContext(p, lib.assets, shot), model) : compileShotVideo(buildContext(p, lib.assets, shot), model);
+      const ctx = buildContext(p, lib.assets, shot);
+      const c = kind === "image" ? compileShotImage(ctx, model) : compileShotVideo(ctx, model);
+      const openingBeat = kind === "image" ? shot.stillBeat ?? "before" : "before";
+      const shotStates = (beat: typeof openingBeat) => Object.fromEntries(
+        Object.entries(ctx.continuity?.[beat] ?? {}).filter(([id]) => ctx.shot.assetIds.includes(id)),
+      );
       return {
         model: c.model,
         kind,
@@ -288,10 +390,70 @@ async function readTool(projectId: string, name: string, rawArgs: Record<string,
         issues: c.issues,
         chars: c.chars,
         trace: c.trace,
+        continuity: {
+          openingBeat,
+          opening: shotStates(openingBeat),
+          ending: shotStates("after"),
+          cutChanges: ctx.continuity?.cutChanges,
+        },
+      };
+    }
+    case "read_document": {
+      const [p, lib] = await Promise.all([getProject(projectId), getLibrary()]);
+      if (!p) throw new Error("Proyecto no encontrado");
+      const resolved = resolveIdsWith(p, lib.assets, rawArgs);
+      const args = z.object({
+        id: z.string().min(1),
+        query: z.string().trim().max(300).optional(),
+        maxChars: z.number().int().min(500).max(100_000).optional(),
+      }).parse(resolved);
+      const resource = p.resources.find((entry) => entry.id === args.id);
+      if (!resource) {
+        const documents = p.resources.filter((entry) => entry.type === "document").map((entry) => `${entry.id} (@${entry.slug}) «${entry.name}»`);
+        throw new Error(`Documento no encontrado: ${args.id}. ${documents.length ? "Documentos disponibles: " + documents.join("; ") : "El proyecto no tiene documentos en resources."}`);
+      }
+      if (resource.type !== "document") throw new Error(`El recurso «${resource.name}» es de tipo ${resource.type}, no un documento legible.`);
+      const media = await getMedia(resource.mediaId);
+      if (!media) throw new Error(`Falta el archivo original del documento «${resource.name}».`);
+      const extracted = await readDocument(media, resource.file || media.originalName || resource.name, 0);
+      const totalChars = extracted.text.length;
+      let text = extracted.text;
+      const notes: string[] = [];
+      if (extracted.warning) notes.push(extracted.warning);
+      if (args.query) {
+        const terms = args.query.toLowerCase().split(/\s+/).filter(Boolean);
+        const blocks = text.split(/\n{2,}|\r?\n/).map((block) => block.trim()).filter(Boolean);
+        const matches = blocks.filter((block) => {
+          const lower = block.toLowerCase();
+          return terms.some((term) => lower.includes(term));
+        });
+        text = matches.join("\n\n");
+        notes.push(matches.length
+          ? `Búsqueda «${args.query}»: ${matches.length} fragmento(s) de ${blocks.length}.`
+          : `Sin coincidencias para «${args.query}». Usa otras palabras o pide el texto completo.`);
+      }
+      const maxChars = args.maxChars ?? 30_000;
+      let truncated = false;
+      if (text.length > maxChars) {
+        text = text.slice(0, maxChars);
+        truncated = true;
+        notes.push(`Devueltos ${maxChars} de ${totalChars} caracteres extraídos. Puedes pedir más con maxChars o buscar secciones con query.`);
+      }
+      return {
+        resourceId: resource.id,
+        slug: "@" + resource.slug,
+        name: resource.name,
+        file: resource.file,
+        type: resource.type,
+        chars: totalChars,
+        returnedChars: text.length,
+        truncated,
+        warning: notes.length ? notes.join(". ") : undefined,
+        text,
       };
     }
     case "read_prompt_guide":
-      return await promptGuide();
+      return await promptGuide(z.union([z.number().int().min(0).max(11), z.literal("all")]).optional().parse(rawArgs.chapter));
     case "read_skill":
       return await readSkill(z.string().parse(rawArgs.id));
     case "list_models":
@@ -334,6 +496,7 @@ function briefAction(action: AssistantAction) {
     })),
     riskReasons: action.riskReasons,
     checks: action.checks.slice(0, 12).map((check) => ({ rule: check.rule, severity: check.severity, message: check.message })),
+    ...(action.impact.spatial ? { spatial: action.impact.spatial, affectedShotIds: action.impact.affectedShotIds } : {}),
     error: action.error,
     verification: action.verification
       ? { ok: action.verification.ok, checks: action.verification.checks.map((check) => ({ label: check.label, ok: check.ok, detail: check.detail })) }
@@ -360,15 +523,22 @@ Reglas:
 - Si una herramienta devuelve "proposed", esa propuesta espera al usuario. No intentes aplicar la misma edición otra vez ni sigas con otras ediciones en este turno; explica lo necesario y espera. El usuario la confirmará o descartará en el panel del asistente.
 - Antes de cambiar algo grande (varios planos, la biblia entera), prepara la propuesta. El servidor calculará el impacto y pedirá confirmación cuando corresponda.
 - Usa get_project antes de editar si no conoces el estado actual. Incluye libraryAssets (assets de la biblioteca que aún no están en el proyecto), edit y lastIntake.
-- Fija el espacio con un mapa de distancias en la biblia (geography) y direcciones ancladas al lugar. Mide los objetos grandes respecto al cuerpo (scale). Escribe recuentos de objetos únicos y el estado de cada objeto por plano (propStates). Para un personaje ausente en un plano, escribe en propStates dónde está.
-- Camino recomendado: un plano = un fotograma aprobado = un clip. Si el usuario quiere saltárselo (animar sin fotograma o un multiplano en un solo prompt), ayúdale: explica el riesgo en una línea y hazlo bien (cabecera de tiempos que sume la duración, al menos 2,5 s por plano). Evita gestos finos de dedos y movimientos de cámara que se alejan.
+- Fija el espacio con un mapa de distancias en la biblia (geography), con qué queda a cada lado en la vista principal y en el contraplano, y direcciones ancladas al lugar. Mide los objetos grandes respecto al cuerpo (scale). Escribe recuentos de objetos únicos y el estado de cada objeto por plano (propStates).
+- Al planificar o corregir, reconstruye primero el espacio en ambos sentidos. Para cada personaje registra en stateEvents placement respecto a hitos fijos al entrar en el lugar y después de cada movimiento comprobable; conserva esa posición en los planos siguientes hasta que la acción la cambie, incluso si queda fuera de campo. No inventes distancias ni confundas cambios de cámara con movimiento. Para cada objeto decide si dejar libre su sitio rompería una acción, un contacto o una oclusión. Registra placement antes de la primera aparición en cada lugar: superficie fija y contacto, o null si se añade con el personaje. Cita la evidencia y distingue inferencias. Conserva los demás eventos. Comprueba el corte siguiente y recompila los planos afectados. Si falla la imagen, compara primero esa prueba con lo visible y corrige el dato que causó el fallo.
+- Cada personaje en el plano necesita en propStates su sitio (en metros del lugar y a qué lado), hacia dónde gira el cuerpo y hacia dónde miran sus ojos, siempre anclado al lugar (p. ej. «at 0 m under the clock, body facing east along the platform, eyes on the open coach door»), nunca solo relativo a cámara («three-quarter back view» o «frame-right» a secas). En endStates escribe dónde y cómo acaba cada uno; el plano siguiente parte de ahí. Para un personaje ausente en un plano, escribe en propStates dónde está fuera de cuadro.
+- Si un plano es contraplano, pon view: "reverse" y escribe los lados según el mapa invertido; si la biblia aún no describe el contraplano, añádelo antes. Si un personaje mira al tren o a otro personaje, su mirada debe seguir siendo coherente en el plano siguiente y en el contraplano.
+- Cuando el usuario pida animar con la puesta en escena 3D, usa spatialScenes y el blocking del plano (posiciones de inicio y final, cámara) como guía de movimiento. Puedes compilar vídeo sin fotograma inicial (fromKeyframe: false) apoyándote en las referencias y en spatialPromptLine (bloqueo y capas); no hace falta generar imágenes si el usuario así lo decide, aunque conviene avisar del riesgo de espacio.
+- Inteligencia espacial: distingue siempre geometría reconstruida, estimada, definida a mano y no observada; nunca presentes un proxy o una profundidad monocular como verdad física. Las guías espaciales (resources con spatialGuidance) son diagramas de bloqueo opcionales que se adjuntan solo si están al día (sceneHash/cameraHash/blockingHash coinciden) y el modelo admite referencias de contenido; jamás sustituyen plancha, decorado, cara, vestuario o atrezo. Al proponer cambios espaciales (blocking, cámara, spatialScenes, spatialGuidance, update_spatial_scene), explica qué cambia, qué planos se ven afectados, qué geometría es estimada y si alguna guía quedaría desactualizada o desactivada; el asistente nunca declara geometría reconstruida ni verificada y no genera ni descarga modelos por su cuenta.
+- Para una escena continua que cabe en duración y referencias, propone un clip con cuts cronometrados, fromKeyframe y useEndFrame en false. Si cambia el lugar o no cabe, divide por acciones y recomienda fotogramas opcionales en empalmes exactos. Conserva el desglose explícito. Para desplazamientos usa travel (left/right según cámara), mover y landmark en inglés solo en la toma correspondiente. Consulta read_prompt_guide para patrones de Joey. Evita gestos finos de dedos y movimientos de cámara que se alejan.
 - Todo lo que va a un modelo, en inglés: los modelos lo siguen mejor. Si el usuario escribe en español una acción, una cámara, una descripción o la biblia, tradúcela al inglés al guardarla. Solo el diálogo va en su idioma original.
 - Si hay diálogo: cada personaje que habla necesita voz (set_voice) y cada frase va en dialogue del plano, en su idioma. Sin diálogo, deja dialogue vacío: el prompt dirá que nadie habla.
-- Mejorar un prompt o diagnosticar una generación que salió mal: 1) read_prompt_guide; 2) compile_prompt con el modelo que diga el usuario; 3) recorre el checklist y, si te cuentan qué falló, la tabla síntoma → arreglo; 4) aplica cada arreglo en los DATOS (update_shot: action, camera, lens, propStates, dialogue, notes; update_bible: geography, rules, forbidden; update_asset: description, scale, locks), nunca como un prompt pegado a mano, porque el prompt se recompila desde los datos; 5) vuelve a compilar y responde con una lista corta «cambio → motivo», los supuestos que hiciste y los avisos que queden. No reescribas lo que el motor ya pone solo (NO ON-SCREEN TEXT, música, gobierno de referencias, fórmula del guion).
+- Mejorar un prompt o diagnosticar una generación que salió mal: 1) read_prompt_guide; 2) compile_prompt con el modelo que diga el usuario; 3) recorre el checklist y, si te cuentan qué falló, la tabla síntoma → arreglo; 4) analiza el proyecto en ambos sentidos: cada plano aporta hechos al asset canónico y cada asset aporta sus rasgos persistentes a todos los planos donde aparece. Si un plano revela guantes, joyas o vestuario, actualiza description/locks y los estados de todos los planos afectados; no inventes atributos ausentes como el color. 5) aplica los arreglos en los DATOS (update_shot: action, camera, lens, view, propStates, endStates, dialogue, notes; update_bible: geography, rules, forbidden; update_asset: description, scale, locks), nunca como un prompt pegado a mano, porque el prompt se recompila desde los datos; 6) vuelve a compilar los planos afectados y responde con una lista corta «cambio → motivo», los supuestos que hiciste y los avisos que queden. No reescribas lo que el motor ya pone solo (NO ON-SCREEN TEXT, música, gobierno de referencias, fórmula del guion).
+- No re-describas lo que ya viaja en una referencia adjunta. Si el personaje, lugar u objeto tiene hoja, cara, vestuario, plancha, objeto, decorado o fotograma adjunto, no pongas en description, action ni notes una descripción detallada de su aspecto (cara, pelo, ropa prenda a prenda, arquitectura, diseño del objeto): la imagen ya lo lleva y repetirlo hace que el modelo la redibuje y la transforme. Escribe apodo visual, colocación, estado, acción, escala del objeto y luz; la descripción completa solo hace falta cuando el asset no tiene imagen adjunta. La hoja de personaje y la hoja de voz tampoco re-describen sus referencias.
 - Elige el modelo de vídeo por la tarea (list_models): Seedance para diálogo, HappyWan para VFX y cámara, MAGI-2 para secuencias con cortes limpios, Kling/H3 para controlar el último fotograma.
 
 Menciones con @: cada asset, plano y recurso suelto tiene un @slug único (get_project los da). Cuando el usuario escribe «@elena» se refiere a esa cosa sin tener que seleccionarla. Tus herramientas aceptan @slugs en lugar de ids. En los campos de los planos (action, camera, notes) puedes escribir @slug: el motor lo sustituye por el apodo visual del asset (nunca su nombre), añade el asset al plano, y si es otro plano o un recurso adjunta su imagen como referencia extra.
 Material suelto (resources): lo que el usuario soltó y aún no es referencia de un asset. Si ves que un recurso es claramente un personaje, lugar u objeto, propón convertirlo (promote_resource).
+Documentos del proyecto: los PDF, Word, TXT, Markdown, FDX y RTF están en resources con type "document". Para leer, resumir, analizar, citar o buscar escenas en un documento que ya está en el proyecto, llama a read_document con su id o @slug de get_project.resources. No digas que no puedes leer un PDF si está en el proyecto: read_document extrae su texto. Si es un PDF escaneado sin capa de texto, la herramienta devuelve un aviso; explícalo con claridad y ofrece alternativas (subir el texto o revisar el original).
 «Lo que falta» (todo en get_project): úsalo para decir cuál es el siguiente paso y no dejar nada sin hacer.
 - compile_prompt devuelve también las referencias adjuntas y su orden. Úsalo para explicar de dónde sale el prompt, no solo el texto.
 
@@ -376,6 +546,7 @@ Proyecto abierto: «${project.name}» (id ${project.id}).
 
 === CONOCIMIENTO RECUPERADO PARA ESTA TAREA ===
 ${routedSkills.length ? `Skills cargadas automáticamente: ${routedSkills.join(", ")}. Son contexto consultado, no una prueba de cumplimiento; las reglas comprobables las valida el compilador y el servidor.` : "(ninguna skill obligatoria para este mensaje; usa read_skill si necesitas profundizar)"}
+${directingGuidance}
 ${knowledge || ""}
 
 === ESTADO CANÓNICO DE LAS ACCIONES RECIENTES ===
@@ -538,7 +709,7 @@ async function runAssistantWithLLM(
     model: model || llm.defaultModel,
   });
   await appendRun(run);
-  const system = await systemPrompt(project, knowledge, routedSkills);
+  const system = await systemPrompt(project, knowledge, contextResult.loaded.map(({ id }) => id));
   const messages: ChatMessage[] = [...history];
   const changes: string[] = [];
   const toolLog: AssistantTurn["toolLog"] = [];
@@ -691,6 +862,11 @@ async function runAssistantWithLLM(
 export async function runAssistant(projectId: string, history: ChatMessage[], providerId?: string, model?: string): Promise<AssistantTurn> {
   const llm = getLLM(providerId);
   if (!llm) throw new Error("No hay ningún modelo de lenguaje configurado. Conecta uno en Ajustes (Claude, OpenAI, Gemini, OpenRouter, Ollama…).");
+  const chosen = model?.trim() || llm.defaultModel;
+  if (chosen) {
+    const capability = await getToolCapability(llm.id, chosen);
+    if (capability === false) throw new Error(`El modelo ${chosen} no admite tool calling; elige otro modelo en el asistente o en Ajustes.`);
+  }
   return runAssistantWithLLM(projectId, history, llm, model);
 }
 

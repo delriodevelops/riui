@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "@/components/ui/button";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Asset, AssetKind, Generation, Project, RefRole, Resource, Shot, ShotReview, ShotRepair } from "@/lib/domain/types";
 import { mentionables, type Mentionable } from "@/lib/domain/mentions";
@@ -27,7 +28,7 @@ interface Ctx {
   saveTimeline: (change: TimelineChange) => Promise<void>;
   patchAsset: (assetId: string, patch: Omit<Partial<Asset>, "voice"> & { voice?: Asset["voice"] | null }) => Promise<void>;
   createAsset: (asset: Partial<Asset> & Pick<Asset, "kind" | "name">) => Promise<Asset | undefined>;
-  quoteShot: (shotId: string, slot: "set" | "keyframe" | "video", opts?: { model?: string; promptOverride?: string; repair?: ShotRepair }) => Promise<ShotQuote>;
+  quoteShot: (shotId: string, slot: "set" | "keyframe" | "endframe" | "video", opts?: { model?: string; promptOverride?: string; repair?: ShotRepair; reuseExisting?: boolean; idempotencyKey?: string }) => Promise<ShotQuote>;
   generateShot: (quote: ShotQuote) => Promise<boolean>;
   trackAssetGeneration: (g: Generation) => void;
   pendingAssetGens: Record<string, Generation[]>;
@@ -36,7 +37,7 @@ interface Ctx {
   /** Everything that can be called with @slug in this project. */
   mentionables: Mentionable[];
   patchResource: (id: string, patch: Partial<Pick<Resource, "name" | "slug" | "note">>) => Promise<boolean>;
-  deleteResource: (id: string) => Promise<void>;
+  deleteResource: (id: string) => Promise<boolean>;
   promoteResource: (id: string, body: { kind?: AssetKind; assetId?: string; role?: RefRole }) => Promise<Asset | undefined>;
 }
 
@@ -54,16 +55,22 @@ export function ProjectProvider({ id, children }: { id: string; children: React.
   const toast = useToast();
   const [data, setData] = useState<{ project: Project; assets: Asset[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reloading, setReloading] = useState(false);
   const [selectedShotId, setSelected] = useState<string | null>(null);
   const [pendingAssetGens, setPendingAssetGens] = useState<Record<string, Generation[]>>({});
   const pendingRef = useRef(pendingAssetGens);
+  const pollErrors = useRef(new Set<string>());
   pendingRef.current = pendingAssetGens;
 
   const reload = useCallback(async () => {
+    setReloading(true);
     try {
       setData(await api<{ project: Project; assets: Asset[] }>(`/api/projects/${id}`));
+      setError(null);
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setReloading(false);
     }
   }, [id]);
 
@@ -81,7 +88,7 @@ export function ProjectProvider({ id, children }: { id: string; children: React.
   /* ---- polling of running generations ---- */
   useEffect(() => {
     if (!data) return;
-    const shotGens = data.project.shots.flatMap((s) => [s.set, s.setCandidate, s.keyframe, s.keyframeCandidate, s.video, s.videoCandidate].filter(running) as Generation[]);
+    const shotGens = data.project.shots.flatMap((s) => [s.set, s.setCandidate, s.keyframe, s.keyframeCandidate, s.endKeyframe, s.endKeyframeCandidate, s.video, s.videoCandidate].filter(running) as Generation[]);
     const assetGens = Object.values(pendingRef.current).flat();
     if (!shotGens.length && !assetGens.length) return;
     const t = setTimeout(async () => {
@@ -89,13 +96,17 @@ export function ProjectProvider({ id, children }: { id: string; children: React.
       for (const g of [...shotGens, ...assetGens]) {
         try {
           const next = await api<Generation>(`/api/generations/${g.id}`);
+          pollErrors.current.delete(g.id);
           if (next.status !== g.status || next.progress !== g.progress) changed = true;
           if (next.status === "done") toast(next.kind === "video" ? "Vídeo listo" : "Imagen lista", "ok");
           if (next.status === "failed") toast(`Falló la generación: ${next.error ?? ""}`, "err");
           if (!running(next))
             setPendingAssetGens((p) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v.filter((x) => x.id !== g.id)]).filter(([, v]) => v.length)));
         } catch (e) {
-          toast((e as Error).message, "err");
+          if (!pollErrors.current.has(g.id)) {
+            pollErrors.current.add(g.id);
+            toast(`No pude consultar el estado de una generación. Seguiré intentándolo. ${(e as Error).message}`, "err");
+          }
         }
       }
       if (changed) await reload();
@@ -208,8 +219,10 @@ export function ProjectProvider({ id, children }: { id: string; children: React.
         setProject({ ...project, resources: project.resources.filter((r) => r.id !== rid) });
         try {
           setProject(await api<Project>(`/api/projects/${project.id}/resources/${rid}`, { method: "DELETE" }));
+          return true;
         } catch (e) {
           fail(e);
+          return false;
         }
       },
       async promoteResource(rid, body) {
@@ -229,7 +242,12 @@ export function ProjectProvider({ id, children }: { id: string; children: React.
     };
   }, [data, reload, fail, selectedShotId, pendingAssetGens, toast]);
 
-  if (error) return <div className="page"><div className="empty"><b>No se pudo abrir el proyecto</b>{error}</div></div>;
+  if (error && !data) return <div className="page"><div className="empty" role="alert"><b>No se pudo abrir el proyecto</b>{error}<Button variant="default" size="sm" onClick={() => void reload()} disabled={reloading}>{reloading ? "Reintentando…" : "Reintentar"}</Button></div></div>;
   if (!value) return <div className="page"><div className="row muted"><span className="spinner" /> Cargando proyecto…</div></div>;
-  return <ProjectCtx.Provider value={value}>{children}</ProjectCtx.Provider>;
+  return (
+    <ProjectCtx.Provider value={value}>
+      {error && <div className="project-sync-warning" role="alert"><span>No se pudo actualizar el proyecto. Los cambios pueden no haberse guardado. {error}</span><Button variant="default" size="sm" onClick={() => void reload()} disabled={reloading}>{reloading ? "Reintentando…" : "Reintentar"}</Button></div>}
+      {children}
+    </ProjectCtx.Provider>
+  );
 }

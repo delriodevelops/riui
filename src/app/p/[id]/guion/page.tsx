@@ -1,4 +1,6 @@
 "use client";
+import { Button } from "@/components/ui/button";
+import { InputControl } from "@/components/ui/input";
 import { useState } from "react";
 import { useProject } from "@/components/project-context";
 import { useAssistant } from "@/components/assistant";
@@ -25,12 +27,12 @@ export default function ScriptPage() {
   return (
     <>
       <Topbar title="Guion">
-        <button className="btn btn--sm" onClick={() => a.ask("Analiza el guion: crea los personajes, el lugar y los objetos, escribe la biblia visual (luz, look, mapa con distancias fijas, reglas, lo que nunca debe pasar) y propón entre 4 y 6 planos.")}>
+        <Button variant="default" size="sm" onClick={() => a.ask("Analiza el guion: crea los personajes, el lugar y los objetos, escribe la biblia visual (luz, look, mapa con distancias fijas, reglas, lo que nunca debe pasar) y propón entre 4 y 6 planos.")}>
           <Icon name="wand" size={14} /> Analizar guion
-        </button>
+        </Button>
       </Topbar>
       <div className="page">
-        <div className="page__inner page__inner--narrow stack" style={{ gap: 48 }}>
+        <div className="page__inner page__inner--narrow stack" style={{ gap: 32 }}>
           <section>
             <TextArea value={project.script} onCommit={(script) => patchProject({ script })} rows={14} maxHeight={4000} placeholder="Escribe o pega el guion…" bare />
           </section>
@@ -94,20 +96,20 @@ function LightStates({ states, onChange }: { states: LS[]; onChange: (s: LS[]) =
           <div className="row">
             <Input value={s.name} onCommit={(name) => set(i, { name })} placeholder={i === 0 ? "lanterns on" : "lanterns off"} />
             {i === 0 && <span className="badge">principal</span>}
-            <button className="btn btn--ghost btn--icon btn--sm" onClick={() => onChange(states.filter((_, k) => k !== i))} aria-label={`Quitar el estado ${s.name}`}>
+            <Button variant="ghost" size="sm" className="btn--icon" onClick={() => onChange(states.filter((_, k) => k !== i))} aria-label={`Quitar el estado ${s.name}`}>
               <Icon name="trash" size={13} />
-            </button>
+            </Button>
           </div>
           <TextArea value={s.light} onCommit={(light) => set(i, { light })} placeholder="Every lantern glows warm amber and lights the faces from frame-left…" />
           <label className="row hint" style={{ gap: 6 }}>
-            <input type="checkbox" checked={!!s.transition} onChange={(e) => set(i, { transition: e.target.checked || undefined })} />
+            <InputControl type="checkbox" checked={!!s.transition} onChange={(e) => set(i, { transition: e.target.checked || undefined })} />
             La luz cambia durante el plano (di cómo empieza y cómo acaba)
           </label>
         </div>
       ))}
-      <button className="btn btn--sm" style={{ justifySelf: "start" }} onClick={() => onChange([...states, { name: states.length ? `estado ${states.length + 1}` : "principal", light: "" }])}>
+      <Button variant="default" size="sm" style={{ justifySelf: "start" }} onClick={() => onChange([...states, { name: states.length ? `estado ${states.length + 1}` : "principal", light: "" }])}>
         <Icon name="plus" size={13} /> Añadir estado de luz
-      </button>
+      </Button>
     </div>
   );
 }

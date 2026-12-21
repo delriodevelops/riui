@@ -18,7 +18,8 @@ export function pipeline({ project, projectAssets }: { project: Project; project
   const b = project.bible;
   const withRefs = projectAssets.filter((a) => a.refs.length > 0).length;
   const shots = project.shots;
-  const framed = shots.filter((s) => s.keyframe?.status === "done" && s.approved).length;
+  const requested = shots.filter(s => s.fromKeyframe !== false && !s.chainFromPrevious);
+  const framed = requested.filter((s) => s.keyframe?.status === "done" && s.approved).length;
   const filmed = shots.filter((s) => s.video?.status === "done").length;
   return [
     { key: "script", title: "Guion", why: "El texto del que sale todo. Pégalo o escríbelo.", section: "guion", done: project.script.trim().length > 40 },
@@ -44,19 +45,19 @@ export function pipeline({ project, projectAssets }: { project: Project; project
       done: projectAssets.length > 0 && withRefs === projectAssets.length,
       progress: [withRefs, projectAssets.length],
     },
-    { key: "shots", title: "Planos", why: "De 4 a 6 planos con acción visible, cámara y estado de cada objeto.", section: "storyboard", done: shots.length >= 4 && shots.every((s) => s.action.trim()) },
+    { key: "shots", title: "Planos", why: "Cada plano necesita una acción visible.", section: "storyboard", done: shots.length > 0 && shots.every((s) => s.action.trim()) },
     {
       key: "frames",
-      title: "Fotogramas aprobados",
-      why: "Un fotograma por plano: es lo que fija el espacio. Aprueba cada uno antes de animarlo.",
+      title: "Fotogramas opcionales",
+      why: "Aprueba solo los fotogramas que quieras usar para fijar el encuadre.",
       section: "storyboard",
-      done: shots.length > 0 && framed === shots.length,
-      progress: [framed, shots.length],
+      done: shots.length > 0 && framed === requested.length,
+      progress: [framed, requested.length],
     },
     {
       key: "videos",
       title: "Vídeos y montaje",
-      why: "Cada fotograma aprobado se anima en su clip; el montaje los une en orden.",
+      why: "Genera cada clip con las referencias elegidas y únelos en orden.",
       section: "montaje",
       done: shots.length > 0 && filmed === shots.length,
       progress: [filmed, shots.length],

@@ -9,6 +9,9 @@ import { PIXEL_ASPECTS } from "@/lib/domain/reference-aspects";
 
 export type PromptSkill = "scenecraft" | "happydirector" | "shotcaller" | "magicut" | "motion";
 
+/** Conditioning inputs an endpoint actually accepts. Absent = inferred conservatively from ref support. */
+export type SpatialConditioningMode = "image-guide" | "depth" | "segmentation" | "pose";
+
 export interface ImageModel {
   id: string;
   provider: "krea" | "mock";
@@ -23,6 +26,10 @@ export interface ImageModel {
   /** Reference images go in this field. */
   refsField: "image_urls" | "style_images" | null;
   supportsSeed: boolean;
+  /** Whether the endpoint accepts a mask for localized edits. Absent/false = full-frame edit only. */
+  supportsMask?: boolean;
+  /** Spatial conditioning inputs this endpoint accepts (RGB guide, depth, segmentation, pose). */
+  spatialConditioning?: SpatialConditioningMode[];
   /** USD per image, when published. null = not published, shown as unknown. */
   price: number | null;
 }
@@ -43,6 +50,8 @@ export interface VideoModel {
   maxRefAudios: number;
   /** Reference video clips (the voicesheet voice video). 0 = not accepted. */
   maxRefVideos: number;
+  /** Spatial conditioning inputs this endpoint accepts as reference images. */
+  spatialConditioning?: SpatialConditioningMode[];
   /** Whether the model takes a generate_audio switch. */
   audioSwitch: boolean;
   supportsDraft: boolean;
@@ -100,7 +109,7 @@ export const IMAGE_MODELS: ImageModel[] = [
     id: "bytedance/seedream-5-5",
     provider: "krea",
     label: "Seedream 5.5",
-    bestFor: "Planchas de lugar, vestuario y objetos: más realismo que 5 Pro. Sus referencias solo guían el look, no copian el contenido.",
+    bestFor: "Fotogramas iniciales, planchas de lugar, vestuario y objetos. Sus referencias guían el look, no copian el contenido.",
     maxRefs: 10,
     size: "width+height",
     refsField: "style_images",
@@ -142,6 +151,7 @@ export const IMAGE_MODELS: ImageModel[] = [
     size: "aspect+resolution",
     refsField: "image_urls",
     supportsSeed: true,
+    supportsMask: true,
     price: 0,
   },
 ];
@@ -413,3 +423,10 @@ export function isImageAspectSupported(model: ImageModel, aspect: string): boole
   }
   return imageAspectOptions(model).includes(aspect);
 }
+
+/** Suggested division of work for the guided demo, separate from historical generation metadata. */
+export const demoWorkflow = {
+  identity: imageModel("google/nano-banana-3")!.label,
+  texture: imageModel("bytedance/seedream-5-5")!.label,
+  animation: videoModel("bytedance/seedance-2-6")!.label,
+};

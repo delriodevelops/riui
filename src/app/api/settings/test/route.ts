@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { handle } from "@/lib/http/handle";
 import { assertLocal } from "@/lib/http/origin";
-import { makeLLM } from "@/lib/llm/providers";
+import { verifyToolCalling } from "@/lib/llm/capabilities";
 import { llmPreset } from "@/lib/llm/presets";
 import { BadRequest } from "@/lib/store/store";
 
@@ -12,22 +12,19 @@ import { BadRequest } from "@/lib/store/store";
 export async function POST(req: Request) {
   return handle(async () => {
     assertLocal(req);
-    const { id } = z.object({ id: z.string() }).parse(await req.json());
-    const preset = llmPreset(id);
-    if (!preset) throw new BadRequest(`Proveedor desconocido: ${id}`);
-    const llm = makeLLM(preset);
-    if (!llm.available()) throw new BadRequest("Guarda primero la clave o la URL");
-    const started = Date.now();
+    const body = z.object({ id: z.string(), model: z.string().trim().max(200).optional(), apiKey: z.string().max(500).optional(), baseUrl: z.string().max(500).optional() }).parse(await req.json());
+    const preset = llmPreset(body.id);
+    if (!preset) throw new BadRequest(`Proveedor desconocido: ${body.id}`);
+    if (!body.model && !body.apiKey && !body.baseUrl) {
+      const saved = (await import("@/lib/settings/settings")).llmConnection(body.id);
+      if (!saved.apiKey && preset.needsKey) throw new BadRequest("Guarda primero la clave o la URL");
+    }
     try {
-      const res = await llm.chat({
-        system: "You are a connection test.",
-        messages: [{ role: "user", content: "Call the ping tool with ok=true." }],
-        tools: [{ name: "ping", description: "Answer the connection test.", parameters: { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] } }],
-        toolChoice: "ping",
-        maxTokens: 200,
+      const result = await verifyToolCalling(body.id, body.model || (await import("@/lib/settings/settings")).llmConnection(body.id).model, {
+        apiKey: body.apiKey,
+        baseUrl: preset.editableBase ? body.baseUrl : undefined,
       });
-      const tools = res.toolCalls.some((c) => c.name === "ping");
-      return { ok: true, tools, model: llm.defaultModel, ms: Date.now() - started };
+      return { ok: true, tools: result.tools, model: result.model, ms: result.ms, ...(result.error ? { error: result.error } : {}) };
     } catch (e) {
       const msg = (e as Error).message;
       throw new BadRequest(/fetch failed|ECONNREFUSED/i.test(msg) ? `No responde ${preset.label}. ¿Está arrancado y en esa URL?` : msg);

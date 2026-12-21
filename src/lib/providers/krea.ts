@@ -3,6 +3,8 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { secret } from "@/lib/settings/settings";
 import { imageModel, pixelsFor, videoModel } from "./catalog";
+import { ProviderError, retryAfterMs } from "./errors";
+import { providerLimiter } from "./limits";
 import type { GenerationProvider, ImageRequest, InputImage, JobState, SpeechRequest, SpeechResult, SubmitResult, VideoRequest, VoiceProvider } from "./types";
 
 /**
@@ -17,21 +19,28 @@ const BASE = "https://api.krea.ai";
 const key = () => secret("KREA_API_KEY");
 
 async function api<T>(pathname: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${BASE}${pathname}`, {
-    ...init,
-    headers: { Authorization: `Bearer ${key()}`, ...(init.headers ?? {}) },
-  });
-  const text = await res.text();
-  if (!res.ok) {
-    let message = text;
-    try {
-      const body = JSON.parse(text);
-      message = body?.error?.message ?? body?.message ?? text;
-    } catch {}
-    const hint = res.status === 402 ? " (sin saldo de API en Krea)" : res.status === 429 ? " (demasiados trabajos a la vez)" : "";
-    throw new Error(`Krea ${res.status}${hint}: ${String(message).slice(0, 400)}`);
-  }
-  return (text ? JSON.parse(text) : {}) as T;
+  const method = (init.method ?? "GET").toUpperCase();
+  // GET polling and uploads are safe to retry on 5xx; POST generation jobs only on 429.
+  const safe = method === "GET";
+  return providerLimiter.run("krea", async () => {
+    const res = await fetch(`${BASE}${pathname}`, {
+      ...init,
+      headers: { Authorization: `Bearer ${key()}`, ...(init.headers ?? {}) },
+    });
+    const text = await res.text();
+    if (!res.ok) {
+      let message = text;
+      try {
+        const body = JSON.parse(text);
+        message = body?.error?.message ?? body?.message ?? text;
+      } catch {}
+      const hint = res.status === 402 ? " (sin saldo de API en Krea)" : res.status === 429 ? " (demasiados trabajos a la vez)" : "";
+      throw new ProviderError(`Krea ${res.status}${hint}: ${String(message).slice(0, 400)}`, res.status, {
+        retryAfterMs: retryAfterMs(res.headers.get("retry-after")),
+      });
+    }
+    return (text ? JSON.parse(text) : {}) as T;
+  }, safe);
 }
 
 async function upload(img: InputImage, uploaded: Record<string, string>): Promise<string> {
@@ -74,6 +83,8 @@ export const kreaProvider: GenerationProvider = {
       if (model.refsField === "style_images") body.style_images = urls.map((url) => ({ url, strength: 1 }));
     }
     if (model.supportsSeed && req.seed !== undefined) body.seed = req.seed;
+    // Only forward a mask when the catalogue entry says this endpoint understands one.
+    if (model.supportsMask && req.mask) body.mask = await upload(req.mask, uploaded);
 
     const job = await api<{ job_id: string }>(`/generate/image/${model.id}`, json(body));
     return { jobId: job.job_id, uploaded };

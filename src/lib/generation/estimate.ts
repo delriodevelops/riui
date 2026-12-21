@@ -129,7 +129,7 @@ export function estimateProject(project: Project, assets: Record<string, Asset>,
 
   project.shots.forEach((s, i) => {
     const n = String(i + 1).padStart(2, "0");
-    if (s.fromKeyframe !== false && s.keyframe?.status !== "done") {
+    if (s.fromKeyframe !== false && !s.chainFromPrevious && s.keyframe?.status !== "done") {
       const { model } = recommendShotImage(buildContext(project, assets, s), "keyframe");
       image("keyframes", "Plano " + n + ": fotograma", { shotId: s.id, provider: model.provider, model: model.id, usd: model.price });
     }

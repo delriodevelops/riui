@@ -81,7 +81,7 @@ async function save(project) {
   await fs.writeFile(path.join(DATA, "media", "index.json"), JSON.stringify(mediaIndex, null, 2));
   await fs.writeFile(path.join(DATA, "library.json"), JSON.stringify(library, null, 2));
   await fs.writeFile(path.join(DATA, "projects", `${project.id}.json`), JSON.stringify(project, null, 2));
-  console.log(`Cargado «${project.name}» · ${project.shots.length} planos · http://localhost:3210/p/${project.id}`);
+  console.log(`Cargado «${project.name}» · ${project.shots.length} ${project.shots.length === 1 ? "clip" : "clips"} · http://localhost:3210/p/${project.id}`);
 }
 
 async function loadAnden() {
@@ -157,8 +157,8 @@ async function loadAnden() {
   });
 }
 
-async function loadHanami() {
-  const dir = path.join(ROOT, "demo", "hanami");
+async function loadDemo(folder) {
+  const dir = path.join(ROOT, "demo", folder);
   const { project, assets, media } = await readJson(path.join(dir, "project.demo.json"));
   if (alreadyLoaded(project.name)) return;
   const ids = new Map([[project.id, id("prj")]]);
@@ -171,7 +171,7 @@ async function loadHanami() {
   }
   for (const shot of project.shots) {
     ids.set(shot.id, id("shot"));
-    for (const generation of [shot.set, shot.keyframe, shot.video, ...shot.keyframeVersions, ...shot.videoVersions]) {
+    for (const generation of [shot.set, shot.keyframe, shot.video, ...(shot.endKeyframeVersions ?? []), ...shot.keyframeVersions, ...shot.videoVersions]) {
       if (generation && !ids.has(generation.id)) ids.set(generation.id, id("gen"));
     }
   }
@@ -189,5 +189,7 @@ async function loadHanami() {
   await save(remap(project));
 }
 
-await loadAnden();
-if (demo && !production && !pryxon) await loadHanami();
+if (demo && !production && !pryxon) {
+  await loadDemo("hanami");
+  await loadDemo("el-anden");
+} else await loadAnden();

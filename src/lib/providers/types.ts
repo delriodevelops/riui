@@ -21,6 +21,8 @@ export interface ImageRequest {
   refs: InputImage[];
   aspect: string;
   seed?: number;
+  /** Optional grayscale mask for localized edits, only sent to models with supportsMask. */
+  mask?: InputImage;
 }
 
 export interface VideoRequest {

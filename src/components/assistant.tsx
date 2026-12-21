@@ -1,12 +1,20 @@
 "use client";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./ui/collapsible";
+import { Button } from "@/components/ui/button";
+import { TextControl, InputControl } from "@/components/ui/input";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { currentRun } from "@/lib/domain/assistant-runs";
 import type { ChatMessage } from "@/lib/llm/types";
 import type { ActionSkillEvidence, AssistantAction, AssistantActionStatus, PromptSlot } from "@/lib/domain/assistant-actions";
 import type { AssistantRun, AssistantRunStatus, RunToolExecution } from "@/lib/domain/assistant-runs";
+import type { Resource } from "@/lib/domain/types";
 import { diffText, parseDiff, singleSideText, type DiffLine } from "@/lib/domain/text-diff";
-import { api } from "./api";
+import { api, uploadFile } from "./api";
+import { useFileDrop } from "./drop";
 import { DiffCounts, DiffLines, PromptDiff, printableValue } from "./diff";
 import { Icon } from "./icons";
+import { ProviderIcon } from "./provider-icon";
 import { useProject } from "./project-context";
 import { Markdown } from "./markdown";
 import { useMentions } from "./mentions";
@@ -34,10 +42,16 @@ interface Ctx {
   entries: Entry[];
   runs: AssistantRun[];
   busy: boolean;
-  send: (text: string) => Promise<void>;
+  send: (text: string, images?: { mime: string; data: string }[]) => Promise<boolean>;
   llm: { id: string; label: string; available: boolean; model: string }[];
   provider: string;
   setProvider: (v: string) => void;
+  model: string;
+  setModel: (v: string) => void;
+  models: { id: string; label?: string; tools?: boolean | null }[];
+  modelsLoading: boolean;
+  modelStatus: "idle" | "checking" | "ok" | "error";
+  modelError: string;
   actions: AssistantAction[];
   busyAction: string | null;
   confirmAction: (id: string) => Promise<void>;
@@ -59,11 +73,22 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [history, setHistory] = useState<ChatMessage[]>([]);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [llm, setLlm] = useState<Ctx["llm"]>([]);
   const [provider, setProvider] = useState("");
+  const [modelChoice, setModelChoice] = useState("");
+  const [models, setModels] = useState<Ctx["models"]>([]);
+  const [modelsLoading, setModelsLoading] = useState(false);
+  const [modelStatus, setModelStatus] = useState<Ctx["modelStatus"]>("idle");
+  const [modelError, setModelError] = useState("");
   const [draft, setDraft] = useState<string | null>(null);
-  const [runs, setRuns] = useState<AssistantRun[]>([]);
+  const [composerText, setComposerText] = useState("");
+  const [recordedRuns, setRuns] = useState<AssistantRun[]>([]);
+  const runs = useMemo(() => {
+    const index = new Map(project.assistantActions?.map(action => [action.id, action]));
+    return recordedRuns.map(run => currentRun(run, index));
+  }, [recordedRuns, project.assistantActions]);
   const actions = useMemo(
     () => [...(project.assistantActions ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     [project.assistantActions],
@@ -73,9 +98,58 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
     api<{ llms: Ctx["llm"]; activeLlm?: string }>("/api/settings").then((s) => {
       setLlm(s.llms);
       const ready = s.llms.filter((l) => l.available);
-      setProvider((p) => p || ready.find((l) => l.id === s.activeLlm)?.id || ready[0]?.id || "");
+      const preferred = ready.find((l) => l.id === s.activeLlm)?.id || ready[0]?.id || "";
+      setProvider((p) => p || preferred);
+      setModelChoice((current) => current || s.llms.find((l) => l.id === preferred)?.model || "");
     });
   }, []);
+
+  useEffect(() => {
+    if (!provider) return;
+    const info = llm.find((entry) => entry.id === provider);
+    if (!info?.available) return;
+    let cancelled = false;
+    setModelsLoading(true);
+    api<{ models: { id: string; label?: string; tools?: boolean | null }[] }>("/api/settings/models", { body: { id: provider } })
+      .then((result) => {
+        if (cancelled) return;
+        const compatible = result.models.filter((entry) => entry.tools !== false);
+        setModels(compatible);
+        setModelChoice((current) => {
+          if (current && compatible.some((entry) => entry.id === current)) return current;
+          return compatible.find((entry) => entry.id === info.model)?.id || compatible[0]?.id || info.model || current;
+        });
+      })
+      .catch(() => { if (!cancelled) setModels([]); })
+      .finally(() => { if (!cancelled) setModelsLoading(false); });
+    return () => { cancelled = true; };
+  }, [provider, llm]);
+
+  // A model is usable by the assistant only after a successful real tool-calling check (cached per model).
+  useEffect(() => {
+    if (!provider || !modelChoice.trim()) { setModelStatus("idle"); setModelError(""); return; }
+    let cancelled = false;
+    setModelStatus("checking");
+    setModelError("");
+    api<{ tools: boolean; error?: string }>("/api/settings/models/verify", { body: { id: provider, model: modelChoice.trim() } })
+      .then((result) => {
+        if (cancelled) return;
+        if (result.tools) setModelStatus("ok");
+        else { setModelStatus("error"); setModelError(result.error ?? "Este modelo no admite tool calling."); }
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setModelStatus("error");
+        setModelError((error as Error).message);
+      });
+    return () => { cancelled = true; };
+  }, [provider, modelChoice]);
+
+  const selectProvider = useCallback((value: string) => {
+    setProvider(value);
+    setModels([]);
+    setModelChoice(llm.find((entry) => entry.id === value)?.model ?? "");
+  }, [llm]);
 
   // Hydrate the conversation from the durable, project-scoped run history so a
   // reload does not lose what the assistant did or which skills it consulted.
@@ -125,16 +199,20 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
   }, [project.id]);
 
   const send = useCallback(
-    async (text: string) => {
-      if (!text.trim() || busy) return;
-      const next: ChatMessage[] = [...history, { role: "user", content: text }];
+    async (text: string, images?: { mime: string; data: string }[]): Promise<boolean> => {
+      // State updates are async: a ref blocks a second fast Enter/click before React re-renders.
+      if (!text.trim() || busyRef.current || modelStatus !== "ok") return false;
+      busyRef.current = true;
+      const latest: ChatMessage = { role: "user", content: text, ...(images?.length ? { images } : {}) };
+      const next: ChatMessage[] = [...history, latest];
       setEntries((e) => [...e, { role: "user", text }]);
       setBusy(true);
       try {
         const r = await api<{ reply: string; changes: string[]; actionIds?: string[]; runId?: string; guardApplied?: boolean }>("/api/assistant", {
-          body: { projectId: project.id, messages: next, provider: provider || undefined },
+          body: { projectId: project.id, messages: next, provider: provider || undefined, model: modelChoice.trim() || undefined },
         });
-        setHistory([...next, { role: "assistant", content: r.reply }]);
+        // Keep history lean: images are sent with their turn, not re-sent on every later turn.
+        setHistory([...history, { role: "user", content: text }, { role: "assistant", content: r.reply }]);
         setEntries((e) => [...e, { role: "assistant", text: r.reply, actionIds: r.actionIds, runId: r.runId, guardApplied: r.guardApplied }]);
         // Reload for any attempted action, including failures/conflicts: the
         // durable history and the project state are the source of truth.
@@ -145,11 +223,13 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
         await reload();
         setEntries((en) => [...en, { role: "assistant", text: `⚠ ${(e as Error).message}` }]);
       } finally {
+        busyRef.current = false;
         setBusy(false);
         void refreshRuns();
       }
+      return true;
     },
-    [busy, history, project.id, provider, reload, refreshRuns],
+    [history, modelChoice, modelStatus, project.id, provider, reload, refreshRuns],
   );
 
   const runAction = useCallback(
@@ -195,7 +275,13 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
         send,
         llm,
         provider,
-        setProvider,
+        setProvider: selectProvider,
+        model: modelChoice,
+        setModel: setModelChoice,
+        models,
+        modelsLoading,
+        modelStatus,
+        modelError,
         actions,
         busyAction,
         confirmAction,
@@ -203,12 +289,14 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
         undoAction,
       }}
     >
-      <DraftCtx.Provider value={{ draft, clear: () => setDraft(null) }}>{children}</DraftCtx.Provider>
+      <DraftCtx.Provider value={{ draft, clear: () => setDraft(null), text: composerText, setText: setComposerText }}>{children}</DraftCtx.Provider>
     </AssistantCtx.Provider>
   );
 }
 
-const DraftCtx = createContext<{ draft: string | null; clear: () => void }>({ draft: null, clear: () => {} });
+const DraftCtx = createContext<{ draft: string | null; clear: () => void; text: string; setText: (text: string) => void }>({
+  draft: null, clear: () => {}, text: "", setText: () => {},
+});
 
 const SUGGESTIONS = [
   "¿Qué falta para terminar? Ve por orden",
@@ -229,7 +317,7 @@ const STATUS: Record<AssistantActionStatus, { label: string; cls: string; icon: 
 
 const OP_LABEL: Record<string, string> = { create: "Crear", update: "Editar", delete: "Eliminar", move: "Mover" };
 const OP_ICON: Record<string, string> = { create: "plus", update: "edit", delete: "trash", move: "refresh" };
-const SLOT_LABEL: Record<PromptSlot, string> = { set: "decorado", keyframe: "fotograma", video: "vídeo" };
+const SLOT_LABEL: Record<PromptSlot, string> = { set: "decorado", keyframe: "fotograma", endframe: "fotograma final", video: "vídeo" };
 const RUN_STATUS: Record<AssistantRunStatus, { label: string; cls: string; icon: string }> = {
   running: { label: "En curso", cls: "badge--warn", icon: "refresh" },
   completed: { label: "Completado", cls: "badge--ok", icon: "check" },
@@ -296,8 +384,8 @@ function Fold({
   open?: boolean;
 }) {
   return (
-    <details className="fold" open={open}>
-      <summary>
+    <Collapsible className="fold" defaultOpen={open}>
+      <CollapsibleTrigger className="fold__trigger">
         <span className="fold__lead">
           {icon && <Icon name={icon} size={13} />}
           <span className="fold__title">{title}</span>
@@ -306,9 +394,9 @@ function Fold({
         <span className="fold__chev" aria-hidden="true">
           <Icon name="chevron" size={13} />
         </span>
-      </summary>
-      <div className="fold__body">{children}</div>
-    </details>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="fold__body">{children}</CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -349,7 +437,7 @@ function traceLines(changes: string[]): DiffLine[] {
 function ActionLink({ action }: { action: AssistantAction }) {
   const { project } = useProject();
   const shot = action.changes.find((change) => change.scope === "shot");
-  const asset = action.changes.find((change) => change.scope === "asset");
+  const asset = action.changes.find((change) => change.scope === "asset" || change.scope === "spatial");
   const href = shot?.entityId
     ? `/p/${project.id}/storyboard?shot=${encodeURIComponent(shot.entityId)}`
     : asset?.entityId
@@ -365,6 +453,35 @@ function ActionLink({ action }: { action: AssistantAction }) {
   );
 }
 
+const SPATIAL_STATUS_LABEL: Record<string, string> = {
+  fresh: "al día",
+  stale: "desactualizada",
+  missing: "sin guía",
+  "no-camera": "sin cámara",
+  "no-location": "sin lugar",
+  off: "desactivada",
+};
+const SPATIAL_PROVENANCE_LABEL: Record<string, string> = {
+  none: "sin geometría",
+  estimated: "estimada",
+  declared: "definida",
+  mixed: "mixta",
+};
+const SPATIAL_CONFIDENCE_LABEL: Record<string, string> = {
+  unknown: "desconocida",
+  unverified: "sin verificar",
+  estimated: "estimada",
+  verified: "verificada",
+  mixed: "mixta",
+};
+const SPATIAL_REASON_LABEL: Record<string, string> = {
+  off: "guía desactivada en este plano",
+  "no-location": "el plano no tiene un lugar con escena",
+  "no-camera": "sin cámara virtual",
+  missing: "no hay guía generada para este estado",
+  stale: "la escena, cámara, bloqueo o luz cambió",
+};
+
 function ActionCard({ action }: { action: AssistantAction }) {
   const a = useAssistant();
   const { project } = useProject();
@@ -378,13 +495,28 @@ function ActionCard({ action }: { action: AssistantAction }) {
   const projectName = (id?: string) =>
     !id || id === project.id ? project.name : action.impact.affectedProjects.find((item) => item.id === id)?.name ?? id;
   const promptChanges = action.impact.promptChanges;
+  const spatial = action.impact.spatial;
+  const spatialGuidance = spatial?.guidance ?? [];
+  const spatialGuidanceChanges = spatialGuidance.filter((entry) => entry.previousStatus !== entry.status).length;
   const affected = action.impact.affectedShotIds.length;
   const stale = action.impact.staleGenerations.length;
   const moreProjects = action.impact.affectedProjects.length > 1;
   const impactPeek =
-    [affected ? `${affected} plano${affected === 1 ? "" : "s"}` : null, stale ? `${stale} resultado${stale === 1 ? "" : "s"} sin vigencia` : null]
+    [
+      affected ? `${affected} plano${affected === 1 ? "" : "s"}` : null,
+      stale ? `${stale} resultado${stale === 1 ? "" : "s"} sin vigencia` : null,
+      spatial ? "dependencias espaciales" : null,
+    ]
       .filter(Boolean)
       .join(" · ") || "Sin efectos colaterales";
+  const spatialPeek = spatial
+    ? [
+        spatial.scenes.length ? `${spatial.scenes.length} plano${spatial.scenes.length === 1 ? "" : "es"} espacial${spatial.scenes.length === 1 ? "" : "es"}` : null,
+        spatialGuidanceChanges ? `${spatialGuidanceChanges} guía${spatialGuidanceChanges === 1 ? "" : "s"} espacial${spatialGuidanceChanges === 1 ? "" : "es"} cambia${spatialGuidanceChanges === 1 ? "" : "n"} de estado` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ") || "Dependencias espaciales"
+    : "";
   const slots = Array.from(new Set(promptChanges.map((change) => SLOT_LABEL[change.slot]))).join(", ");
   const verify = action.verification;
   const verifyPeek = verify
@@ -409,13 +541,13 @@ function ActionCard({ action }: { action: AssistantAction }) {
         {action.noop && <span className="badge">Sin cambios escritos</span>}
         {action.undoneBy && <span className="badge badge--warn">Deshecha</span>}
       </div>
-      <button className="action-card__title" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+      <Button className="action-card__title" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         <span className="action-card__title-text">{action.title}</span>
         <span className="action-card__toggle-hint">{open ? "Ocultar" : action.changes.length || promptChanges.length ? "Ver cambios" : "Ver detalles"}</span>
         <span className="chev">
           <Icon name="chevron" size={14} />
         </span>
-      </button>
+      </Button>
       <p className="action-card__summary">{action.impact.summary}</p>
       {action.error && (
         <p className="action-card__error" role="alert">
@@ -435,18 +567,18 @@ function ActionCard({ action }: { action: AssistantAction }) {
       <div className="action-card__actions">
         {action.status === "proposed" && (
           <>
-            <button className="btn btn--primary btn--sm" disabled={disabled} onClick={() => a.confirmAction(action.id)} aria-label={`Confirmar ${action.title}`}>
+            <Button variant="primary" size="sm" disabled={disabled} onClick={() => a.confirmAction(action.id)} aria-label={`Confirmar ${action.title}`}>
               {busy ? <span className="spinner" /> : <Icon name="check" size={13} />} Confirmar
-            </button>
-            <button className="btn btn--ghost btn--sm" disabled={disabled} onClick={() => a.discardAction(action.id)}>
+            </Button>
+            <Button variant="ghost" size="sm" disabled={disabled} onClick={() => a.discardAction(action.id)}>
               <Icon name="trash" size={13} /> Descartar
-            </button>
+            </Button>
           </>
         )}
         {undo && (
-          <button className="btn btn--ghost btn--sm" disabled={disabled} onClick={() => a.undoAction(action.id)} aria-label={`Deshacer ${action.title}`}>
+          <Button variant="ghost" size="sm" disabled={disabled} onClick={() => a.undoAction(action.id)} aria-label={`Deshacer ${action.title}`}>
             <Icon name="refresh" size={12} /> Deshacer
-          </button>
+          </Button>
         )}
         <ActionLink action={action} />
       </div>
@@ -546,6 +678,48 @@ function ActionCard({ action }: { action: AssistantAction }) {
                 <p className="hint" style={{ margin: "4px 0 0" }}>
                   Proyectos afectados: {action.impact.affectedProjects.map((project) => project.name).join(", ")}.
                 </p>
+              )}
+            </Fold>
+          )}
+
+          {spatial && (spatial.scenes.length > 0 || spatialGuidance.length > 0) && (
+            <Fold title="Inteligencia espacial" icon="cube" peek={spatialPeek}>
+              <p className="hint" style={{ margin: 0 }}>
+                Geometría y proxies estimados no son verdad física verificada. Las guías espaciales son auxiliares opcionales: nunca sustituyen plancha, decorado, cara, vestuario o atrezo.
+              </p>
+              {spatial.scenes.map((scene) => (
+                <div className="action-change" key={scene.assetId}>
+                  <div className="action-change__head">
+                    <b>{scene.label}</b>
+                    <span className={`badge ${scene.provenance === "estimated" || scene.provenance === "mixed" ? "badge--warn" : ""}`}>
+                      {SPATIAL_PROVENANCE_LABEL[scene.provenance] ?? scene.provenance} · {SPATIAL_CONFIDENCE_LABEL[scene.confidence] ?? scene.confidence}
+                    </span>
+                  </div>
+                  <p className="hint" style={{ margin: 0 }}>
+                    {scene.declaredPrimitives} primitiva{scene.declaredPrimitives === 1 ? "" : "s"} definida{scene.declaredPrimitives === 1 ? "" : "s"} · {scene.estimatedPrimitives} estimada{scene.estimatedPrimitives === 1 ? "" : "s"} · {scene.unobserved} no observada{scene.unobserved === 1 ? "" : "s"}
+                  </p>
+                  {scene.warnings.map((warning) => (
+                    <p className="hint" key={warning} style={{ margin: 0 }}>
+                      <span className="badge badge--warn">Aviso</span> {warning}
+                    </p>
+                  ))}
+                </div>
+              ))}
+              {spatialGuidance.length > 0 && (
+                <>
+                  <div className="action-field__label">Guías espaciales dependientes</div>
+                  <ul className="action-list">
+                    {spatialGuidance.slice(0, 8).map((entry) => (
+                      <li key={`${entry.projectId}-${entry.shotId}`}>
+                        {projectName(entry.projectId)} · {shotName(entry.shotId)}: {entry.previousStatus ? `${SPATIAL_STATUS_LABEL[entry.previousStatus] ?? entry.previousStatus} → ` : ""}
+                        <b>{SPATIAL_STATUS_LABEL[entry.status] ?? entry.status}</b>
+                        {entry.reason ? ` (${SPATIAL_REASON_LABEL[entry.reason] ?? entry.reason})` : ""}
+                        {entry.resourceId ? ` · recurso ${entry.resourceId}` : ""}
+                      </li>
+                    ))}
+                    {spatialGuidance.length > 8 && <li>y {spatialGuidance.length - 8} más…</li>}
+                  </ul>
+                </>
               )}
             </Fold>
           )}
@@ -701,7 +875,7 @@ function Activity() {
     <div className="chat__log">
       <div className="action-filters" role="group" aria-label="Filtrar acciones por estado">
         {ACTIVITY_FILTERS.map((item) => (
-          <button
+          <Button
             key={item.id}
             type="button"
             className={`filter-chip${filter === item.id ? " is-active" : ""}`}
@@ -709,7 +883,7 @@ function Activity() {
             onClick={() => setFilter(item.id)}
           >
             <Icon name={item.icon} size={12} /> {item.label} <span className="filter-chip__count">{counts[item.id]}</span>
-          </button>
+          </Button>
         ))}
       </div>
       {shown.length ? (
@@ -726,6 +900,7 @@ function Activity() {
 }
 
 function RunCard({ run }: { run: AssistantRun }) {
+  const { actions } = useAssistant();
   const [open, setOpen] = useState(false);
   const status = RUN_STATUS[run.status];
   return (
@@ -781,12 +956,12 @@ function RunCard({ run }: { run: AssistantRun }) {
           </span>
         )}
         <span className="spacer" />
-        <button type="button" className="btn btn--ghost btn--sm" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        <Button type="button" variant="ghost" size="sm" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
           {open ? "Ocultar" : "Ver detalle"}
           <span className={`chev${open ? " is-open" : ""}`} aria-hidden="true">
             <Icon name="chevron" size={12} />
           </span>
-        </button>
+        </Button>
       </div>
       {open && (
         <div className="action-details run-detail">
@@ -798,9 +973,7 @@ function RunCard({ run }: { run: AssistantRun }) {
               </div>
               <ul className="action-list">
                 {run.actionIds.map((id) => (
-                  <li key={id}>
-                    <code>{id}</code>
-                  </li>
+                  <li key={id}>{actions.find(action => action.id === id)?.title ?? "Cambio anterior"}</li>
                 ))}
               </ul>
             </div>
@@ -829,7 +1002,7 @@ function RunCard({ run }: { run: AssistantRun }) {
                       {TOOL_KIND[tool.kind] ?? tool.kind} · {tool.ok ? "correcta" : "fallida"}
                       {tool.simulated ? " · simulada" : ""}
                       {tool.durationMs !== undefined ? ` · ${tool.durationMs} ms` : ""}
-                      {tool.actionStatus ? ` · acción ${tool.actionStatus}` : ""}
+                      {tool.actionStatus ? ` · ${STATUS[tool.actionStatus].label}` : ""}
                       {tool.actionId ? ` · ${tool.actionId}` : ""}
                       {tool.error ? ` · ${tool.error}` : tool.resultSummary ? ` · ${tool.resultSummary}` : ""}
                     </span>
@@ -892,8 +1065,8 @@ function Turns() {
       <div className="chat__log">
         <div className="empty empty--compact">
           <Icon name="clock" size={20} />
-          <b>Aún no hay turnos registrados</b>
-          <span>Cada mensaje al asistente y cada llamada MCP quedan aquí, también los de solo lectura o los que fallaron, con su contexto y sus skills.</span>
+          <b>Aún no hay consultas</b>
+          <span>Aquí podrás consultar tus peticiones y las respuestas del asistente.</span>
         </div>
       </div>
     );
@@ -906,12 +1079,42 @@ function Turns() {
   );
 }
 
+async function attachmentImage(file: File): Promise<{ mime: string; data: string } | null> {
+  if (!file.type.startsWith("image/")) return null;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const max = 1024;
+    const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d");
+    if (!context) return null;
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close?.();
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    if (!blob) return null;
+    const data = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+    return data ? { mime: "image/jpeg", data } : null;
+  } catch {
+    return null;
+  }
+}
+
 export function AssistantPanel() {
   const a = useAssistant();
-  const { project, mentionables } = useProject();
-  const { draft, clear } = useContext(DraftCtx);
-  const [text, setText] = useState("");
+  const { project, mentionables, reload, selectedShotId } = useProject();
+  const activeShot = usePathname().endsWith("/storyboard") ? project.shots.find(shot => shot.id === selectedShotId) : undefined;
+  const toast = useToast();
+  const { draft, clear, text, setText } = useContext(DraftCtx);
   const [tab, setTab] = useState<"chat" | "activity" | "turns">("chat");
+  const [attaching, setAttaching] = useState(false);
+  const uploadingRef = useRef(false);
   const log = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const actionsById = useMemo(() => new Map(a.actions.map((action) => [action.id, action])), [a.actions]);
@@ -923,34 +1126,101 @@ export function AssistantPanel() {
       clear();
       input.current?.focus();
     }
-  }, [draft, clear]);
+  }, [draft, clear, setText]);
   useEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight, behavior: "smooth" });
   }, [a.entries.length, a.busy, tab]);
 
   const m = useMentions({ items: mentionables, ref: input, setValue: setText, placement: "above" });
   const noLlm = a.llm.length > 0 && !a.llm.some((l) => l.available);
+  const locked = a.busy || attaching;
+  const modelReady = a.modelStatus === "ok";
   const submit = () => {
+    if (!text.trim() || locked || noLlm || !modelReady) return;
     const t = text;
     setText("");
-    a.send(t);
+    void a.send(t);
   };
+  const attachFiles = async (files: File[]) => {
+    if (a.busy || attaching || uploadingRef.current || !modelReady) return;
+    uploadingRef.current = true;
+    setAttaching(true);
+    setTab("chat");
+    try {
+      const added: Resource[] = [];
+      const images: { mime: string; data: string }[] = [];
+      const skipped: string[] = [];
+      for (const file of files) {
+        try {
+          const media = await uploadFile(file);
+          const resource = await api<Resource>(`/api/projects/${project.id}/resources`, {
+            body: { mediaId: media.id, name: file.name.replace(/\.[^.]+$/, ""), file: file.name },
+          });
+          added.push(resource);
+          if (images.length < 4) {
+            const image = await attachmentImage(file);
+            if (image) images.push(image);
+          }
+        } catch {
+          skipped.push(file.name);
+        }
+      }
+      await reload();
+      if (skipped.length) toast(`No pude subir: ${skipped.join(", ")}`, "err");
+      if (!added.length) return;
+      const list = added.map((resource) => `@${resource.slug} (${resource.type}${resource.file ? `, ${resource.file}` : ""})`).join(", ");
+      const typed = text.trim();
+      setText("");
+      const prompt = typed
+        ? `${typed}\n\nArchivos que acabo de añadir al proyecto: ${list}`
+        : `He añadido estos archivos al proyecto como material: ${list}. ${images.length ? "Mira las imágenes adjuntas y " : ""}dime qué son y cómo integrarlos; si hay documentos, léelos con read_document.`;
+      toast(`${added.length} archivo${added.length === 1 ? "" : "s"} añadido${added.length === 1 ? "" : "s"} al proyecto`, "ok");
+      await a.send(prompt, images);
+    } catch (e) {
+      toast((e as Error).message, "err");
+    } finally {
+      uploadingRef.current = false;
+      setAttaching(false);
+    }
+  };
+  const chatDrop = useFileDrop({ onFiles: attachFiles, disabled: a.busy || attaching });
   const providers = a.llm
     .filter((l) => l.available)
-    .map((l) => ({ value: l.id, label: l.label, hint: l.model || undefined }));
+    .map((l) => ({ value: l.id, label: l.label, hint: l.model || undefined, icon: <ProviderIcon id={l.id} size={15} /> }));
+  const modelOptions = useMemo(() => {
+    const list = a.models.map((entry) => ({
+      value: entry.id,
+      label: entry.id,
+      ...(entry.tools === true
+        ? { badge: <span className="tool-badge" title="Tool calling verificado" aria-label="Tool calling verificado"><Icon name="tool" size={11} /></span>, ...(entry.label && entry.label !== entry.id ? { hint: entry.label } : {}) }
+        : entry.label && entry.label !== entry.id ? { hint: entry.label } : {}),
+    }));
+    if (a.model && !list.some((entry) => entry.value === a.model)) {
+      list.unshift({ value: a.model, label: a.model, hint: "modelo actual de la conexión" });
+    }
+    return list;
+  }, [a.models, a.model]);
 
   return (
-    <div className="chat">
+    <div className={`chat${chatDrop.over ? " is-over" : ""}`} {...chatDrop.handlers}>
+      {chatDrop.over && (
+        <div className="chat__drop" aria-hidden="true">
+          <div>
+            <b>Suelta para añadir al proyecto y pasarle los archivos al asistente</b>
+            <span>Se suben, quedan en Recursos con su @ y el asistente los recibe en este mensaje.</span>
+          </div>
+        </div>
+      )}
       <div className="chat__tabs" role="tablist" aria-label="Asistente">
-        <button role="tab" aria-selected={tab === "chat"} className={tab === "chat" ? "is-active" : ""} onClick={() => setTab("chat")}>
+        <Button role="tab" aria-selected={tab === "chat"} className={tab === "chat" ? "is-active" : ""} onClick={() => setTab("chat")}>
           <Icon name="chat" size={14} /> Conversación
-        </button>
-        <button role="tab" aria-selected={tab === "activity"} className={tab === "activity" ? "is-active" : ""} onClick={() => setTab("activity")}>
-          <Icon name="edit" size={14} /> Actividad {pending > 0 && <span className="badge badge--warn">{pending}</span>}
-        </button>
-        <button role="tab" aria-selected={tab === "turns"} className={tab === "turns" ? "is-active" : ""} onClick={() => setTab("turns")}>
-          <Icon name="clock" size={14} /> Turnos {a.runs.length > 0 && <span className="badge">{a.runs.length}</span>}
-        </button>
+        </Button>
+        <Button role="tab" aria-selected={tab === "activity"} className={tab === "activity" ? "is-active" : ""} onClick={() => setTab("activity")}>
+          <Icon name="edit" size={14} /> Cambios {pending > 0 && <span className="badge badge--warn">{pending}</span>}
+        </Button>
+        <Button role="tab" aria-selected={tab === "turns"} className={tab === "turns" ? "is-active" : ""} onClick={() => setTab("turns")}>
+          <Icon name="clock" size={14} /> Historial
+        </Button>
       </div>
       {tab === "activity" ? (
         <Activity />
@@ -967,7 +1237,7 @@ export function AssistantPanel() {
                   </span>
                   <div>
                     <b>¿Qué quieres cambiar o revisar?</b>
-                    <p className="muted">Preparo cambios con su antes y después y compruebo que quedaron guardados. Nada de pago se lanza sin tu confirmación.</p>
+                    <p className="muted">{project.name}{project.shots.length ? ` · ${project.shots.length} planos` : ""}</p>
                   </div>
                 </div>
                 {noLlm && (
@@ -979,11 +1249,18 @@ export function AssistantPanel() {
                   </div>
                 )}
                 <div className="suggest" aria-label="Ejemplos">
-                  {SUGGESTIONS.map((s) => (
-                    <button key={s} onClick={() => a.send(s)} disabled={a.busy || noLlm}>
+                  {(project.shots.length ? [
+                    activeShot ? `Revisa la continuidad de @${activeShot.slug} con los planos contiguos` : "Revisa la continuidad entre planos",
+                    "Comprueba las posiciones y distancias entre personajes",
+                    "¿Qué falta para terminar?",
+                  ] : SUGGESTIONS).map((s) => (
+                    <Button variant="custom" key={s} onClick={() => {
+                      setText(text.trim() ? `${text}\n${s}` : s);
+                      input.current?.focus();
+                    }} disabled={locked}>
                       <span>{s}</span>
                       <Icon name="chevron" size={13} />
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>
@@ -997,12 +1274,12 @@ export function AssistantPanel() {
                     </span>
                     <div className="msg__body">
                       <div className="msg__text">
-                        <Markdown text={e.text} />
+                        <Markdown text={(e.runId && a.runs.find(run => run.id === e.runId)?.reply) || e.text} />
                       </div>
                       {e.guardApplied && (
                         <p className="msg__note">
                           <Icon name="shield" size={12} />
-                          <span>Se reemplazó una afirmación de éxito que no tenía verificación. Puedes verlo en Turnos.</span>
+                          <span>El asistente corrigió una respuesta sin verificar. Puedes verla en Historial.</span>
                         </p>
                       )}
                       {e.actionIds?.map((id) => {
@@ -1016,18 +1293,31 @@ export function AssistantPanel() {
                 )}
               </div>
             ))}
-            {a.busy && (
+            {locked && (
               <div className="chat__busy" role="status">
-                <span className="spinner" /> Preparando y comprobando…
+                <span className="spinner" /> {attaching ? "Subiendo archivos y añadiéndolos al proyecto…" : "Preparando y comprobando…"}
               </div>
             )}
           </div>
           <div className="chat__compose">
+            {locked ? (
+              <p className="composer__locked hint" role="status">
+                El asistente está trabajando. Puedes escribir, pero espera a que termine para enviar.
+              </p>
+            ) : a.modelStatus === "checking" ? (
+              <p className="composer__locked hint" role="status">
+                Comprobando que el modelo admite tool calling…
+              </p>
+            ) : a.modelStatus === "error" ? (
+              <p className="composer__locked hint" role="alert">
+                Este modelo no sirve para el asistente: {a.modelError} Elige otro modelo.
+              </p>
+            ) : null}
             <div className="composer">
               <div className="m-wrap">
-                <textarea
+                <TextControl
                   ref={input}
-                  placeholder="Pide algo sobre el proyecto… Usa @ para nombrar cualquier cosa."
+                  placeholder="Escribe un mensaje… Usa @ para mencionar un plano o recurso."
                   aria-label="Mensaje al asistente"
                   value={text}
                   {...m.fieldProps}
@@ -1050,18 +1340,44 @@ export function AssistantPanel() {
                   <Picker
                     value={a.provider}
                     onChange={a.setProvider}
-                    label="Modelo de lenguaje"
-                    leading="sparkle"
+                    label="Proveedor de lenguaje"
+                    disabled={locked}
                     size="sm"
                     placement="top"
                     className="composer__model"
                     options={providers}
                   />
                 )}
+                {providers.length > 0 && (
+                  <Picker
+                    value={a.model}
+                    onChange={a.setModel}
+                    label="Modelo"
+                    leading={<ProviderIcon id={a.provider} size={15} />}
+                    disabled={locked || (!a.model && !modelOptions.length)}
+                    size="sm"
+                    placement="top"
+                    className="composer__model"
+                    searchable
+                    searchPlaceholder="Buscar modelo…"
+                    options={modelOptions}
+                    placeholder={a.modelsLoading ? "Cargando modelos…" : "Elegir modelo"}
+                  />
+                )}
+                {providers.length > 0 && !a.modelsLoading && !modelOptions.length && (
+                  <InputControl
+                    className="input composer__model"
+                    value={a.model}
+                    onChange={(e) => a.setModel(e.target.value)}
+                    placeholder="Id del modelo"
+                    aria-label="Id del modelo"
+                    spellCheck={false}
+                  />
+                )}
                 <span className="spacer" />
-                <button className="btn btn--primary btn--sm composer__send" type="button" onClick={submit} disabled={!text.trim() || a.busy || noLlm}>
-                  {a.busy ? <span className="spinner" /> : <Icon name="send" size={14} />} Enviar
-                </button>
+                <Button variant="primary" size="sm" className="composer__send" type="button" onClick={submit} disabled={!text.trim() || locked || noLlm || !modelReady} aria-busy={locked || a.modelStatus === "checking"}>
+                  {locked || a.modelStatus === "checking" ? <span className="spinner" /> : <Icon name="send" size={14} />} {locked ? "Esperando…" : a.modelStatus === "checking" ? "Comprobando…" : "Enviar"}
+                </Button>
               </div>
             </div>
           </div>

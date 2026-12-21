@@ -59,18 +59,29 @@ function toAnthropic(messages: ChatMessage[]) {
 }
 
 async function anthropicChat(p: LLMPreset, c: ResolvedConnection, req: ChatRequest, model: string): Promise<ChatResponse> {
-  const res = await fetch(`${c.baseUrl}/messages`, {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-api-key": c.apiKey, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({
+  const payload: Record<string, unknown> = {
       model,
       max_tokens: req.maxTokens ?? 4096,
       system: req.system,
       messages: toAnthropic(req.messages),
-      tools: req.tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.parameters })),
-      ...(req.toolChoice ? { tool_choice: { type: "tool", name: req.toolChoice } } : {}),
-    }),
+      ...(req.tools.length ? { tools: req.tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.parameters })) } : {}),
+      ...(req.toolChoice && req.tools.length ? { tool_choice: { type: "tool", name: req.toolChoice } } : {}),
+  };
+  const send = () => fetch(`${c.baseUrl}/messages`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": c.apiKey, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify(payload),
   });
+  let res = await send();
+  if (!res.ok && req.toolChoice && res.status === 400) {
+    const text = await res.clone().text();
+    if (/tool_choice/i.test(text) && /not supported|unsupported/i.test(text)) {
+      // Some newer Claude models accept tool schemas but reject forced selection.
+      // Keep the tool available and let the model choose it from the explicit system instruction.
+      payload.tool_choice = { type: "auto" };
+      res = await send();
+    }
+  }
   const body = await readJson(res, p.label);
   const content = (body.content ?? []) as { type: string; text?: string; id?: string; name?: string; input?: Record<string, unknown> }[];
   return {
@@ -198,8 +209,8 @@ async function geminiChat(p: LLMPreset, c: ResolvedConnection, req: ChatRequest,
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: req.system }] },
         contents: toGemini(req.messages),
-        tools: geminiTools(req.tools, classic),
-        ...(req.toolChoice ? { toolConfig: { functionCallingConfig: { mode: "ANY", allowedFunctionNames: [req.toolChoice] } } } : {}),
+        ...(req.tools.length ? { tools: geminiTools(req.tools, classic) } : {}),
+        ...(req.toolChoice && req.tools.length ? { toolConfig: { functionCallingConfig: { mode: "ANY", allowedFunctionNames: [req.toolChoice] } } } : {}),
         generationConfig: { maxOutputTokens: req.maxTokens ?? 4096 },
       }),
     });

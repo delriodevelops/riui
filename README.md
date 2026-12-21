@@ -2,18 +2,46 @@
 
 # RIUI
 
-**Del guion al storyboard, y del storyboard al vídeo, sin que el mundo cambie entre planos.**
+**Una foto entre amigos, tres voces y algo que nadie vio al disparar.** Abre [la visita interactiva](http://localhost:3210/guia) para ver HANAMI y entrar en el plano que te interese. Todo el recorrido funciona sin claves ni gasto.
 
-Abre la **Guía de producción** desde Proyectos o en [`/guia`](http://localhost:3210/guia) para conectar por MCP, usar tus propias claves (BYOK) y seguir las buenas prácticas del flujo.
+![HANAMI · El paseo](public/examples/hanami-0.jpg)
 
-Para enseñar o revisar la prueba técnica, descarga las [notas de presentación](public/guia/notas-riui.md). Incluyen una demostración guiada con la hoja de personaje, el MP4 de voz y un clip multiplano.
+## Prueba técnica · Arranque
 
-Le das un guion y RIUI te ayuda a convertirlo en 4–6 planos coherentes:
-- mismos personajes, mismo lugar, misma escala, mismos objetos;
-- cada plano animado con el modelo que elijas;
-- un montaje final.
+Con Node 22.6 o posterior, ffmpeg y ffprobe disponibles, ejecuta en una instalación limpia
 
-Las buenas prácticas de las skills y de las pruebas reales van dentro del motor de prompts, no en la cabeza del usuario.
+```sh
+npm ci
+npm run seed:demo
+npm run dev
+```
+
+## En un minuto
+
+1. **Pulsa Reproducir o Visita guiada.** Durante la risa y el revelado puedes saltar al análisis y volver al corto con **Continuar**. Usa las flechas para saltar 10 s, K para pausar, M para silenciar y F para ver a pantalla completa. La guía reproduce [el montaje final de HANAMI](demo/hanami/hanami-final.mp4) de 73,67 s a 24 fps. En Montaje se conserva la línea de tiempo editable de los ocho clips originales, con sus recortes previos. Las miniaturas permiten recorrer los 25 planos agrupados por clip. En **Clips → Ver prompt** puedes leer los [ocho prompts de producción](demo/hanami/clips/prompts.md) con sus referencias en orden.
+2. **Elige a Lucía, Dani o Marta.** En **Reparto**, pasa del rostro al vestuario y a la ficha. Reproduce la hoja de voz junto al retrato y reconoce al personaje en el paseo. En **Voces** identifica una frase a ciegas y compárala con la muestra. El reparto tiene 14 réplicas con audio propio.
+3. **Arrastra el tiempo en Gestos.** Dani se encoge de hombros. Marta se tapa la boca al reír. La cámara se coloca a su lado con una lente de 40 mm. El prompt dirige también a quien escucha.
+4. **Cambia de escenario.** En HANAMI persisten saltos de posición entre cortes. EL ANDÉN resuelve un caso concreto de dirección espacial. La locomotora sale hacia la derecha respecto a las columnas y arrastra los vagones. Compara los [25 s](public/examples/anden-25.mp4) y los [26 s](public/examples/anden-26.mp4). Cinco planos en una generación sin fotogramas de inicio ni final. El desglose de Opus suma 25 s y el montaje usa la versión de 26 s. En Planos puedes consultar el prompt recompilado.
+5. **Entra en Planos.** Inspecciona la cámara, los tiempos, los objetos y las referencias. En Montaje puedes recortar y reordenar. Las generaciones de pago siempre exigen confirmación previa.
+
+## Por qué cambiamos de motor
+
+| Decisión | Qué aporta |
+| --- | --- |
+| Nano Banana 3 para rostro y ficha | Primero se fija la identidad. Al final se combinan retrato, ropa de frente y espalda para reutilizarlos en distintos encuadres. |
+| Seedream 5.5 para ropa y escenarios | Trabajamos tejidos y silueta con la cabeza fuera de la referencia. Para el lugar preparamos una vista principal, contraplano y ángulos de apoyo. |
+| ElevenLabs para voz | Una muestra fija el timbre. El audio de cada frase lleva pausa, énfasis y ritmo. Se puede envolver la muestra en un MP4 negro y preparar una hoja animada para modelos que aceptan vídeo de referencia. |
+| Seedance para interpretación | Los [prompts de HANAMI](demo/hanami/clips/prompts.md) se prepararon para Seedance 2.6 a 720p. Usan imágenes y audios por frase. Las hojas de voz se pueden consultar por separado. Los clips se generaron fuera de RIUI y se adjuntaron al proyecto. |
+
+Es la receta recomendada para reproducir el flujo. El [diario de rodaje](demo/hanami/diario.md) recoge las variantes ensayadas.
+
+## Qué recuerda RIUI
+
+Quién sostiene un objeto, qué cambia durante la acción, dónde acaba cada personaje y desde qué lado mira la cámara. Al cortar, RIUI propaga el estado de las entidades y avisa si encuentra contradicciones. El control visual se hace sobre el material generado.
+
+La [síntesis de investigación](docs/research/integration/docs/RESEARCH_SYNTHESIS.md) relaciona la memoria de entidades con CANVAS y VideoMemory, la validación del desglose con Cinematic Compiler y el mapa de cámara con StoryBlender. Los [patrones de Joey](docs/research/joey-higgsfield/patterns.md) sirven de biblioteca para el asistente. Los resultados de esos trabajos pertenecen a sus propios experimentos.
+
+[Guía de producción](http://localhost:3210/guia) · [Recorrido de la demo](demo/README.md) · [Decisiones y fallos reales](docs/PRODUCTION_BIBLE.md#8-fallos-reales-y-su-arreglo)
 
 ## Cómo funciona
 
@@ -27,7 +55,7 @@ Las buenas prácticas de las skills y de las pruebas reales van dentro del motor
 3. **Storyboard.** Una timeline de planos con lienzo e inspector.
    - Cada plano tiene acción visible, cámara, lente, assets, estado y posición de cada objeto, diálogo y la opción de construirse como edición de otro plano (*Target / Change / Protected*).
 4. **Referencias o fotograma de inicio.** Fija el reparto, la plancha y el estado de cada objeto. Aprueba un fotograma inicial cuando el encuadre o la escala exijan más control.
-5. **Vídeo.** Anima desde ese fotograma o genera con las referencias. La demo HANAMI usa 2–4 cortes por clip en Seedance, con tiempos, cámara, lente, actuación y diálogo definidos.
+5. **Vídeo.** Anima desde ese fotograma o genera con las referencias. La demo HANAMI usa 2–4 planos por clip en Seedance, con tiempos, cámara, lente, actuación y diálogo definidos.
 6. **Montaje.** Localiza cada clip por su fotograma inicial, recorta, reordena, cambia el zoom y exporta el corte a MP4 con ffmpeg. Incluye una hoja de storyboard imprimible (PDF).
 
 En la prueba larga de EL ANDÉN cambiaban la escala, la posición del tren y el lado de la maleta. Un fotograma de inicio ayudó a fijarlos. En HANAMI, un clip corto con varios cortes y buenas referencias dio más ritmo y actuación que animar cada plano por separado. [Biblia de producción](docs/PRODUCTION_BIBLE.md).
@@ -79,14 +107,14 @@ Copy-Item .env.example .env
 Rellena en `.env` las claves que tengas (todas son opcionales; sin ninguna funciona el modo simulado).
 
 ```powershell
-npm run seed
+npm run seed:demo
 ```
 
 ```powershell
 npm run dev
 ```
 
-Abre http://localhost:3210. `npm run seed` carga el guion revisado de **EL ANDÉN** con sus 7 assets y 6 planos. Para evaluar la prueba con material precargado, usa `npm run seed:demo`. En **HANAMI · Demo → Recursos → Lucía → Voz** están las referencias y la hoja de voz. En **Planos → El paseo** están sus tres cortes y el prompt compilado. [Guía de la demo](demo/README.md).
+Abre http://localhost:3210. `npm run seed` carga el guion revisado de **EL ANDÉN** con sus 7 assets y 6 planos. Para evaluar la prueba con material precargado, usa `npm run seed:demo`. En **HANAMI → Recursos → Lucía → Voz** están las referencias y la hoja de voz. En **Planos → El paseo** están sus tres cortes y el prompt compilado. [Guía de la demo](demo/README.md).
 
 | Comando | Qué hace |
 |---|---|

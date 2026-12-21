@@ -97,7 +97,8 @@ export async function useAngleAsReverse(assetId: string, mediaId: string) {
   await updateLibrary((l) => {
     const a = l.assets.find((x) => x.id === assetId);
     if (!a) throw new BadRequest("Asset no encontrado");
-    a.refs = [{ role: "reverse", mediaId, view: "reverse" }, ...a.refs.filter((r) => r.role !== "reverse")];
+    const master = a.refs.find((ref) => ref.role === "plate" && !ref.light)?.mediaId;
+    a.refs = [{ role: "reverse", mediaId, view: "reverse", ...(master ? { derivedFrom: master } : {}) }, ...a.refs.filter((r) => r.role !== "reverse")];
     a.updatedAt = now();
   });
 }

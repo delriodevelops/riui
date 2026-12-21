@@ -1,10 +1,30 @@
 import { test } from "node:test";
 import type { Asset, Generation } from "@/lib/domain/types";
 import assert from "node:assert/strict";
-import { blockingIssues, buildContext, compileShotImage, compileShotVideo, compileVoiceSheet, lintPrompt, voiceSheetTiming } from "@/lib/prompting";
-import { ASSETS, elena, project, shot } from "./fixtures.ts";
+import { blockingIssues, buildContext, compileShotEndImage, compileShotImage, compileShotVideo, compileVoiceSheet, lintPrompt, voiceSheetTiming } from "@/lib/prompting";
+import { ASSETS, elena, maleta, project, shot } from "./fixtures.ts";
+import { prepareIntakePrompts } from "@/lib/prompting/intake";
+import type { IntakePlan } from "@/lib/intake/intake";
 
 const ctx = (s = shot()) => buildContext(project([s]), ASSETS, s);
+
+test("intake prepares visual fields and inferred timings without rewriting the source", () => {
+  const plan: IntakePlan = {
+    summary: "", questions: [], resources: [], script: "Elena espera.",
+    assets: [{ kind: "character", name: "Elena", handle: elena.handle, files: [] }],
+    bible: { geography: "Elena faces east." },
+    shots: [{ title: "Elena", size: "PM", description: "Elena espera.", action: "Elena holds @elena.",
+      duration: 3, assets: [], propStates: {}, endStates: {} }],
+  };
+  prepareIntakePrompts(plan, "bytedance/seedance-2-6", plan.script!);
+  assert.equal(plan.shots[0].duration, 4);
+  assert.equal(plan.shots[0].description, plan.script);
+  assert.equal(plan.shots[0].action, `${elena.handle} holds @elena.`);
+  assert.equal(plan.bible?.geography, `${elena.handle} faces east.`);
+  plan.shots[0].duration = 3;
+  prepareIntakePrompts(plan, "bytedance/seedance-2-6", "Plano de 3 segundos");
+  assert.equal(plan.shots[0].duration, 3);
+});
 
 test("keyframe orders references: character, location for the view, prop", () => {
   const c = compileShotImage(ctx());
@@ -19,6 +39,94 @@ test("keyframe never contains character names, carries text line, scale and abse
   assert.match(c.prompt, /knee-high, 60 cm wide/);
   assert.match(c.prompt, /the man in the grey overcoat is not visible in this shot: inside the train/i);
   assert.equal(c.issues.filter((i) => i.severity === "error").length, 0, JSON.stringify(c.issues));
+});
+
+test("Seedream 5.5 is the default shot model and addresses each style reference by its @image tag", () => {
+  const c = compileShotImage(ctx(), "bytedance/seedream-5-5");
+  assert.equal(c.model, "bytedance/seedream-5-5");
+  assert.match(c.prompt, /@image1 — the woman in the garnet coat: guide for this character's visual design only — face, hair and outfit follow the attached reference unchanged/);
+  assert.match(c.prompt, /@image2[^\n]*: guide for the location's visual style only/);
+  assert.match(c.prompt, /@image3[^\n]*: this is the visual reference for this object\. Preserve its appearance\. Its position and state are specified in the shot/);
+});
+
+test("attached references carry the look; stills and videos do not re-describe them", () => {
+  const still = compileShotImage(ctx()).prompt;
+  assert.doesNotMatch(still, /dark hair in a low bun|long garnet wool coat/i);
+  assert.doesNotMatch(still, /1940s stone station platform/i);
+  assert.doesNotMatch(still, /One brown leather suitcase with a single strap/i);
+  assert.match(still, /the woman in the garnet coat/);
+  assert.match(still, /knee-high, 60 cm wide/);
+  assert.match(still, /standing upright on the stone/);
+  for (const model of ["bytedance/seedance-2-5", "alibaba/happywan", "sand-ai/magi-2", "kling/kling-4"]) {
+    const prompt = compileShotVideo(ctx(), model).prompt;
+    assert.doesNotMatch(prompt, /dark hair in a low bun|long garnet wool coat|1940s stone station platform|One brown leather suitcase with a single strap/i, model);
+    assert.ok(!compileShotVideo(ctx(), model).issues.some((issue) => issue.rule === "reference-redescription"), model);
+  }
+  assert.match(compileShotVideo(ctx(), "bytedance/seedance-2-5").prompt, /Size: knee-high, 60 cm wide/);
+
+  // Without references, the asset description is the only source of its look and must be written.
+  const bare = ASSETS.map((asset) => ({ ...asset, refs: [] }));
+  const bareProject = project([shot()]);
+  assert.match(compileShotImage(buildContext(bareProject, bare, shot())).prompt, /dark hair in a low bun/);
+  for (const model of ["bytedance/seedance-2-5", "alibaba/happywan", "sand-ai/magi-2", "kling/kling-4"])
+    assert.match(compileShotVideo(buildContext(bareProject, bare, shot()), model).prompt, /dark hair in a low bun/, model);
+});
+
+test("the linter flags a prompt that re-describes an attached reference", () => {
+  const description = "A woman with dark hair in a low bun and a long garnet wool coat.";
+  const flagged = lintPrompt({
+    prompt: `@image1 = ${description}`, kind: "image", skill: "scenecraft", names: ["Elena"], refCount: 1,
+    referenceDescriptions: [{ name: "Elena", description }],
+  });
+  assert.ok(flagged.some((issue) => issue.rule === "reference-redescription"));
+  const clean = lintPrompt({
+    prompt: "@image1 — the woman in the garnet coat: 100% this face, hair and outfit; the coat stays buttoned.",
+    kind: "image", skill: "scenecraft", names: ["Elena"], refCount: 1,
+    referenceDescriptions: [{ name: "Elena", description }],
+  });
+  assert.ok(!clean.some((issue) => issue.rule === "reference-redescription"));
+  assert.ok(!compileShotImage(ctx()).issues.some((issue) => issue.rule === "reference-redescription"));
+});
+
+test("the character sheet leans on its attached face and outfit references without repeating the description", async () => {
+  const { compileAssetRef } = await import("@/lib/prompting/assets");
+  const withRefs = { ...elena, refs: [{ role: "face" as const, mediaId: "m_face" }, { role: "outfit" as const, mediaId: "m_outfit" }] };
+  const sheet = compileAssetRef(withRefs, "sheet");
+  assert.deepEqual(sheet.refs, ["m_face", "m_outfit"]);
+  assert.doesNotMatch(sheet.prompt, /dark hair in a low bun|long garnet wool coat/i);
+  assert.match(sheet.prompt, /The face, skin and hair come from the attached face reference; the outfit comes from the attached outfit reference/);
+  assert.ok(!sheet.issues.some((issue) => issue.rule === "reference-redescription"));
+});
+
+test("final frames and chained start frames compile with the right attachments and instructions", () => {
+  const first = shot({
+    id: "s1",
+    endAction: "She lifts her chin and looks east toward the open coach door.",
+    endStates: { [elena.id]: "at 0 m under the clock, eyes on the open coach door", [maleta.id]: "upright at her feet" },
+    endKeyframe: { ...shot().keyframe!, id: "g_end1", mediaId: "m_end1" },
+  });
+  const second = shot({
+    id: "s2", slug: "s2", title: "Plano 2", chainFromPrevious: true, keyframe: undefined, approved: false,
+    endKeyframe: { ...shot().keyframe!, id: "g_end2", mediaId: "m_end2" },
+  });
+  const p = project([first, second]);
+  const end = compileShotEndImage(buildContext(p, ASSETS, first));
+  assert.match(end.prompt, /last frame of the shot/);
+  assert.match(end.prompt, /She lifts her chin and looks east toward the open coach door/);
+  assert.match(end.prompt, /eyes on the open coach door/);
+  assert.equal(end.kind, "image");
+
+  const video = compileShotVideo(buildContext(p, ASSETS, second), "bytedance/seedance-2-5");
+  assert.equal(video.startFrame, "m_end1", "the chained shot starts on the previous final frame");
+  assert.equal(video.endFrame, "m_end2");
+  assert.match(video.prompt, /THE END FRAME — CRITICAL/);
+  assert.ok(!video.issues.some((issue) => issue.rule === "video-needs-keyframe"), "a chained start frame counts as a start frame");
+  assert.ok(video.trace.references.some((ref) => ref.tag === "start-frame" && ref.mediaId === "m_end1"));
+  assert.ok(video.trace.references.some((ref) => ref.tag === "end-frame" && ref.mediaId === "m_end2"));
+
+  // Without chainFromPrevious and without its own keyframe, the second shot still asks for a keyframe.
+  const loose = compileShotVideo(buildContext(project([first, shot({ id: "s2", slug: "s2b", keyframe: undefined, approved: false })]), ASSETS, shot({ id: "s2", slug: "s2b", keyframe: undefined, approved: false })), "bytedance/seedance-2-5");
+  assert.ok(loose.issues.some((issue) => issue.rule === "video-needs-keyframe"));
 });
 
 test("edit shots compile as Target / Change / Protected on the base frame", () => {
@@ -134,6 +242,8 @@ test("linter applies what Joey's 1,507 generations teach", () => {
   assert.ok(rules("3 shots. Total 10 seconds — shot 1 runs 0–3s, shot 2 runs 3–6s, shot 3 runs 6–10s. No music.", { duration: 10 }).every((r) => !r.startsWith("multishot")));
   assert.ok(rules("3 shots. Total 10 seconds — shot 1 runs 0–3s, shot 2 runs 3–6s, shot 3 runs 6–9s. No music.", { duration: 10 }).includes("multishot-timing"));
   assert.ok(rules("11 shots. Total 30 seconds. No music.").includes("multishot-density"));
+  assert.ok(rules("2 shots. Total 9 seconds — shot 1 runs 0–1s, shot 2 runs 1–9s. No music.").includes("multishot-density"));
+  assert.ok(rules("2 shots. Total 9 seconds — shot 2 runs 1–4s, shot 1 runs 4–9s. No music.").includes("multishot-timing"));
 });
 
 test("compiled video prompts carry Joey's locks: governance, script, eyelines, causality", () => {
@@ -165,6 +275,8 @@ test("a transition light state lets the video prompt change the light", async ()
   const v = compileShotVideo(buildContext(p, ASSETS, p.shots[0]), "bytedance/seedance-2-5").prompt;
   assert.match(v, /Lit at 0 s, dark by 4 s/);
   assert.ok(!/never change/.test(v), v);
+  const refsOnly = { ...p.shots[0], fromKeyframe: false };
+  assert.match(compileShotVideo(buildContext(p, ASSETS, refsOnly)).prompt, /LIGHT OVERRIDE: apply the shot's LIGHT instructions/);
 });
 
 test("with two or more people nobody freezes: the prompt says so and the linter names who has no action", () => {
@@ -265,12 +377,11 @@ test("shot calling: a clip with cuts gets a timed header, a lens and camera per 
   });
   const v = compileShotVideo(ctx(s)).prompt;
   assert.match(v, /^2 shots\. Total 7\.5 seconds — shot 1 runs 0\.0–4\.0s, shot 2 runs 4\.0–7\.5s\. Hard cuts/);
-  assert.match(v, /LENS LOCK SHOT 1 = 54° \(40mm\), wide shot/);
-  assert.match(v, /CAMERA SHOT 2: Locked-off camera/);
-  assert.match(v, /4\.0s HARD CUT/);
+  assert.match(v, /SHOT 1 \(0\.0–4\.0s, wide shot, 54° \(40mm\)\): Handheld[^\n]*walk and laugh/);
+  assert.match(v, /SHOT 2 \(4\.0–7\.5s,[^\n]*Locked-off camera[^\n]*turns her head/);
   assert.doesNotMatch(v, /tripod/);
   // The sides follow the place across cuts, not the first frame; the bible's look reaches the clip.
-  assert.match(v, /within each shot every person keeps their side of the frame/);
+  assert.match(v, /carry each character's last position in the location into the next cut/);
   assert.doesNotMatch(v, /side of the frame they take in the first frame/);
   const p = project([s]);
   p.bible.look = "Shot handheld throughout.";
@@ -398,8 +509,17 @@ test("Seedance gets the bible's side rules and where each one ends; the next sho
   assert.match(v1.prompt, /WHERE EACH ONE ENDS — CRITICAL: by the last frame, [^\n]*at the train door, 12 m/);
   const c2 = buildContext(p, ASSETS, s2);
   assert.equal(c2.shot.propStates.a_elena, "at the train door, 12 m", "s2 starts where s1 left her");
-  assert.match(compileShotVideo(c2, "bytedance/seedance-2-6").prompt, /In this shot: at the train door, 12 m\./);
+  assert.match(compileShotVideo(c2, "bytedance/seedance-2-6").prompt, /WHERE THEY ARE — CRITICAL: the woman in the garnet coat: at the train door, 12 m\./);
   assert.ok(!compileShotVideo(c2, "bytedance/seedance-2-6").issues.some((i) => i.rule === "cast-placed"));
+});
+
+test("silent clips are not flagged as improvised dialogue just because the look mentions the script", () => {
+  const s = shot({ dialogue: [] });
+  const p = project([s]);
+  p.bible = { ...p.bible, look: "Photoreal film look as described in the script." };
+  const issues = compileShotVideo(buildContext(p, ASSETS, s), "bytedance/seedance-2-5").issues;
+  assert.ok(!issues.some((i) => i.rule === "dialogue-script"));
+  assert.ok(!issues.some((i) => i.rule === "dialogue-addressee"));
 });
 
 test("a cast of two with no start place gets a warning", () => {

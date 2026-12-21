@@ -30,7 +30,7 @@ Etiquetas de cada regla: **[LINT]** se puede comprobar por código · **[ASIST]*
 2. **Bloques CRITICAL específicos de la escena**, cada uno con título en MAYÚSCULAS que *afirma* el resultado: «THE CALL IS INSIDE HER HEAD», «SHE IS TALKING TO THE MAN ON THE FLOOR, NEVER TO THE CAMERA», «THE AIR IS COMPLETELY CLEAR». El título es la regla; el cuerpo la desarrolla con negaciones concretas.
 3. **Style / Operating style / Texture / Skin / Technical:** un bloque de look fijo por proyecto, repetido casi literal en cada prompt (el «STYLE» de IVY, el «Technical: 24fps … hand-keyed at 20 drawings per second» de RE).
 4. **NO ON-SCREEN TEXT** (aparece en 524 de 770 prompts de RE) **[CONFIRMA]**.
-5. **ASSETS / THE REFERENCES:** `@handle = descripción completa + THIS SCENE: estado en esta escena + 100% match to the reference`. Para lugares: «controls geography, materials, set dressing, and light colour only; its camera position and framing are never reproduced» [ZARA #8, UNH].
+5. **ASSETS / THE REFERENCES:** `@handle = descripción completa + THIS SCENE: estado en esta escena + 100% match to the reference`. Para lugares: «controls geography, materials, set dressing, and light colour only; its camera position and framing are never reproduced» [ZARA #8, UNH]. **Ajuste RIUI (usuario):** si el asset viaja como imagen adjunta, no se repite su descripción detallada; el prompt usa el apodo visual + estado/colocación/acción + escala si es objeto + «100% match to the attached reference». La descripción completa solo se escribe cuando no hay referencia adjunta, para no redibujar y transformar la referencia.
 6. **GEOMETRY MAP / GEOGRAPHY MAP:** el mapa del espacio (sección 4).
 7. **FIRST FRAME / START:** el primer fotograma ya está en mitad de la acción, sin pausa de establecimiento.
 8. **LENS LOCK / OPTICS** por plano, en mm y grados: «16mm ultra-wide lens with a 107° field of view» [RE #686→#689].
@@ -66,7 +66,7 @@ Etiquetas de cada regla: **[LINT]** se puede comprobar por código · **[ASIST]*
 
 - **[CONTRADICE] Límite de longitud.** RIUI limita HappyWan a 20 k y MAGI-2 a 15 k. Joey usa Seedance a 15–47 k sin pérdida aparente. El techo real lo pone la plataforma, no el modelo: conviene que el límite viva en el catálogo por proveedor y modelo, no en una regla fija.
 - **Densidad ≈ número de planos × riesgos.** Cada riesgo detectado (un objeto que cambia, una mirada a cámara, una puerta) recibe su propio bloque; nada se deja implícito.
-- **Descripción del personaje en cada prompt**, completa, aunque haya referencia: altura en cm («173cm before heels»), piel («never cool-shifted, never pale, never tan»), peinado, vestuario prenda a prenda, joyas contadas, uñas, **voz** («cool clean mezzo … never raised, a faint downward drawl») y prohibiciones propias («No fur on her at any point. No teeth-showing smile at any point») [SW #9]. **[ASIST][NUEVA]**
+- **Descripción del personaje en cada prompt**, completa, aunque haya referencia: altura en cm («173cm before heels»), piel («never cool-shifted, never pale, never tan»), peinado, vestuario prenda a prenda, joyas contadas, uñas, **voz** («cool clean mezzo … never raised, a faint downward drawl») y prohibiciones propias («No fur on her at any point. No teeth-showing smile at any point») [SW #9]. **[ASIST][NUEVA]** **Ajuste RIUI (usuario):** esa descripción completa es la que hace que el modelo redibuje y transforme una referencia adjunta. En RIUI solo se escribe cuando el personaje no tiene referencia adjunta; con hoja, cara o vestuario adjuntos se usa el apodo visual, el estado/acción y los locks cortos, y la identidad se delega en la imagen.
 - **Medidas siempre con un objeto conocido:** «about the size of a coin, about 2.5 centimetres across» [ZARA #45→#51]; «large walnut, 4 cm» [RE #46→#47]. **[CONFIRMA]** la escala medida de RIUI y la amplía a los objetos.
 - **Recuentos explícitos:** «exactly two rings» [RE #712→#718]; «exactly four names, each on exactly ONE panel, ONCE» [RE #460→#462]; «EXACTLY ONE OBJECT» bajo la cama [IVY]. **[CONFIRMA]**
 
@@ -187,6 +187,7 @@ Etiquetas de cada regla: **[LINT]** se puede comprobar por código · **[ASIST]*
 | Paso teatral | «THE WALK IS CASUAL … heel to toe» | EN #7→#9 |
 | Acento o tono de voz erróneo | Idioma + acento + «pitched lower than reference» | RE #153→#156 |
 | Recuento que cambia (anillos, nombres) | «exactly N … never duplicated» | RE #712→#718, #460→#462 |
+| La referencia adjunta se transforma (cara, vestuario, lugar u objeto redibujados) | No repetir su descripción detallada en el texto: apodo visual + qué gobierna la referencia + colocación, estado, acción y escala; la descripción completa solo si no hay imagen adjunta | usuario + skills (scenecraft, banana-pro-director) |
 
 ---
 

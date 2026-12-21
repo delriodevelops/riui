@@ -12,17 +12,24 @@
     "seed": "node scripts/seed.mjs",
     "seed:demo": "node scripts/seed.mjs --demo",
     "seed:anden": "node scripts/seed.mjs --production",
-    "prompts:anden": "node --experimental-strip-types --no-warnings --import ./tests/register.mjs scripts/export-anden.ts"
+    "prompts:anden": "node --experimental-strip-types --no-warnings --import ./tests/register.mjs scripts/export-anden.ts",
+    "spatial:fetch-depth": "node scripts/spatial/fetch-depth-model.mjs",
+    "spatial:benchmark": "node --experimental-strip-types --no-warnings --import ./tests/register.mjs scripts/spatial/benchmark.ts"
   },
   "dependencies": {
+    "class-variance-authority": "^0.7.1",
+    "cmdk": "^1.1.1",
     "fast-xml-parser": "^5.12.1",
     "fflate": "^0.8.4",
+    "lucide-react": "^1.94.0",
     "next": "16.5.3",
     "pdf-parse": "^2.4.5",
+    "radix-ui": "^1.9.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "^0.0.1",
     "sharp": "^0.35.6",
+    "three": "^0.187.0",
     "word-extractor": "^1.0.4",
     "zod": "4.6.7"
   },
@@ -30,6 +37,10 @@
     "@types/node": "^24.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@types/three": "^0.187.0",
     "typescript": "^5.9.0"
+  },
+  "optionalDependencies": {
+    "onnxruntime-node": "^1.31.1"
   }
 }
