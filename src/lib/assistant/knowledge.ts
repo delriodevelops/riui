@@ -216,10 +216,10 @@ export async function skillContext(ids: string[]): Promise<string> {
 }
 
 let guideCache: { checklist: string; patterns: string } | undefined;
-/** The prompt-improvement guide distilled from Joey's 1,507 generations: procedure, checklist and symptom → fix table. */
+/** The prompt-improvement guide distilled from the 1,507-generation prompt sample: procedure, checklist and symptom → fix table. */
 export async function promptGuide(chapter?: number | "all"): Promise<string> {
   if (!guideCache) {
-    const dir = path.join(ROOT, "docs", "research", "joey-higgsfield");
+    const dir = path.join(ROOT, "docs", "research", "prompt-sampling");
     const [checklist, patterns] = await Promise.all([fs.readFile(path.join(dir, "improver-checklist.md"), "utf8"), fs.readFile(path.join(dir, "patterns.md"), "utf8")]);
     guideCache = { checklist, patterns };
   }

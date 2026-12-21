@@ -1,6 +1,6 @@
 # Skills
 
-Las skills son guías de prompting de Joey, más una de dirección para Nano Banana Pro. Son la base del oficio de RIUI y se usan de dos maneras:
+Las skills son guías de prompting originales, más una de dirección para Nano Banana Pro. Son la base del oficio de RIUI y se usan de dos maneras:
 
 1. **El motor de prompts** (`src/lib/prompting/`) implementa sus reglas como código: compone los prompts con la estructura, el orden y los bloques que dicta cada skill.
 2. **El asistente** las carga como conocimiento (`src/lib/assistant/knowledge.ts`) para analizar guiones, proponer planos y explicar sus decisiones con el mismo criterio.

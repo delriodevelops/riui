@@ -1,6 +1,6 @@
 # Biblia de producción de RIUI
 
-**Qué es esto.** Es el conocimiento de oficio sobre el que se construye la app: qué funciona para que un storyboard o un vídeo generado con IA sea coherente de un plano a otro. Todo sale de pruebas reales: la escena «EL ANDÉN», generada con GPT Image, MiniMax H3, HappyWan y Seedance 2.5 en diciembre de 2026; las skills de Joey (en [`skills/`](../skills/README.md)) y cinco vídeos-guía (resumidos en el §9).
+**Qué es esto.** Es el conocimiento de oficio sobre el que se construye la app: qué funciona para que un storyboard o un vídeo generado con IA sea coherente de un plano a otro. Todo sale de pruebas reales: la escena «EL ANDÉN», generada con GPT Image, MiniMax H3, HappyWan y Seedance 2.5 en diciembre de 2026; las skills originales (en [`skills/`](../skills/README.md)) y cinco vídeos-guía (resumidos en el §9).
 
 **Cómo se usa.**
 - El código no inventa criterio: aplica lo que está aquí.
@@ -123,7 +123,7 @@ Reforzar el texto arregló unas cosas y estropeó otras. Con un fotograma por pl
 
 ## 5. Reglas por modelo (las aplica `src/lib/prompting/`)
 
-Shotcaller reúne el intervalo, la óptica, la cámara y la acción en el párrafo de cada toma del clip. La posición al final de una toma se conserva al cortar y un cambio de cámara solo cambia cómo se ve esa posición. Si la plancha tiene otra luz, conserva su arquitectura y aplica la luz indicada para la toma. Estos patrones proceden de las secciones 1.1 y 11 de la [investigación de Joey](research/joey-higgsfield/patterns.md).
+Shotcaller reúne el intervalo, la óptica, la cámara y la acción en el párrafo de cada toma del clip. La posición al final de una toma se conserva al cortar y un cambio de cámara solo cambia cómo se ve esa posición. Si la plancha tiene otra luz, conserva su arquitectura y aplica la luz indicada para la toma. Estos patrones proceden de las secciones 1.1 y 11 de el [muestreo de prompts](research/prompt-sampling/patterns.md).
 
 La ingesta y el asistente comparten esos criterios al planificar o mejorar un prompt. La auditoría comprueba los tramos de cada toma y señala en su plano las secuencias de más de diez tomas, los cortes de menos de 2,5 segundos y los estados de luz que faltan en la biblia. Los avisos dejan al usuario decidir dónde cortar y cuánto debe durar la acción.
 
@@ -139,7 +139,7 @@ Los eventos de continuidad pueden indicar una toma concreta dentro del clip. Se 
   2. **El fotograma** incorpora al reparto y los objetos restantes sobre el decorado aprobado. Con referencias de estilo, la posición también se describe en texto y hay que comprobarla visualmente. El vídeo parte del fotograma. Si se anima directamente con referencias, el decorado aprobado con objetos tiene prioridad sobre la plancha vacía.
   3. **Una localización puede tener varios estados.** Leer el guion en ambos sentidos. Para cada objeto, imaginar la superficie vacía. Si se pierde un contacto, una oclusión, la escala o el espacio necesario para una acción, registrar en `placement` qué ocupa, qué tapa y qué detalle visible lo demuestra. Citar la evidencia del guion o indicar la inferencia. Usar `null` para los objetos que se incorporan con el reparto. Un dato omitido queda sin confirmar.
 
-  La ingesta y la mejora de prompts registran también la posición del reparto respecto a hitos del lugar. El compilador incorpora el estado de apertura en la puesta en escena y conserva el destino de cada desplazamiento. La auditoría compara marcas explícitas entre planos del mismo lugar y deja abierta una posición sin evidencia. Esta comprobación sigue la práctica de anclar el reparto al mapa de la escena y mantener el raccord entre cortes, documentada en los [patrones de Joey](research/joey-higgsfield/patterns.md).
+  La ingesta y la mejora de prompts registran también la posición del reparto respecto a hitos del lugar. El compilador incorpora el estado de apertura en la puesta en escena y conserva el destino de cada desplazamiento. La auditoría compara marcas explícitas entre planos del mismo lugar y deja abierta una posición sin evidencia. Esta comprobación sigue la práctica de anclar el reparto al mapa de la escena y mantener el raccord entre cortes, documentada en los [patrones del muestreo de prompts](research/prompt-sampling/patterns.md).
   4. **Comprobar el cambio.** Comparar la imagen con esos detalles antes de aprobarla. Reutilizar el decorado aprobado dentro del proyecto cuando coincidan vista, luz, formato y estado de los objetos. Si se mueve un objeto, animar desde el estado inicial, describir la trayectoria y qué superficie reaparece. Registrar su ausencia solo cuando se confirme. Revisar el inicio y el final del clip, y usar el estado resultante para el plano siguiente. Con referencias de estilo comprobar especialmente los apoyos y el lado del encuadre.
 
   Si una identidad sigue derivando, se corrige con una edición de ese plano (`editOf`) que cambie solo a esa persona, con su referencia.
@@ -173,7 +173,7 @@ Los eventos de continuidad pueden indicar una toma concreta dentro del clip. Se 
 - **Clip de referencia** con un pangrama fonético etiquetado con emociones, leído con ElevenLabs v4, que es el que entiende las etiquetas. Duración de 5 a 15 s. **[skill] [vídeo]**
 - **Vídeo de voz:** el clip sobre un fondo negro, a 720p y en segundos enteros (si redondear corta una sílaba, se redondea hacia arriba). Es como Seedance acepta una voz como referencia. **[skill]**
 - **Hoja de voz animada** (etapa 7): un clip de Seedance de dos paneles sobre gris. A la izquierda, un montaje del vestuario de n = min(7, ⌊T/2⌋) planos; a la derecha, un primer plano continuo que dice el pangrama con el vídeo de voz como única fuente de audio, girando la cabeza 15–20°. El estilo del giro sale del diseño de la voz. Compilador: `src/lib/prompting/voicesheet.ts`. Cuando existe, sustituye al vídeo negro como @video del personaje en los clips. **[skill]**
-- **La hoja de voz manda en cara, pelo, voz, expresión y forma de interpretar; nunca en el vestuario,** que sale solo de la hoja del personaje. El prompt del clip lo dice con esas palabras. **[Joey RE #27→#28]**
+- **La hoja de voz manda en cara, pelo, voz, expresión y forma de interpretar; nunca en el vestuario,** que sale solo de la hoja del personaje. El prompt del clip lo dice con esas palabras. **[muestreo de prompts RE #27→#28]**
 - **Cada frase de un plano se genera con la misma voz** y se adjunta como audio de referencia. Así la voz no cambia de un plano a otro. **[vídeo]**
 - **La frase va en su idioma,** entre comillas, una vez y en orden. Quien no habla tiene la boca cerrada. **[skill]**
 
@@ -243,17 +243,17 @@ Sirven de casos de prueba del linter y del detector de continuidad.
 | Hebilla irreal | Gesto fino en 1 s | Cierre de presión con el pulgar, 2 s |
 | La locomotora sale marcha atrás | El este no determina el lado del encuadre | Fijar sujeto, sentido en pantalla y referencia inmóvil en la toma de salida. Describir qué tira de qué y repetir el sentido al cerrar. Avisar si falta el sujeto o la acción indica el sentido contrario. |
 | El tren cambia de tamaño y de sitio en cada plano | Un solo prompt multiplano | Un fotograma de inicio por plano |
-| Copia el vestuario de la referencia de voz o cara | La referencia no dice qué controla | Cada referencia gobierna una cosa: «governs face, hair, voice… never her outfit» (Joey, RE #27→#28) |
-| Reproduce el encuadre de la plancha | La plancha se toma como fotograma | «controls geography only; its framing is never reproduced» (Joey, ZARA #8) |
-| La luz de la plancha contamina la escena | La referencia gana al texto | Bloque «… — CRITICAL, THIS OVERRIDES THE PLATE COMPLETELY» con el estado nuevo (Joey, IVY) |
-| Objeto de tamaño erróneo | Medida sin comparación | Medida en cm + un objeto común conocido («4 cm, the size of a large walnut») (Joey, RE #46→#47) |
-| Objeto sustituido (lata → botella) | El modelo cambia por lo habitual | Afirmar y negar en línea: «a can, never a bottle, never a glass» (Joey, ZARA #26→#33) |
-| Habla o mira a cámara | El diálogo no tiene destinatario | Destinatario visible en la escena: «talking to the man on the floor, never to the camera» (Joey, SW #27→#28) |
-| Personajes que cambian de lado | Sin bloqueo de eje | «They keep their screen sides and never swap» (Joey, RE #553→#557) |
-| Puerta doble o que abre mal | Puerta sin especificar | Número, bisagra y sentido de apertura (Joey, RE #412→#416) |
-| Frase leída como pregunta | Sin prosodia | «a statement, never a rising inflection» + un gesto que la acompañe (Joey, ZARA #62→#63) |
-| Acción resumida o saltada | Demasiados planos para la duración | Menos de ~2,5 s por plano no funciona: 11 planos en 30 s → 3 planos en 10 s (Joey, IVY #52→#53) |
-| Objetos que se mueven solos | Sin causalidad | «No object moves before a hand or a body has touched it» (Joey, IVY) |
+| Copia el vestuario de la referencia de voz o cara | La referencia no dice qué controla | Cada referencia gobierna una cosa: «governs face, hair, voice… never her outfit» (muestreo de prompts, RE #27→#28) |
+| Reproduce el encuadre de la plancha | La plancha se toma como fotograma | «controls geography only; its framing is never reproduced» (muestreo de prompts, ZARA #8) |
+| La luz de la plancha contamina la escena | La referencia gana al texto | Bloque «… — CRITICAL, THIS OVERRIDES THE PLATE COMPLETELY» con el estado nuevo (muestreo de prompts, IVY) |
+| Objeto de tamaño erróneo | Medida sin comparación | Medida en cm + un objeto común conocido («4 cm, the size of a large walnut») (muestreo de prompts, RE #46→#47) |
+| Objeto sustituido (lata → botella) | El modelo cambia por lo habitual | Afirmar y negar en línea: «a can, never a bottle, never a glass» (muestreo de prompts, ZARA #26→#33) |
+| Habla o mira a cámara | El diálogo no tiene destinatario | Destinatario visible en la escena: «talking to the man on the floor, never to the camera» (muestreo de prompts, SW #27→#28) |
+| Personajes que cambian de lado | Sin bloqueo de eje | «They keep their screen sides and never swap» (muestreo de prompts, RE #553→#557) |
+| Puerta doble o que abre mal | Puerta sin especificar | Número, bisagra y sentido de apertura (muestreo de prompts, RE #412→#416) |
+| Frase leída como pregunta | Sin prosodia | «a statement, never a rising inflection» + un gesto que la acompañe (muestreo de prompts, ZARA #62→#63) |
+| Acción resumida o saltada | Demasiados planos para la duración | Menos de ~2,5 s por plano no funciona: 11 planos en 30 s → 3 planos en 10 s (muestreo de prompts, IVY #52→#53) |
+| Objetos que se mueven solos | Sin causalidad | «No object moves before a hand or a body has touched it» (muestreo de prompts, IVY) |
 | La plancha salía con farolillos encendidos y apagados a la vez | Un solo texto de luz con dos estados | Estados de luz: cada plano lleva solo el suyo; la plancha, el primero (HANAMI) |
 | El vestuario redescribía la cara | La descripción del personaje mezclaba cara y ropa | El prompt de vestuario usa solo la parte de ropa (`wardrobeOnly`) (HANAMI) |
 | El zorro gigante salió sobre un torii de juguete | La descripción del objeto decía dónde estaba | El objeto se describe solo; su sitio va en la acción del plano (HANAMI) |
@@ -308,7 +308,7 @@ Sirven de casos de prueba del linter y del detector de continuidad.
 
 ## 9. Lo que enseñan los vídeos-guía
 
-Son cinco vídeos: tres de JOEY (Voicesheet, guía de flujo cinemático, HappyWan) y dos de ElevenLabs (hojas de personaje; Eleven v4 + Seedance 2.5).
+Son cinco vídeos: tres del muestreo de prompts (Voicesheet, guía de flujo cinemático, HappyWan) y dos de ElevenLabs (hojas de personaje; Eleven v4 + Seedance 2.5).
 
 **Hojas de personaje y referencias:**
 - Fondo gris, nunca blanco.
@@ -337,9 +337,9 @@ Son cinco vídeos: tres de JOEY (Voicesheet, guía de flujo cinemático, HappyWa
 
 ---
 
-## 10. Lo aprendido de 1.507 generaciones de Joey
+## 10. Lo aprendido del muestreo de 1.507 generaciones
 
-Revisión completa de sus 9 proyectos públicos en Higgsfield, generación por generación ([`docs/research/joey-higgsfield/`](research/joey-higgsfield/README.md)). Lo que confirma lo que ya hacíamos y lo que cambia.
+Revisión completa de los 9 proyectos públicos del muestreo en Higgsfield, generación por generación ([`docs/research/prompt-sampling/`](research/prompt-sampling/README.md)). Lo que confirma lo que ya hacíamos y lo que cambia.
 
 **Confirma:**
 - NO ON-SCREEN TEXT en casi todos los prompts.
@@ -348,7 +348,7 @@ Revisión completa de sus 9 proyectos públicos en Higgsfield, generación por g
 - Diálogo en su idioma original; «nadie habla» reforzado con la boca («the mouth never forms a word»).
 - Borradores baratos antes del final (282 borradores frente a 116 finales en Rabbit Ears).
 
-**Nivel de detalle.** Sus prompts de Seedance tienen de 15.000 a 47.000 caracteres. Cada riesgo detectado recibe su propio bloque; nada queda implícito. El personaje se describe completo en cada prompt aunque tenga referencia: altura en cm, piel, pelo, prenda a prenda, joyas contadas, voz y lo que nunca le pasa.
+**Nivel de detalle.** Los prompts de Seedance del muestreo tienen de 15.000 a 47.000 caracteres. Cada riesgo detectado recibe su propio bloque; nada queda implícito. El personaje se describe completo en cada prompt aunque tenga referencia: altura en cm, piel, pelo, prenda a prenda, joyas contadas, voz y lo que nunca le pasa.
 
 **Reglas que RIUI aplica desde ahora** (compiladores y linter):
 1. **Cada referencia dice qué gobierna y qué no.** Una hoja de personaje gobierna cara, pelo, piel y vestuario, nunca su fondo gris ni su luz. Un objeto, su diseño y material; el tamaño va en el texto.
@@ -362,12 +362,12 @@ Revisión completa de sus 9 proyectos públicos en Higgsfield, generación por g
 9. **Atmósfera:** el aire limpio por defecto. Si el humo o la niebla son parte de la historia, se describen como objeto físico con volumen («the smoke is real, heavy, never thin»); entonces el linter no lo marca como error.
 
 **Ajustes sobre las skills** (las skills no se editan; se adaptan aquí):
-- **CRITICAL en Seedance:** shotcaller pide un máximo de 4. Joey usa una mediana de 5 y llega a 13 con buenos resultados. El compilador sigue emitiendo 4; el linter avisa a partir de 5 y solo marca problema a partir de 9.
+- **CRITICAL en Seedance:** shotcaller pide un máximo de 4. El muestreo usa una mediana de 5 y llega a 13 con buenos resultados. El compilador sigue emitiendo 4; el linter avisa a partir de 5 y solo marca problema a partir de 9.
 - **Longitud:** el techo lo pone cada plataforma y modelo, no la skill. Vive en el catálogo.
 
-**Multiplano: permitido, no recomendado por defecto.** Casi todo el vídeo final de Joey son secuencias de 3 a 14 planos en una sola generación de Seedance, sin fotograma inicial, sostenidas por referencias, una cabecera de tiempos («shot 1 runs 0–2 s…») y bloqueos de raccord. En nuestras pruebas de EL ANDÉN el espacio se reinventaba en cada corte, así que el camino por defecto sigue siendo un fotograma por plano. Decisión (18/12): la ley 6 es una recomendación, no una prohibición. Se puede animar sin fotograma o escribir un multiplano editando el prompt; el linter avisa y comprueba que los tiempos sumen la duración, que no haya menos de 2,5 s por plano ni más de 10 planos.
+**Multiplano: permitido, no recomendado por defecto.** Casi todo el vídeo final del muestreo son secuencias de 3 a 14 planos en una sola generación de Seedance, sin fotograma inicial, sostenidas por referencias, una cabecera de tiempos («shot 1 runs 0–2 s…») y bloqueos de raccord. En nuestras pruebas de EL ANDÉN el espacio se reinventaba en cada corte, así que el camino por defecto sigue siendo un fotograma por plano. Decisión (18/12): la ley 6 es una recomendación, no una prohibición. Se puede animar sin fotograma o escribir un multiplano editando el prompt; el linter avisa y comprueba que los tiempos sumen la duración, que no haya menos de 2,5 s por plano ni más de 10 planos.
 
-**El asistente de mejora de prompts** sigue [`improver-checklist.md`](research/joey-higgsfield/improver-checklist.md): clasifica la pieza, ordena los bloques según el modelo, aplica la tabla síntoma → arreglo y, en vez de dejar un prompt editado a mano, lleva cada arreglo a los datos del plano o de la biblia, para que el prompt se siga compilando desde ellos (ley 3).
+**El asistente de mejora de prompts** sigue [`improver-checklist.md`](research/prompt-sampling/improver-checklist.md): clasifica la pieza, ordena los bloques según el modelo, aplica la tabla síntoma → arreglo y, en vez de dejar un prompt editado a mano, lleva cada arreglo a los datos del plano o de la biblia, para que el prompt se siga compilando desde ellos (ley 3).
 
 
 ## 11. Continuidad y comprobación de la entrega

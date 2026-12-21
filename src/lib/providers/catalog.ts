@@ -69,7 +69,7 @@ export const IMAGE_MODELS: ImageModel[] = [
     id: "google/nano-banana-pro",
     provider: "krea",
     label: "Nano Banana Pro",
-    bestFor: "Caras (face lock), hojas de personaje y planos con referencias. Lo recomienda Joey para la hoja base.",
+    bestFor: "Caras (face lock), hojas de personaje y planos con referencias. Recomendado por el muestreo de prompts para la hoja base.",
     maxRefs: 14,
     size: "aspect+resolution",
     resolutions: ["1K", "2K", "4K"],

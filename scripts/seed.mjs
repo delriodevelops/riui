@@ -37,7 +37,7 @@ const library = plan ? { assets: [] } : await readJson(path.join(DATA, "library.
 const mediaIndex = plan ? {} : await readJson(path.join(DATA, "media", "index.json"), {});
 
 async function seedMedia(file, type) {
-  const source = path.join(pryxon ? path.join(ROOT, "handoff") : SEED, file);
+  const source = path.join(SEED, file);
   const exists = await fs.access(source).then(() => true, () => false);
   if (plan) {
     mediaIndex[file] = { file, exists };
@@ -120,7 +120,7 @@ async function loadAnden() {
       });
     }
     const historicFrame = pryxon ? await seedMedia("storyboard_v2/SHOT_" + (shots.length + 1) + ".png", "image") : undefined;
-    const generation = historicFrame ? { id: id("gen"), kind: "image", provider: "upload", model: "Handoff histórico", prompt: "", refs: [], params: { provenance: "handoff/storyboard_v2" }, status: "done", mediaId: historicFrame, createdAt: now() } : undefined;
+    const generation = historicFrame ? { id: id("gen"), kind: "image", provider: "upload", model: "Fotograma histórico", prompt: "", refs: [], params: { provenance: "seed/pryxon/storyboard_v2" }, status: "done", mediaId: historicFrame, createdAt: now() } : undefined;
     shots.push({
       ...shot,
       id: id("shot"),

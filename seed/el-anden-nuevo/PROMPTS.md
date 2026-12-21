@@ -470,7 +470,7 @@ Avisos de RIUI
 
 - Sin fotograma, el vídeo se construye solo con referencias y texto, y el lugar, la escala y las posiciones pueden cambiar respecto a los otros planos. Se puede; lo recomendado es aprobar antes un fotograma.
 
-- Hay 5 bloques CRITICAL; la skill pide 4 como máximo. Joey usa 5 de mediana sin problemas: vale si cada uno cubre un riesgo real de este plano.
+- Hay 5 bloques CRITICAL; la skill pide 4 como máximo. El muestreo de prompts usa una mediana de 5 sin problemas: vale si cada uno cubre un riesgo real de este plano.
 
 ### Decorado de apoyo
 
@@ -599,7 +599,7 @@ Avisos de RIUI
 
 - Sin fotograma, el vídeo se construye solo con referencias y texto, y el lugar, la escala y las posiciones pueden cambiar respecto a los otros planos. Se puede; lo recomendado es aprobar antes un fotograma.
 
-- Hay 5 bloques CRITICAL; la skill pide 4 como máximo. Joey usa 5 de mediana sin problemas: vale si cada uno cubre un riesgo real de este plano.
+- Hay 5 bloques CRITICAL; la skill pide 4 como máximo. El muestreo de prompts usa una mediana de 5 sin problemas: vale si cada uno cubre un riesgo real de este plano.
 
 ### Decorado de apoyo
 
@@ -750,7 +750,7 @@ Avisos de RIUI
 
 - Varios planos en un solo clip. Con las referencias del reparto y del lugar suele funcionar mejor que un plano por clip desde su fotograma (HANAMI); revisa que el lugar y las posiciones aguanten en cada corte.
 
-- Hay 5 bloques CRITICAL; la skill pide 4 como máximo. Joey usa 5 de mediana sin problemas: vale si cada uno cubre un riesgo real de este plano.
+- Hay 5 bloques CRITICAL; la skill pide 4 como máximo. El muestreo de prompts usa una mediana de 5 sin problemas: vale si cada uno cubre un riesgo real de este plano.
 
 ### Decorado de apoyo
 
@@ -878,7 +878,7 @@ Avisos de RIUI
 
 - Sin fotograma, el vídeo se construye solo con referencias y texto, y el lugar, la escala y las posiciones pueden cambiar respecto a los otros planos. Se puede; lo recomendado es aprobar antes un fotograma.
 
-- Hay 5 bloques CRITICAL; la skill pide 4 como máximo. Joey usa 5 de mediana sin problemas: vale si cada uno cubre un riesgo real de este plano.
+- Hay 5 bloques CRITICAL; la skill pide 4 como máximo. El muestreo de prompts usa una mediana de 5 sin problemas: vale si cada uno cubre un riesgo real de este plano.
 
 ### Decorado de apoyo
 
@@ -1020,7 +1020,7 @@ Avisos de RIUI
 
 - Sin fotograma, el vídeo se construye solo con referencias y texto, y el lugar, la escala y las posiciones pueden cambiar respecto a los otros planos. Se puede; lo recomendado es aprobar antes un fotograma.
 
-- Hay 5 bloques CRITICAL; la skill pide 4 como máximo. Joey usa 5 de mediana sin problemas: vale si cada uno cubre un riesgo real de este plano.
+- Hay 5 bloques CRITICAL; la skill pide 4 como máximo. El muestreo de prompts usa una mediana de 5 sin problemas: vale si cada uno cubre un riesgo real de este plano.
 
 ### Decorado de apoyo
 
@@ -1141,7 +1141,7 @@ Avisos de RIUI
 
 - Sin fotograma, el vídeo se construye solo con referencias y texto, y el lugar, la escala y las posiciones pueden cambiar respecto a los otros planos. Se puede; lo recomendado es aprobar antes un fotograma.
 
-- Hay 5 bloques CRITICAL; la skill pide 4 como máximo. Joey usa 5 de mediana sin problemas: vale si cada uno cubre un riesgo real de este plano.
+- Hay 5 bloques CRITICAL; la skill pide 4 como máximo. El muestreo de prompts usa una mediana de 5 sin problemas: vale si cada uno cubre un riesgo real de este plano.
 
 ### Decorado de apoyo
 

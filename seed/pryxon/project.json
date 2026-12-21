@@ -1,0 +1,221 @@
+{
+  "name": "EL ANDÉN · Pryxon (material provisional)",
+  "script": "EL ANDÉN\n\nAndén de tren al amanecer. Elena lleva un abrigo largo granate. Tomás lleva un abrigo gris oscuro. Una maleta de cuero gastada, un sobre crema sin texto, un reloj redondo sin números y un tren de vapor oscuro.\n\n1. GPG. Elena sola con la maleta.\n2. PM. Aprieta la carta contra el pecho y mira hacia el andén.\n3. PM. Tomás, más adelante, se gira y mira atrás.\n4. INSERTO cenital. Unas manos con guantes meten la carta en el bolsillo lateral de la maleta.\n5. GPG. El tren se va y Elena se queda sola bajo el reloj.\n",
+  "bible": {
+    "logline": "Elena se queda en el andén al amanecer tras guardar una carta.",
+    "look": "Soft cold dawn, muted film finish, natural cloth, stone and skin.",
+    "light": "Overcast cool dawn. Soft directional skylight enters from the tracks.",
+    "geography": "The clock hangs over the platform beneath the canopy. The wall is opposite the edge by the track. The woman remains beneath the clock and the man is farther down the platform.",
+    "rules": [
+      "Exactly one suitcase, one blank envelope, one round clock without numerals and one steam train."
+    ],
+    "forbidden": [
+      "A second suitcase appears.",
+      "A second train appears."
+    ]
+  },
+  "settings": {
+    "imageModel": "mock/placeholder",
+    "videoModel": "mock/still-motion",
+    "aspect": "16:9",
+    "videoResolution": "720p",
+    "draft": true
+  },
+  "assets": [
+    {
+      "key": "elena",
+      "kind": "character",
+      "name": "Elena",
+      "handle": "the woman in the long garnet coat",
+      "description": "Dark hair pinned back, dark leather gloves, long garnet wool coat.",
+      "locks": [],
+      "refs": [
+        {
+          "role": "face",
+          "file": "FACE_ELENA.png"
+        },
+        {
+          "role": "outfit",
+          "file": "OUTFIT_ELENA.png"
+        }
+      ]
+    },
+    {
+      "key": "tomas",
+      "kind": "character",
+      "name": "Tomás",
+      "handle": "the man in the charcoal coat",
+      "description": "Short dark brown hair. Long charcoal wool coat over dark knitwear.",
+      "locks": [],
+      "refs": [
+        {
+          "role": "face",
+          "file": "FACE_TOMAS.png"
+        },
+        {
+          "role": "outfit",
+          "file": "OUTFIT_TOMAS.png"
+        }
+      ]
+    },
+    {
+      "key": "anden",
+      "kind": "location",
+      "name": "Andén",
+      "handle": "the station platform",
+      "description": "Old covered station platform, iron columns and wet paving.",
+      "locks": [],
+      "refs": [
+        {
+          "role": "plate",
+          "file": "ANDEN.png"
+        }
+      ]
+    },
+    {
+      "key": "maleta",
+      "kind": "prop",
+      "name": "Maleta",
+      "handle": "the worn leather suitcase",
+      "description": "One worn brown leather suitcase with one side pocket.",
+      "locks": [],
+      "refs": []
+    },
+    {
+      "key": "sobre",
+      "kind": "prop",
+      "name": "Sobre",
+      "handle": "the cream envelope",
+      "description": "One blank cream paper envelope.",
+      "locks": [],
+      "refs": []
+    },
+    {
+      "key": "reloj",
+      "kind": "prop",
+      "name": "Reloj",
+      "handle": "the station clock",
+      "description": "One round hanging station clock with black hands and a face without numerals.",
+      "locks": [],
+      "refs": []
+    },
+    {
+      "key": "tren",
+      "kind": "prop",
+      "name": "Tren",
+      "handle": "the dark steam train",
+      "description": "A single dark full-size steam train on the adjacent track.",
+      "locks": [],
+      "refs": []
+    }
+  ],
+  "shots": [
+    {
+      "title": "La espera",
+      "size": "GPG",
+      "description": "Elena espera sola bajo el reloj, junto a su maleta.",
+      "action": "The woman in the long garnet coat waits beneath the station clock beside one suitcase. The dark steam train waits along the track.",
+      "camera": "Wide from beneath the canopy, wall frame-left and train frame-right.",
+      "assets": [
+        "elena",
+        "anden",
+        "maleta",
+        "reloj",
+        "tren"
+      ],
+      "duration": 5
+    },
+    {
+      "title": "El sobre",
+      "size": "PM",
+      "description": "Elena aprieta el sobre contra el pecho y mira hacia el fondo del andén.",
+      "action": "The woman in the long garnet coat presses the single cream envelope to her chest with both gloved hands and looks down the platform.",
+      "camera": "Medium coverage at chest height, with the train running into depth frame-right.",
+      "assets": [
+        "elena",
+        "anden",
+        "sobre",
+        "tren"
+      ],
+      "duration": 5,
+      "stateEvents": [
+        {
+          "entityId": "sobre",
+          "beat": "before",
+          "field": "holder",
+          "next": "elena",
+          "evidence": "Aprieta la carta contra el pecho"
+        }
+      ]
+    },
+    {
+      "title": "La mirada",
+      "size": "PM",
+      "description": "Tomás se vuelve y mira hacia Elena, al fondo bajo el reloj.",
+      "action": "The man in the charcoal coat turns his head back toward the distant woman beneath the clock.",
+      "camera": "Reverse medium, train frame-left, canopy and columns frame-right.",
+      "assets": [
+        "tomas",
+        "elena",
+        "anden",
+        "reloj",
+        "maleta",
+        "tren"
+      ],
+      "duration": 5,
+      "view": "reverse"
+    },
+    {
+      "title": "El bolsillo",
+      "size": "INSERTO",
+      "description": "Unas manos enguantadas meten el sobre en el bolsillo lateral.",
+      "action": "Gloved hands guide a blank cream envelope into the side pocket of the worn leather suitcase.",
+      "camera": "Overhead close insert, both gloves and the side pocket readable.",
+      "assets": [
+        "elena",
+        "anden",
+        "maleta",
+        "sobre"
+      ],
+      "duration": 5,
+      "stillBeat": "during",
+      "stillAction": "One blank cream envelope is halfway inside the suitcase side pocket, framed by dark leather gloves and garnet cuffs.",
+      "stateEvents": [
+        {
+          "entityId": "sobre",
+          "beat": "after",
+          "field": "holder",
+          "next": null,
+          "evidence": "meten la carta en el bolsillo lateral de la maleta",
+          "expected": "elena"
+        },
+        {
+          "entityId": "sobre",
+          "beat": "after",
+          "field": "condition",
+          "next": "inside the single suitcase side pocket",
+          "evidence": "meten la carta en el bolsillo lateral de la maleta"
+        }
+      ]
+    },
+    {
+      "title": "La partida",
+      "size": "GPG",
+      "description": "El tren se aleja. Elena sigue sola bajo el reloj.",
+      "action": "The train departs into depth; the woman in the long garnet coat stays beneath the clock with the suitcase.",
+      "camera": "Match the opening wide camera, wall frame-left and track frame-right.",
+      "assets": [
+        "elena",
+        "anden",
+        "maleta",
+        "reloj",
+        "tren"
+      ],
+      "duration": 5,
+      "editFrom": 0,
+      "stillBeat": "during",
+      "stillAction": "Only the distant rear of the train remains visible; the woman and her single suitcase are still beneath the clock.",
+      "notes": "Move the train down the track into the distance. Preserve the woman, the suitcase, the clock and the platform layout."
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-# Patrones de prompting: lo aprendido de los 9 proyectos de Joey en Higgsfield
+# Patrones de prompting: lo aprendido del muestreo de 9 proyectos en Higgsfield
 
 Fuente: 1507 generaciones de 9 proyectos (ver `projects.md`). Las citas `[Proyecto #n]` remiten al índice cronológico de cada proyecto en `projects.md`, y el texto literal está en `prompts/<proyecto>.md`.
 Abreviaturas: RE = Rabbit Ears, IVY = Don't Poison Ivy, ZARA = Origins Ep. 01, SW = Swing and a Miss, UNH = Unhinged Opener, MV = CTRL HOLD MV, CND = Classics Never Die, MD = Mira and the Dragon, EN = Everything Nice.
@@ -64,7 +64,7 @@ Etiquetas de cada regla: **[LINT]** se puede comprobar por código · **[ASIST]*
 
 ## 2. Nivel de detalle
 
-- **[CONTRADICE] Límite de longitud.** RIUI limita HappyWan a 20 k y MAGI-2 a 15 k. Joey usa Seedance a 15–47 k sin pérdida aparente. El techo real lo pone la plataforma, no el modelo: conviene que el límite viva en el catálogo por proveedor y modelo, no en una regla fija.
+- **[CONTRADICE] Límite de longitud.** RIUI limita HappyWan a 20 k y MAGI-2 a 15 k. El muestreo usa Seedance a 15–47 k sin pérdida aparente. El techo real lo pone la plataforma, no el modelo: conviene que el límite viva en el catálogo por proveedor y modelo, no en una regla fija.
 - **Densidad ≈ número de planos × riesgos.** Cada riesgo detectado (un objeto que cambia, una mirada a cámara, una puerta) recibe su propio bloque; nada se deja implícito.
 - **Descripción del personaje en cada prompt**, completa, aunque haya referencia: altura en cm («173cm before heels»), piel («never cool-shifted, never pale, never tan»), peinado, vestuario prenda a prenda, joyas contadas, uñas, **voz** («cool clean mezzo … never raised, a faint downward drawl») y prohibiciones propias («No fur on her at any point. No teeth-showing smile at any point») [SW #9]. **[ASIST][NUEVA]** **Ajuste RIUI (usuario):** esa descripción completa es la que hace que el modelo redibuje y transforme una referencia adjunta. En RIUI solo se escribe cuando el personaje no tiene referencia adjunta; con hoja, cara o vestuario adjuntos se usa el apodo visual, el estado/acción y los locks cortos, y la identidad se delega en la imagen.
 - **Medidas siempre con un objeto conocido:** «about the size of a coin, about 2.5 centimetres across» [ZARA #45→#51]; «large walnut, 4 cm» [RE #46→#47]. **[CONFIRMA]** la escala medida de RIUI y la amplía a los objetos.
@@ -86,11 +86,11 @@ Etiquetas de cada regla: **[LINT]** se puede comprobar por código · **[ASIST]*
 
 ## 4. Geografía, continuidad y posiciones en pantalla
 
-- **[CONFIRMA + AMPLÍA] Direcciones ancladas al mundo.** Joey usa tres capas a la vez:
+- **[CONFIRMA + AMPLÍA] Direcciones ancladas al mundo.** El muestreo usa tres capas a la vez:
   1. Mapa con puntos cardinales y metros: «MAIN AISLE … running due SOUTH … for 30 m», «racks 6 m tall», «SHOT 8 = 16mm wide, low on the floor against the east wall at 18 metres, looking north-west» [RE].
   2. Posición en encuadre: «SCREEN POSITIONS — CRITICAL: the two women never swap sides … braided woman … frame-LEFT» [RE #553→#557]; «This arrangement never mirrors, never flips, never reverses» [SW].
   3. En interiores pequeños, un mapa relativo a cámara: «GEOMETRY MAP — camera-relative … THE LEFT-HAND ONE IS HERS» [IVY].
-  - **Diferencia con RIUI:** RIUI prohíbe la izquierda/derecha de cámara a favor del mundo. Joey las usa **además** del mapa del mundo, como regla de raccord entre planos. Propuesta: permitir frame-LEFT/RIGHT solo dentro de un bloque SCREEN POSITIONS, como bloqueo de eje.
+  - **Diferencia con RIUI:** RIUI prohíbe la izquierda/derecha de cámara a favor del mundo. El muestreo las usa **además** del mapa del mundo, como regla de raccord entre planos. Propuesta: permitir frame-LEFT/RIGHT solo dentro de un bloque SCREEN POSITIONS, como bloqueo de eje.
 - **Puertas:** cuántas hay, de qué lado tienen la bisagra y hacia dónde abren. «ONE single narrow door … hinged along its LEFT edge only, never a double door» [RE #412→#416]; «THE DOORS ALWAYS OPEN INWARD, AWAY FROM THE CAMERA» [IVY]; «there is exactly one door in this scene that opens and closes» [RE #550→#553]. **[LINT][NUEVA]** Si el plano menciona una puerta, hay que fijar el número, la bisagra y el sentido de apertura.
 - **Lo que no se ve se declara:** «WE NEVER SEE INSIDE HER BEDROOM», «THE PACK-UP HAPPENS BELOW FRAME» [IVY, ZARA #23→#24].
 - **Objetos sólidos:** «SHE WALKS AROUND THE SCREEN, NEVER THROUGH IT» [SW #10→#13]; «NOTHING PASSES THROUGH SOLID ROCK» [MD].
@@ -112,7 +112,7 @@ Etiquetas de cada regla: **[LINT]** se puede comprobar por código · **[ASIST]*
 
 ## 6. Plano fijo, multiplano y extend
 
-- **[CONTRADICE] «Un fotograma fijo por plano».** Casi todo el vídeo final de Joey son **secuencias multiplano en una sola generación** (3–14 planos, 8–30 s), con las referencias de personaje y de plate en lugar de un fotograma inicial. Funcionan porque llevan la cabecera de tiempos, un párrafo por plano y bloques de raccord.
+- **[CONTRADICE] «Un fotograma fijo por plano».** Casi todo el vídeo final del muestreo son **secuencias multiplano en una sola generación** (3–14 planos, 8–30 s), con las referencias de personaje y de plate en lugar de un fotograma inicial. Funcionan porque llevan la cabecera de tiempos, un párrafo por plano y bloques de raccord.
 - **Límite práctico:** 11 planos en 30 s no salió; se rehízo en 3 planos y 10 s [IVY #52→#53]. **[LINT][NUEVA]** Aviso a partir de ~1 plano cada 2,5 s o más de 10 planos.
 - Propuesta para RIUI: mantener la ley 6 como modo por defecto, pero hacer del multiplano un **modo de primera clase para Seedance**, no un «experimento», con estas reglas de linter.
 - **Extend hacia delante:** «EXTENSION of @Video 1 … the first frame of this clip is the last frame of @Video 1 … Nothing from @Video 1 is replayed» y una descripción literal del último fotograma [RE #232→#233, ZARA].
@@ -129,15 +129,15 @@ Etiquetas de cada regla: **[LINT]** se puede comprobar por código · **[ASIST]*
 - **Ritmo:** «Nobody ever walks or strolls» [RE #582→#585]; «THE WALK IS CASUAL … weight rolling heel to toe» [EN #7→#9]; «every stage is played in full … never compressed into one flowing move» [IVY #124→#125].
 - **Animación estilizada:** «hand-keyed at 20 drawings per second … smear frames»; efectos «at 14 to 18 drawings per second, each drawing held»; «ANIMATION STYLE OVERRIDE … not live action, not motion capture and not smooth CG» [RE #206→#209]. En 3D de largometraje: anticipación, asentamiento con un poco de overshoot, slow-in/slow-out [IVY].
 - **Gestos no pedidos se prohíben por su nombre** cuando aparecen: «SHE NEVER PUFFS OR BLOWS … HER CHEEKS NEVER INFLATE» [IVY #134→#137].
-- **[CONFIRMA]** sin gestos finos de dedos: Joey evita la manipulación fina y, cuando hay acción de manos, la saca del encuadre [ZARA #23→#24].
+- **[CONFIRMA]** sin gestos finos de dedos: El muestreo evita la manipulación fina y, cuando hay acción de manos, la saca del encuadre [ZARA #23→#24].
 
 ---
 
 ## 8. Negaciones: cómo las usa
 
-- **[CONTRADICE] «Sin bloque de negativos en Seedance».** Joey no usa un bloque genérico de negativos, pero sí **muchísimas negaciones en línea, siempre atadas a una afirmación concreta**: «It is a can, never a bottle, never a glass» [ZARA #26→#33]. El patrón es: AFIRMAR → «never X, never Y» con las sustituciones concretas que el modelo tiende a hacer.
+- **[CONTRADICE] «Sin bloque de negativos en Seedance».** El muestreo no usa un bloque genérico de negativos, pero sí **muchísimas negaciones en línea, siempre atadas a una afirmación concreta**: «It is a can, never a bottle, never a glass» [ZARA #26→#33]. El patrón es: AFIRMAR → «never X, never Y» con las sustituciones concretas que el modelo tiende a hacer.
 - **El título del bloque es positivo** y la lista de negaciones va dentro.
-- **[CONTRADICE parcialmente] «Sin niebla en Seedance».** Joey prohíbe la atmósfera *decorativa* («No plumes, no banks, no wisps, no beams, no rays»; «THE AIR IS COMPLETELY CLEAR» [IVY #92→#95]), pero cuando el humo es argumental lo pide con fuerza: «THE SMOKE IS REAL … never thin … far more smoke than air» [RE #547→#549, #586→#589]. La regla útil es «atmósfera = cero salvo que sea argumental, y entonces se declara como objeto físico con volumen», no «nunca niebla».
+- **[CONTRADICE parcialmente] «Sin niebla en Seedance».** El muestreo prohíbe la atmósfera *decorativa* («No plumes, no banks, no wisps, no beams, no rays»; «THE AIR IS COMPLETELY CLEAR» [IVY #92→#95]), pero cuando el humo es argumental lo pide con fuerza: «THE SMOKE IS REAL … never thin … far more smoke than air» [RE #547→#549, #586→#589]. La regla útil es «atmósfera = cero salvo que sea argumental, y entonces se declara como objeto físico con volumen», no «nunca niebla».
 - **Contención de sangre o daño:** «VERY LITTLE BLOOD: no flowing … no dripping …» [SW #26→#27]; «Clean, unmarked skin … debris never leaves anything» [RE].
 
 ---
@@ -193,7 +193,7 @@ Etiquetas de cada regla: **[LINT]** se puede comprobar por código · **[ASIST]*
 
 ## 11. Propuestas concretas para el linter de RIUI
 
-1. **Seedance, CRITICAL ≤ 4 → aviso, no error.** Joey usa una mediana de 5 y un máximo de 13 con buenos resultados. Que sea un aviso a partir de 8.
+1. **Seedance, CRITICAL ≤ 4 → aviso, no error.** El muestreo usa una mediana de 5 y un máximo de 13 con buenos resultados. Que sea un aviso a partir de 8.
 2. **Seedance, sin bloque de negativos → permitir negaciones en línea** si van en la misma frase que una afirmación (heurística: «never/no X» tras una oración afirmativa del mismo bloque).
 3. **Seedance, niebla → solo si el plano no declara la atmósfera como argumental.**
 4. **Nuevo:** cada `@ref` necesita una frase de gobierno (governs/controls/only/never for).

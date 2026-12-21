@@ -217,7 +217,7 @@ test("linter catches the failures seen in the EL ANDÉN tests", () => {
   assert.ok(rules("x".repeat(15100), { skill: "magicut", videoModel: { promptLimit: 15000, tagCost: 0, label: "MAGI-2", minDuration: 4, maxDuration: 30 } }).includes("prompt-limit"));
 });
 
-test("linter applies what Joey's 1,507 generations teach", () => {
+test("linter applies what the 1,507-generation prompt sample teaches", () => {
   const lint = (prompt: string, extra = {}) => lintPrompt({ prompt, kind: "video", skill: "shotcaller", names: [], refCount: 1, ...extra });
   const rules = (prompt: string, extra = {}) => lint(prompt, extra).map((i) => i.rule);
   // music, dialogue script and addressee
@@ -246,7 +246,7 @@ test("linter applies what Joey's 1,507 generations teach", () => {
   assert.ok(rules("2 shots. Total 9 seconds — shot 2 runs 1–4s, shot 1 runs 4–9s. No music.").includes("multishot-timing"));
 });
 
-test("compiled video prompts carry Joey's locks: governance, script, eyelines, causality", () => {
+test("compiled video prompts carry the prompt sample locks: governance, script, eyelines, causality", () => {
   const talking = shot({ dialogue: [{ assetId: "a_elena", line: "Ya no hace falta.", audioMediaId: "m_line" }] });
   for (const model of ["bytedance/seedance-2-5", "alibaba/happywan", "sand-ai/magi-2", "kling/kling-4"]) {
     const c = compileShotVideo(ctx(talking), model);

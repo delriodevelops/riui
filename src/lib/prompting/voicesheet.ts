@@ -9,7 +9,7 @@ import { sentence } from "./context";
  * panel is a montage of full-body turns and outfit inserts
  * (skills/voicesheet-v1/SKILL.md, template filled from the asset's data).
  *
- * Joey (RE #27→#28) reuses the finished clip in every scene as the reference
+ * Muestreo de prompts (RE #27→#28) reuses the finished clip in every scene as the reference
  * for face, hair, voice, expression and performance — never the outfit, which
  * always comes from the sheet. See voiceSheetScope.
  */
@@ -77,7 +77,7 @@ const language = (design: string) => {
   return m ? `${m[1]}, with natural native pronunciation` : "the language of the recording, with natural native pronunciation";
 };
 
-/** The scope a finished voice sheet carries when it is attached to a scene (Joey RE #27→#28). */
+/** The scope a finished voice sheet carries when it is attached to a scene (muestreo de prompts RE #27→#28). */
 export const voiceSheetScope = (sheetTag: string) =>
   `a video character reference of ${sheetTag}: it governs the face, hair, voice, expression and way of performing dialogue — never the outfit, which comes only from ${sheetTag}. Its grey field, panel layout and framing are never reproduced`;
 

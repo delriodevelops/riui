@@ -66,20 +66,20 @@ export const GREY_BACKDROP =
 /** happydirector: the opening line of its final block, verbatim. */
 export const IF_ANY = "IF ANY OF THE BELOW HAPPENS, THE SCENE IS WRONG:";
 
-/** Joey (IVY): objects move only when something touches them. */
+/** Muestreo de prompts (IVY): objects move only when something touches them. */
 export const CAUSALITY = "No object moves before a hand or a body has touched it.";
 
 /** HANAMI (user): with two or more people, the ones not driving the action must not freeze while another acts. */
 export const ENSEMBLE =
   "Nobody waits frozen while another acts: every person in frame stays alive on their own clock — breathing, small weight shifts, glances, a hand that adjusts a strap or a sleeve — and reacts to what happens with a timed micro-expression, never a held pose.";
 
-/** Joey (SW, RE): the script formula that stops improvisation. */
+/** Muestreo de prompts (SW, RE): the script formula that stops improvisation. */
 export const SCRIPT_RULE =
   "These are the only words spoken in this take, spoken exactly as written, in this order, each by its assigned speaker. Nothing improvised, added, paraphrased, reordered or skipped. Cuts and pauses fall between lines, never inside a word.";
 
-/** Joey (ZARA, SW): every line and look has a target inside the scene. */
+/** Muestreo de prompts (ZARA, SW): every line and look has a target inside the scene. */
 export const EYELINES = "Every line is spoken to someone inside the scene, never to the camera; nobody looks into the lens.";
 
-/** Joey (RE): two or more people hold their screen sides. */
+/** Muestreo de prompts (RE): two or more people hold their screen sides. */
 export const SCREEN_POSITIONS =
   "SCREEN POSITIONS: every person keeps the side of the frame they hold in the start frame for the whole take. Nobody swaps sides; the frame never mirrors or flips.";

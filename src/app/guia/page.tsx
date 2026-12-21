@@ -180,9 +180,9 @@ export default function ProductionGuide() {
                   Si necesitas unir dos clips con la misma composición, puedes reutilizar el fotograma final como
                   inicio del siguiente.
                 </p>
-                <FoldPanel title="Biblioteca de Joey">
+                <FoldPanel title="Muestreo de prompts">
                   <p>
-                    Pide al asistente que consulte la guía de Joey sobre cortes, referencias o continuidad. Puede
+                    Pide al asistente que consulte el muestreo de prompts sobre cortes, referencias o continuidad. Puede
                     recuperar los patrones por capítulo y aplicarlos al plano.
                   </p>
                 </FoldPanel>

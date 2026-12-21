@@ -39,7 +39,7 @@ Es la receta recomendada para reproducir el flujo. El [diario de rodaje](demo/ha
 
 Quién sostiene un objeto, qué cambia durante la acción, dónde acaba cada personaje y desde qué lado mira la cámara. Al cortar, RIUI propaga el estado de las entidades y avisa si encuentra contradicciones. El control visual se hace sobre el material generado.
 
-La [síntesis de investigación](docs/research/integration/docs/RESEARCH_SYNTHESIS.md) relaciona la memoria de entidades con CANVAS y VideoMemory, la validación del desglose con Cinematic Compiler y el mapa de cámara con StoryBlender. Los [patrones de Joey](docs/research/joey-higgsfield/patterns.md) sirven de biblioteca para el asistente. Los resultados de esos trabajos pertenecen a sus propios experimentos.
+La [síntesis de investigación](docs/research/integration/docs/RESEARCH_SYNTHESIS.md) relaciona la memoria de entidades con CANVAS y VideoMemory, la validación del desglose con Cinematic Compiler y el mapa de cámara con StoryBlender. Los [patrones del muestreo de prompts](docs/research/prompt-sampling/patterns.md) sirven de biblioteca para el asistente. Los resultados de esos trabajos pertenecen a sus propios experimentos.
 
 [Guía de producción](http://localhost:3210/guia) · [Recorrido de la demo](demo/README.md) · [Decisiones y fallos reales](docs/PRODUCTION_BIBLE.md#8-fallos-reales-y-su-arreglo)
 

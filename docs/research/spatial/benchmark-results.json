@@ -1,0 +1,98 @@
+{
+  "generatedAt": "2026-12-20T11:54:41.265Z",
+  "hardware": {
+    "platform": "win32",
+    "arch": "x64",
+    "cpus": 24,
+    "node": "v24.3.0"
+  },
+  "proxy": {
+    "scenes": [
+      {
+        "label": "room",
+        "buildMs": 1.5,
+        "primitives": 11,
+        "bounds": {
+          "widthM": 9.1,
+          "heightM": 3.7,
+          "lengthM": 11
+        },
+        "estimated": true
+      },
+      {
+        "label": "station-like",
+        "buildMs": 0.53,
+        "primitives": 24,
+        "bounds": {
+          "widthM": 16.1,
+          "heightM": 6.8,
+          "lengthM": 132
+        },
+        "estimated": true
+      }
+    ],
+    "renderMs": 1.12,
+    "format": "svg",
+    "confidence": "schematic"
+  },
+  "depth": {
+    "provider": "depth-anything-v2-small",
+    "model": {
+      "id": "depth-anything-v2-small",
+      "repo": "onnx-community/depth-anything-v2-small",
+      "baseModel": "depth-anything/Depth-Anything-V2-Small",
+      "revision": "4472b7362082ad9968fee890ca0f1e5aca36b93d",
+      "file": "onnx/model.onnx",
+      "sha256": "afb6a5c28f3b6bf1618c6e43f02073ef9dfdc70e937502d51603e57b0a1df10c",
+      "bytes": 99060839,
+      "license": "Apache-2.0",
+      "modelId": "depth-anything-v2-small@4472b736"
+    },
+    "available": true,
+    "installed": true,
+    "runs": [
+      {
+        "image": "seed/el-anden/refs/anden_master-01.webp",
+        "bytes": 235320,
+        "coldMs": 924,
+        "warmMs": [
+          669,
+          627
+        ],
+        "p50WarmMs": 627,
+        "rssDeltaMb": 745,
+        "input": "924x518",
+        "output": "924x518",
+        "depthKind": "relative-inverse",
+        "stats": {
+          "min": 0,
+          "max": 6.720626354217529,
+          "mean": 1.832677112738972
+        },
+        "pngBytes": 99575,
+        "provenance": "estimated"
+      },
+      {
+        "image": "seed/el-anden/refs/anden_reverse-01.webp",
+        "bytes": 200462,
+        "coldMs": 661,
+        "warmMs": [
+          631,
+          643
+        ],
+        "p50WarmMs": 631,
+        "rssDeltaMb": 0,
+        "input": "924x518",
+        "output": "924x518",
+        "depthKind": "relative-inverse",
+        "stats": {
+          "min": 0,
+          "max": 8.088434219360352,
+          "mean": 3.2759616102853273
+        },
+        "pngBytes": 75059,
+        "provenance": "estimated"
+      }
+    ]
+  }
+}
