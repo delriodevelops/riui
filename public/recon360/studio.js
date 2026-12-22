@@ -143,7 +143,7 @@ function cameraPose(t) {
   }
   const actor = selected();
   if (state.cameraMode === "follow" && actor) {
-    const p = sample(actor.keys, t).positionM;
+    const p = actorPose(actor, t).positionM;
     const yaw = state.orbit.theta;
     return {
       positionM: [p[0] + Math.sin(yaw) * state.followDistance, p[1] + state.followHeight, p[2] + Math.cos(yaw) * state.followDistance],
@@ -169,7 +169,7 @@ function renderScene() {
   for (const actor of state.actors) {
     const group = groups.get(actor.id);
     if (!group) continue;
-    const p = sample(actor.keys, state.time);
+    const p = actorPose(actor, state.time);
     group.position.copy(place(p.positionM));
     group.rotation.y = (p.yawDeg * Math.PI) / 180;
     const ring = group.userData.ring;
@@ -265,6 +265,20 @@ function hydrateFromShot(shot, project, assets, options = {}) {
   const cast = shot.assetIds
     .map((id) => assets.find((asset) => asset.id === id))
     .filter((asset) => asset && (asset.kind === "character" || asset.kind === "prop"));
+  // Stable colour per asset: the same person keeps the same capsule in every
+  // shot of a sequence, regardless of track order.
+  const colours = new Map();
+  {
+    const taken = new Set();
+    for (const asset of [...cast].sort((a, b) => a.id.localeCompare(b.id))) {
+      let hash = 0;
+      for (let i = 0; i < asset.id.length; i++) hash = (hash * 31 + asset.id.charCodeAt(i)) | 0;
+      let paletteIndex = Math.abs(hash) % PALETTE.length;
+      while (taken.has(paletteIndex)) paletteIndex = (paletteIndex + 1) % PALETTE.length;
+      taken.add(paletteIndex);
+      colours.set(asset.id, PALETTE[paletteIndex]);
+    }
+  }
   state.actors = cast.map((asset, index) => {
     const track = shot.motion?.tracks.find((entry) => entry.assetId === asset.id);
     const before = shot.blocking?.before?.find((pose) => pose.assetId === asset.id)?.positionM;
@@ -275,19 +289,41 @@ function hydrateFromShot(shot, project, assets, options = {}) {
       : after && JSON.stringify(after) !== JSON.stringify(start)
         ? [{ atS: 0, positionM: start, auto: true }, { atS: state.duration, positionM: after, auto: true }]
         : [{ atS: 0, positionM: start, auto: true }];
+    const firstWord = asset.name.split(/\s+/)[0];
     return {
       id: asset.id,
       assetId: asset.id,
+      kind: asset.kind,
       name: asset.name,
       handle: asset.handle,
-      aliases: [asset.name, asset.slug, asset.name.split(/\s+/)[0]].filter(Boolean),
-      color: PALETTE[index % PALETTE.length][1],
-      colorName: PALETTE[index % PALETTE.length][0],
+      links: [],
+      // Never use a bare article ("La", "El") as an alias: it matches everywhere.
+      aliases: [asset.name, asset.slug, ...(firstWord.length > 2 && !/^(el|la|los|las|un|una)$/i.test(firstWord) ? [firstWord] : [])].filter(Boolean),
+      color: (colours.get(asset.id) ?? PALETTE[index % PALETTE.length])[1],
+      colorName: (colours.get(asset.id) ?? PALETTE[index % PALETTE.length])[0],
       shape: track?.shape ?? (asset.kind === "character" ? "capsule" : "box"),
       sizeM: track?.sizeM ?? subjects.get(asset.id) ?? defaultActorSize(asset),
       keys,
     };
   });
+  // The project already says who holds what ("closed in the woman's gloved
+  // hand"): turn that text into the initial carry links so the object follows
+  // its owner from the first frame, and a different end state into a handoff.
+  const matchHolder = (text) => {
+    if (!text) return null;
+    return state.actors.find((actor) => actor.kind === "character" && [actor.handle, actor.name].filter(Boolean).some((value) => {
+        const words = normalize(value).split(/\s+/);
+        return [normalize(value), words.slice(0, 3).join(" "), words.slice(0, 2).join(" ")]
+          .some((chunk) => chunk.length > 3 && normalize(text).includes(chunk));
+      })) ?? null;
+  };
+  for (const actor of state.actors) {
+    if (actor.kind !== "prop") continue;
+    const start = matchHolder(shot.propStates?.[actor.assetId]);
+    if (start) actor.links.push({ atS: 0, holderId: start.id });
+    const end = matchHolder(shot.endStates?.[actor.assetId]);
+    if (end && end.id !== actor.links.at(-1)?.holderId) actor.links.push({ atS: state.duration, holderId: end.id });
+  }
   state.selectedId = (state.actors.find((actor) => actor.assetId === previousAsset) ?? state.actors[0])?.id ?? null;
   state.landmarks = buildLandmarks(scene);
   const camera = shot.blocking?.camera;
@@ -307,9 +343,9 @@ function hydrateFromShot(shot, project, assets, options = {}) {
 function seedDemo() {
   state.duration = 10;
   state.actors = [
-    { id: "elena", assetId: "", name: "Elena", handle: "the woman in the garnet coat", aliases: ["elena", "la mujer"], color: "#ef233c", colorName: "Rojo", shape: "capsule", sizeM: [0.48, 1.75, 0.48], keys: [{ atS: 0, positionM: [1.09, 0, 0] }, { atS: 4, positionM: [1.09, 0, -3] }, { atS: 10, positionM: [1.1, 0, -8] }] },
-    { id: "tomas", assetId: "", name: "Tomás", handle: "the man in the grey overcoat", aliases: ["tomas", "el hombre"], color: "#186bff", colorName: "Azul", shape: "capsule", sizeM: [0.52, 1.82, 0.52], keys: [{ atS: 0, positionM: [-0.54, 0.25, -12] }, { atS: 6, positionM: [0.68, 0, -8.3] }, { atS: 10, positionM: [0.8, 0, -6] }] },
-    { id: "maleta", assetId: "", name: "Maleta", handle: "the brown leather suitcase", aliases: ["maleta", "la maleta"], color: "#844323", colorName: "Marrón", shape: "box", sizeM: [0.47, 0.58, 0.24], keys: [{ atS: 0, positionM: [0.52, 0, 0] }, { atS: 10, positionM: [0.52, 0, 0] }] },
+    { id: "elena", assetId: "", kind: "character", name: "Elena", handle: "the woman in the garnet coat", links: [], aliases: ["elena", "la mujer"], color: "#ef233c", colorName: "Rojo", shape: "capsule", sizeM: [0.48, 1.75, 0.48], keys: [{ atS: 0, positionM: [1.09, 0, 0] }, { atS: 4, positionM: [1.09, 0, -3] }, { atS: 10, positionM: [1.1, 0, -8] }] },
+    { id: "tomas", assetId: "", kind: "character", name: "Tomás", handle: "the man in the grey overcoat", links: [], aliases: ["tomas", "el hombre"], color: "#186bff", colorName: "Azul", shape: "capsule", sizeM: [0.52, 1.82, 0.52], keys: [{ atS: 0, positionM: [-0.54, 0.25, -12] }, { atS: 6, positionM: [0.68, 0, -8.3] }, { atS: 10, positionM: [0.8, 0, -6] }] },
+    { id: "maleta", assetId: "", kind: "prop", name: "Maleta", handle: "the brown leather suitcase", links: [], aliases: ["maleta", "la maleta"], color: "#844323", colorName: "Marrón", shape: "box", sizeM: [0.47, 0.58, 0.24], keys: [{ atS: 0, positionM: [0.52, 0, 0] }, { atS: 10, positionM: [0.52, 0, 0] }] },
   ];
   state.actors.forEach((actor) => actor.keys.forEach((key) => { key.auto = true; }));
   state.selectedId = state.actors[0].id;
@@ -468,7 +504,14 @@ function renderCast() {
     button.type = "button";
     button.className = "actor";
     button.setAttribute("aria-pressed", String(actor.id === state.selectedId));
-    button.innerHTML = `<i style="background:${actor.color};color:${actor.color}"></i><span>${escapeHtml(actor.name)}</span><small>${actor.keys.length} momento${actor.keys.length === 1 ? "" : "s"}</small>`;
+    const holder = holderAt(actor, state.time);
+    const carrying = state.actors.filter((entry) => holderAt(entry, state.time)?.id === actor.id);
+    const detail = holder
+      ? `en ${holder.name}`
+      : carrying.length
+        ? `lleva ${carrying.map((entry) => entry.name).join(", ")}`
+        : `${actor.keys.length} momento${actor.keys.length === 1 ? "" : "s"}`;
+    button.innerHTML = `<i style="background:${actor.color};color:${actor.color}"></i><span>${escapeHtml(actor.name)}</span><small>${escapeHtml(detail)}</small>`;
     button.onclick = () => {
       state.selectedId = actor.id;
       renderCast();
@@ -489,7 +532,9 @@ function renderActorStrip() {
   strip.hidden = false;
   $("strip-dot").style.background = actor.color;
   $("strip-name").textContent = actor.name;
-  $("strip-count").textContent = `${actor.keys.length} momento${actor.keys.length === 1 ? "" : "s"}`;
+  const holder = holderAt(actor, state.time);
+  const carrying = state.actors.filter((entry) => holderAt(entry, state.time)?.id === actor.id).map((entry) => entry.name);
+  $("strip-count").textContent = `${actor.keys.length} momento${actor.keys.length === 1 ? "" : "s"}${holder ? ` · en ${holder.name}` : carrying.length ? ` · lleva ${carrying.join(", ")}` : ""}`;
   $("strip-delete").disabled = actor.keys.length <= 1;
   commandEl.placeholder = `${actor.name}: espera 2 segundos, camina al reloj…`;
   const box = $("strip-keys");
@@ -519,6 +564,8 @@ const QUICK_ACTIONS = [
   ["Golpea", "da un puñetazo a "],
   ["Mira", "mira a "],
   ["Aquí", "aquí"],
+  ["Lleva", "lleva "],
+  ["Suelta", "suelta "],
   ["Borra", "borra lo último"],
 ];
 
@@ -651,6 +698,7 @@ function setKey(actor, atS, positionM, yawDeg) {
 }
 
 function moveTo(actor, target, speed = 1.2) {
+  if (holderAt(actor, state.time)) dropCarry(actor);
   const from = sample(actor.keys, state.time).positionM;
   setKey(actor, state.time, from);
   const distance = Math.hypot(target[0] - from[0], target[2] - from[2]);
@@ -699,6 +747,77 @@ function frameAll(theta = Math.PI) {
   state.cameraMode = "orbit";
 }
 
+function holderAt(actor, t) {
+  let holderId = null;
+  for (const link of actor.links ?? []) {
+    if (link.atS <= t + 1e-6) holderId = link.holderId;
+    else break;
+  }
+  return holderId ? state.actors.find((entry) => entry.id === holderId) ?? null : null;
+}
+
+function handOffset(holder) {
+  const [, height] = holder.sizeM;
+  return holder.shape === "capsule" ? [0.3, height * 0.61, 0.2] : [0, height + 0.08, 0.18];
+}
+
+/** A carried prop follows its holder's hand; a free one follows its own keys. */
+function actorPose(actor, t) {
+  const holder = holderAt(actor, t);
+  if (!holder) return sample(actor.keys, t);
+  const pose = sample(holder.keys, t);
+  const yaw = ((pose.yawDeg ?? 0) * Math.PI) / 180;
+  const [ox, oy, oz] = handOffset(holder);
+  return {
+    positionM: [
+      pose.positionM[0] + ox * Math.cos(yaw) + oz * Math.sin(yaw),
+      pose.positionM[1] + oy,
+      pose.positionM[2] - ox * Math.sin(yaw) + oz * Math.cos(yaw),
+    ],
+    yawDeg: pose.yawDeg ?? 0,
+  };
+}
+
+function setCarry(prop, holder, atS = state.time) {
+  prop.links = (prop.links ?? []).filter((link) => link.atS < atS - 0.04);
+  prop.links.push({ atS: clamp(atS, 0, state.duration), holderId: holder.id });
+  prop.links.sort((a, b) => a.atS - b.atS);
+}
+
+function dropCarry(prop, atS = state.time) {
+  const carried = actorPose(prop, Math.max(0, atS - 0.01));
+  prop.links = (prop.links ?? []).filter((link) => link.atS < atS - 0.04);
+  prop.links.push({ atS: clamp(atS, 0, state.duration), holderId: null });
+  setKey(prop, atS, carried.positionM);
+}
+
+/** First whole-word occurrence, so "el" never matches inside "Elena". */
+function aliasPosition(text, alias) {
+  const needle = normalize(alias);
+  if (needle.length < 3) return -1;
+  let from = 0;
+  while (from <= text.length) {
+    const index = text.indexOf(needle, from);
+    if (index < 0) return -1;
+    const before = text[index - 1];
+    const after = text[index + needle.length];
+    if ((!before || !/[a-z0-9]/.test(before)) && (!after || !/[a-z0-9]/.test(after))) return index;
+    from = index + 1;
+  }
+  return -1;
+}
+
+function mentionedActors(text) {
+  return state.actors
+    .map((actor) => {
+      const positions = actor.aliases.map((alias) => aliasPosition(text, alias)).filter((index) => index >= 0);
+      return { actor, at: positions.length ? Math.min(...positions) : Infinity };
+    })
+    .filter((entry) => Number.isFinite(entry.at))
+    .sort((a, b) => a.at - b.at)
+    .map((entry) => entry.actor);
+}
+
 function screenGroundPosition() {
   const raycaster = new T.Raycaster();
   raycaster.setFromCamera(new T.Vector2(0, -0.15), camera);
@@ -722,6 +841,15 @@ function dedupe(keys) {
     else out.push(key);
   }
   return out;
+}
+
+/** Sample a carried prop's resolved path so the exported MP4 follows the hand. */
+function bakedKeys(actor) {
+  const step = Math.max(0.5, state.duration / 60);
+  const times = new Set([0, state.duration]);
+  for (let t = step; t < state.duration; t += step) times.add(Number(t.toFixed(2)));
+  for (const link of actor.links ?? []) times.add(clamp(link.atS, 0, state.duration));
+  return [...times].sort((a, b) => a - b).map((t) => ({ atS: t, positionM: actorPose(actor, t).positionM }));
 }
 
 function normalisedKeys(keys) {
@@ -848,6 +976,33 @@ function dispatch(raw) {
     }
   }
 
+  const mentioned = mentionedActors(text);
+  const propAmong = mentioned.find((entry) => entry.kind === "prop");
+  if (/(lleva|coge|sostiene|agarra|tiene)/.test(text) && mentioned.length) {
+    const prop = propAmong ?? (selected()?.kind === "prop" ? selected() : null);
+    const holder = mentioned.find((entry) => entry !== prop) ?? (selected()?.kind === "character" ? selected() : null);
+    if (prop && holder) {
+      setCarry(prop, holder);
+      return `${holder.name} lleva ${prop.name}.`;
+    }
+    return "Dime quién lleva qué: «Elena lleva la carta».";
+  }
+  if (/(\bda\b|entrega|pasa|devuelve)/.test(text) && propAmong && !/(punetazo|golpea|abraza|besa|saluda)/.test(text)) {
+    const rest = mentioned.filter((entry) => entry !== propAmong);
+    const holder = rest[0] ?? holderAt(propAmong, state.time);
+    const recipient = rest[1] ?? null;
+    if (!recipient) return `¿A quién le da ${propAmong.name}? Di «${holder?.name ?? "Elena"} da ${propAmong.name} a Tomás».`;
+    setCarry(propAmong, recipient);
+    return `${propAmong.name} pasa de ${holder?.name ?? "su sitio"} a ${recipient.name}.`;
+  }
+  if (/(suelta|soltar|deja)\b/.test(text) && (propAmong || selected()?.kind === "prop")) {
+    const prop = propAmong ?? selected();
+    if (prop) {
+      dropCarry(prop);
+      return `${prop.name} se queda libre donde estaba.`;
+    }
+  }
+
   const landmark = pickLandmark(text);
   const moving = /(ve|vaya|camina|corre|mueve|muévete|coloca|entra|sube|baja|lleva|acerca|hasta)/.test(text);
   if (actor && (moving || landmark || /\baqui\b/.test(text))) {
@@ -906,7 +1061,7 @@ function snapshot() {
   return JSON.stringify({
     duration: state.duration,
     time: state.time,
-    actors: Object.fromEntries(state.actors.map((actor) => [actor.id, actor.keys])),
+    actors: Object.fromEntries(state.actors.map((actor) => [actor.id, { keys: actor.keys, links: actor.links ?? [] }])),
     cameraKeys: state.cameraKeys,
     cameraMode: state.cameraMode,
     orbit: state.orbit,
@@ -923,8 +1078,13 @@ function restore(raw) {
   state.duration = saved.duration ?? state.duration;
   state.time = clamp(saved.time ?? 0, 0, state.duration);
   for (const actor of state.actors) {
-    const keys = saved.actors?.[actor.id];
-    if (keys) actor.keys = keys;
+    const savedActor = saved.actors?.[actor.id];
+    // Older drafts stored the key list directly.
+    if (Array.isArray(savedActor)) actor.keys = savedActor;
+    else if (savedActor) {
+      if (savedActor.keys) actor.keys = savedActor.keys;
+      actor.links = savedActor.links ?? [];
+    }
   }
   state.cameraKeys = saved.cameraKeys ?? [];
   state.cameraMode = saved.cameraMode ?? "orbit";
@@ -1268,7 +1428,7 @@ function directionPayload() {
     assetId: actor.assetId,
     shape: actor.shape,
     sizeM: actor.sizeM,
-    keys: normalisedKeys(actor.keys),
+    keys: (actor.links ?? []).length ? bakedKeys(actor) : normalisedKeys(actor.keys),
   })).filter((track) => track.assetId && track.keys.length);
   return {
     shotId: state.shotId,
@@ -1574,6 +1734,6 @@ async function boot() {
 }
 
 // Pequeña API para pruebas automatizadas y para depurar desde la consola.
-window.studio = { state, runCommand, exportReference, renderScene, undo, redo, restoreDraft, assistantFallback, downloadPackage, requestFinalQuote, confirmQuote, get world() { return world; } };
+window.studio = { state, runCommand, exportReference, renderScene, undo, redo, restoreDraft, assistantFallback, downloadPackage, requestFinalQuote, confirmQuote, holderAt, actorPose, get world() { return world; } };
 
 boot();
