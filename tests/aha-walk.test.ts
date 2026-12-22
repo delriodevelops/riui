@@ -1,3 +1,4 @@
+import { decodeStation } from "../public/recon360/aha-mesh.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -7,16 +8,39 @@ const unpack = (name: string) =>
   gunzipSync(readFileSync("public/recon360/aha-tour/" + name + ".bin.gz"));
 
 test("station triangles use valid vertices and all ten material categories", () => {
-  const mesh = unpack("station");
-  const count = mesh.readUInt32LE();
-  const indices = 4 + 16 * count;
-  assert.ok(mesh.length > indices);
-  assert.equal((mesh.length - indices) % 12, 0);
+  const { count, vertices, indices } = decodeStation(unpack("station"));
+  assert.ok(indices.length / 3 > 1000000);
   const materials = new Set<number>();
-  for (let i = 19; i < indices; i += 16) materials.add(mesh[i]);
+  for (let i = 3; i < vertices.length; i += 4) materials.add(vertices[i] >>> 24);
   assert.deepEqual([...materials].sort(), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
-  for (let i = indices; i < mesh.length; i += 4) {
-    if (mesh.readUInt32LE(i) >= count) assert.fail("Invalid station index at byte " + i);
+  for (const index of indices) if (index >= count) assert.fail("Invalid station index");
+  const normals = new Int8Array(unpack("normals"));
+  assert.equal(normals.length, count * 3);
+  let smooth = 0;
+  for (let i = 0; i < normals.length; i += 3) {
+    const length = Math.hypot(normals[i], normals[i + 1], normals[i + 2]);
+    if (length === 0) continue;
+    if (Math.abs(length - 127) > 1) assert.fail("Invalid surface normal");
+    smooth++;
+  }
+  assert.ok(smooth > count * 0.5);
+});
+
+test("station lightmaps and filtered HDR captures match the shader layout", () => {
+  for (const name of ["day", "gas"]) {
+    const map = unpack(name);
+    assert.equal(map.length, 512 * 1024 * 3);
+    assert.ok(map.some((value) => value > 90));
+  }
+  for (let i = 0; i < 8; i++) {
+    const probe = unpack("probe-" + i);
+    let bytes = 0;
+    for (let level = 0; level < 10; level++) bytes += (512 >> level) * Math.max(1, 256 >> level) * 3;
+    assert.equal(probe.length, bytes);
+    assert.ok(
+      probe.some((value) => value > 91),
+      "Probe should preserve highlights above display white",
+    );
   }
 });
 

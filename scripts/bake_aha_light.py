@@ -8,10 +8,20 @@ from embreex.mesh_construction import TriangleMesh
 
 root = Path(__file__).resolve().parents[1] / 'public/recon360/aha-tour'
 data = gzip.decompress((root / 'station.bin.gz').read_bytes())
-count, = struct.unpack_from('<I', data)
-points = np.frombuffer(data, '<f4', count*4, offset=4).reshape(-1,4)[:,:3].copy()
-kind = np.frombuffer(data, 'u1', count*16, offset=4)[15::16]
-indices = np.frombuffer(data, '<i4', offset=4+count*16).reshape(-1,3)
+magic, count = struct.unpack_from('<4sI', data)
+if magic != b'AHA2':
+    raise ValueError('Expected AHA2 mesh')
+
+
+def restore(raw, stride):
+    delta = np.frombuffer(raw, 'u1').reshape(stride*4,-1).T.copy().view('<u4')
+    return np.cumsum(delta, axis=0, dtype='<u4')
+
+
+vertices = restore(data[8:8+count*16], 4)
+points = vertices.view('<f4')[:, :3].copy()
+kind = vertices.view('u1')[:, 15]
+indices = restore(data[8+count*16:], 1).view('<i4').reshape(-1,3)
 scene = EmbreeScene()
 mesh = TriangleMesh(scene, points, indices[kind[indices[:,0]] != 1])
 # Slice the volume along the platform to keep ray buffers small.

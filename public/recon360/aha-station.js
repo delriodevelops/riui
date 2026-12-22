@@ -1,4 +1,6 @@
-﻿import * as T from "./three.module.js";
+import { decodeStation } from "./aha-mesh.js";
+import { finishPass } from "./aha-finish.js";
+import * as T from "./three.module.js";
 
 async function unpack(name) {
   const response = await fetch("./aha-tour/" + name + ".bin.gz", { signal: AbortSignal.timeout(15000) });
@@ -14,40 +16,93 @@ async function surfaceMap(file) {
 }
 
 export const stops = [-18, -12.5, -7.5, -2.5, 2.5, 7.5, 12.5, 17.5];
-const views = [
-  "00-sur",
-  "01-anden-sur",
-  "02-anden",
-  "03-reloj",
-  "04-marquesina",
-  "05-tren",
-  "06-locomotora",
-  "07-norte",
-];
+// The local Three build expects RGBA for byte textures. Disk assets omit alpha.
+function rgba(bytes) {
+  const pixels = new Uint8Array((bytes.length / 3) * 4);
+  for (let i = 0, j = 0; i < bytes.length; i += 3, j += 4) {
+    pixels[j] = bytes[i];
+    pixels[j + 1] = bytes[i + 1];
+    pixels[j + 2] = bytes[i + 2];
+    pixels[j + 3] = 255;
+  }
+  return pixels;
+}
+
+async function lightMap(name) {
+  const pixels = rgba(new Uint8Array(await unpack(name)));
+  const map = new T.DataTexture(pixels, 512, 1024);
+  map.minFilter = map.magFilter = T.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
 
 async function glassProbe(index) {
-  const response = await fetch("./aha-tour/pano-" + views[index] + ".jpg", {
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!response.ok) throw Error(response.statusText);
-  const probe = new T.Texture(
-    await createImageBitmap(await response.blob(), {
-      resizeWidth: 1024,
-      resizeHeight: 512,
-      imageOrientation: "flipY",
-    }),
-  );
+  const pixels = rgba(new Uint8Array(await unpack("probe-" + index)));
+  const probe = new T.DataTexture(pixels.subarray(0, 512 * 256 * 4), 512, 256);
+  let offset = 0;
+  for (let level = 0; level < 10; level++) {
+    const width = 512 >> level,
+      height = Math.max(1, 256 >> level);
+    const end = offset + width * height * 4;
+    probe.mipmaps.push({ width, height, data: pixels.subarray(offset, end) });
+    offset = end;
+  }
   probe.wrapS = T.RepeatWrapping;
+  probe.minFilter = T.LinearMipmapLinearFilter;
+  probe.magFilter = T.LinearFilter;
   probe.needsUpdate = true;
   return probe;
 }
 
+// Combine roughness with tangent-space normals so both materials use two samplers.
+async function surfaceDetail(name) {
+  const [normal, rough] = await Promise.all(
+    ["nor_gl", "rough"].map((type) => surfaceMap(name + "_" + type)),
+  );
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1024;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(normal.image, 0, 0);
+  const bytes = ctx.getImageData(0, 0, 1024, 1024).data;
+  ctx.drawImage(rough.image, 0, 0);
+  const gloss = ctx.getImageData(0, 0, 1024, 1024).data;
+  for (let i = 0; i < bytes.length; i += 4) bytes[i + 3] = gloss[i];
+  const texture = new T.DataTexture(new Uint8Array(bytes.buffer), 1024, 1024);
+  texture.wrapT = texture.wrapS = T.RepeatWrapping;
+  texture.flipY = true;
+  texture.magFilter = T.LinearFilter;
+  texture.minFilter = T.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 export async function station(renderer, invalidate) {
-  const [bytes, volume, sweep, environment, stone, bump, wet, oak, iron] = await Promise.all([
+  const [
+    bytes,
+    normals,
+    woodDetail,
+    metalDetail,
+    volume,
+    sweep,
+    environment,
+    daylight,
+    fixtures,
+    stone,
+    bump,
+    wet,
+    oak,
+    iron,
+  ] = await Promise.all([
     unpack("station"),
+    unpack("normals"),
+    surfaceDetail("fine_grained_wood"),
+    surfaceDetail("green_metal_rust"),
     unpack("visibility"),
     unpack("sweep"),
-    glassProbe(4).catch(() => null),
+    glassProbe(4),
+    lightMap("day"),
+    lightMap("gas"),
     ...[
       "concrete_floor_02_diff",
       "concrete_floor_02_nor_gl",
@@ -78,19 +133,22 @@ export async function station(renderer, invalidate) {
   visibility.format = T.RedFormat;
   visibility.minFilter = visibility.magFilter = T.LinearFilter;
   visibility.needsUpdate = true;
-  const count = new Uint32Array(bytes, 0, 1)[0];
+  const { count, vertices, indices } = decodeStation(new Uint8Array(bytes));
   const geometry = new T.BufferGeometry();
+  const floats = new Float32Array(vertices.buffer);
+  const colors = new Uint32Array(count);
   const positions = new Float32Array(count * 3);
-  const colors = new Uint8Array(count * 4);
-  const floats = new Float32Array(bytes, 4, count * 4);
-  const raw = new Uint8Array(bytes, 4, count * 16);
   for (let i = 0; i < count; i++) {
-    positions.set(floats.subarray(i * 4, i * 4 + 3), i * 3);
-    colors.set(raw.subarray(i * 16 + 12, i * 16 + 16), i * 4);
+    positions[i * 3] = floats[i * 4];
+    positions[i * 3 + 1] = floats[i * 4 + 1];
+    positions[i * 3 + 2] = floats[i * 4 + 2];
+    colors[i] = vertices[i * 4 + 3];
   }
+  if (normals.byteLength !== count * 3) throw new Error("Station normal count mismatch");
+  geometry.setAttribute("normal", new T.BufferAttribute(new Int8Array(normals), 3, true));
   geometry.setAttribute("position", new T.BufferAttribute(positions, 3));
-  geometry.setAttribute("surface", new T.BufferAttribute(colors, 4));
-  geometry.setIndex(new T.BufferAttribute(new Uint32Array(bytes, 4 + count * 16), 1));
+  geometry.setAttribute("surface", new T.BufferAttribute(new Uint8Array(colors.buffer), 4));
+  geometry.setIndex(new T.BufferAttribute(indices, 1));
 
   // A separate depth pass excludes the wired glass. Reuse it until the sun moves.
   const shadowScene = new T.Scene();
@@ -117,7 +175,12 @@ export async function station(renderer, invalidate) {
   noise.generateMipmaps = noise.needsUpdate = true;
   const mirror = new T.WebGLRenderTarget(640, 360);
   const uniforms = {
+    woodDetail: { value: woodDetail },
+    metalDetail: { value: metalDetail },
     radiance: { value: radiance },
+    daylight: { value: daylight },
+    fixtures: { value: fixtures },
+    centers: { value: new T.Vector2() },
     environment: { value: environment },
     nextEnvironment: { value: environment },
     blend: { value: 0 },
@@ -144,14 +207,18 @@ export async function station(renderer, invalidate) {
       attribute vec4 surface;
       varying vec3 p;
       varying vec4 s;
+      varying vec3 smoothNormal;
       void main(){
         p = position;
         s = surface;
+        smoothNormal=normal;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
       }`,
     fragmentShader: `
       varying vec3 p;
       varying vec4 s;
+      varying vec3 smoothNormal;
+      uniform sampler2D woodDetail,metalDetail;
       uniform sampler2D grain, reflection, stone, bump, wet, oak, iron;
       uniform highp sampler3D visibility;
       uniform sampler2D sunDepth, environment, nextEnvironment, radiance;
@@ -162,7 +229,29 @@ export async function station(renderer, invalidate) {
         float coverage=smoothstep(.0,.13,min(uv.y,1.-uv.y));
         return vec4(textureLod(radiance,uv,lod).rgb,coverage);
       }
+      uniform sampler2D daylight,fixtures;
+      uniform vec2 centers;
       uniform float blend;
+      vec3 sampleProbe(sampler2D env,float north,vec3 ray,float lod){
+        // Parallax correction for the platform volume in rail-aligned coordinates.
+        vec3 start=vec3(p.x+.0702*p.z,p.y,p.z);
+        vec3 dir=vec3(ray.x+.0702*ray.z,ray.y,ray.z);
+        vec3 bounds=mix(vec3(-2.2,0.,-21.),vec3(2.84,2.7,21.),step(vec3(0.),dir));
+        vec3 hit=(bounds-start)/(dir+vec3(.000001));
+        float distanceToWall=min(hit.x,min(hit.y,hit.z));
+        if(distanceToWall>0.){
+          vec3 fromCamera=p+distanceToWall*ray-vec3(1.36+.0702*north,1.05,-north);
+          ray=normalize(mix(ray,normalize(fromCamera),.85));
+        }
+        vec2 st=vec2(.5+atan(ray.x,-ray.z)/6.283185,.5+asin(clamp(ray.y,-1.,1.))/3.141593);
+        vec3 encoded=textureLod(env,st,lod).rgb;
+        return encoded*encoded*8.;
+      }
+      vec3 environmentLight(vec3 ray,float lod){
+        vec3 light=mix(sampleProbe(environment,centers.x,ray,lod),
+                       sampleProbe(nextEnvironment,centers.y,ray,lod),blend);
+        return sqrt(light/(1.+light));
+      }
       uniform mat4 sunMatrix;
       uniform vec3 sun;
       uniform float day;
@@ -187,6 +276,10 @@ export async function station(renderer, invalidate) {
         float d = length(eye);
         vec3 v = normalize(eye);
         vec3 n = normalize(cross(dFdx(p),dFdy(p)));
+        if((kind!=5 || n.y<.99) && dot(smoothNormal,smoothNormal)>.1){
+          n=normalize(smoothNormal);
+          if(dot(n,v)<0.)n=-n;
+        }
         vec2 uv = p.xz + p.y*vec2(.714,.96);
         float roughness = noiseAt(uv*.041)*.22 + noiseAt(uv*.21)*.21 + noiseAt(uv*1.6)*.28;
         // The visibility grid follows the skew of the station. Offset toward
@@ -203,6 +296,18 @@ export async function station(renderer, invalidate) {
           vec2 ripple = texture2D(bump,floorUV).rg*2.-1.;
           moisture = clamp(1.48-texture2D(wet,floorUV).r*1.65+noiseAt(floorUV*.019)*.62,.08,.98);
           n = normalize(n+vec3(ripple.x,0.,ripple.y)*(.24-.19*moisture));
+        }
+        vec2 woodUV=vec2(p.z*.66,(p.y+across)*1.8);
+        float micro=.31;
+        if(kind==6 || kind==7 || kind==8){
+          vec4 detail=kind==6?texture2D(woodDetail,woodUV):texture2D(metalDetail,uv*.86);
+          vec3 axis=kind==6?vec3(0.,0.,1.):vec3(1.,.714,0.);
+          vec3 tangent=cross(n,axis);
+          if(dot(tangent,tangent)<.001)tangent=cross(n,vec3(0.,1.,0.));
+          tangent=normalize(tangent);
+          vec2 offset=(detail.xy*2.-1.)*(kind==6?.52:.30);
+          n=normalize(n+tangent*offset.y+cross(tangent,n)*offset.x);
+          micro=clamp(detail.a*(kind==6?.91:kind==8?.42:.72),.16,.85);
         }
         float light = (.48+.28*n.y+.14*max(0.,-n.x))*(.36+.82*openSky);
         float direct = sunExposure(n);
@@ -228,7 +333,7 @@ export async function station(renderer, invalidate) {
           col*=.54+.46*smoothstep(.0,.44,p.y);
         }
         if(kind==6){
-          vec3 grainColor = texture2D(oak,vec2(p.z*.66,(p.y+across)*1.8)).rgb;
+          vec3 grainColor = texture2D(oak,woodUV).rgb;
           col *= .25+grainColor*vec3(3.,4.,5.);
         }
         if(kind==7) col *= .31+texture2D(iron,uv*.86).rgb*vec3(2.84,2.4,3.5);
@@ -237,25 +342,55 @@ export async function station(renderer, invalidate) {
         vec3 delta = lamp-vec3(across,p.y,-p.z);
         float falloff = lamps[idx]/(.18+dot(delta,delta)*3.);
         vec3 warm = vec3(1.,.58,.26);
+        // Cycles diffuse receivers run south to north in four atlas strips.
+        float strip=0.;
+        float u=(across+1.7)/4.6;
+        if(p.y>2.19){strip=3.;u=1.-u;}
+        else if(across>1.92 && kind!=5){strip=1.;u=p.y/3.;}
+        else if(across< -1.65 && kind!=5){strip=2.;u=1.-p.y*.5;}
+        vec2 lightUV=vec2((strip+clamp(u,.005,.995))*.25,clamp(.5-p.z/42.,.001,.999));
+        vec3 diffuse=texture2D(daylight,lightUV).rgb*1.414214;
+        vec3 gas=texture2D(fixtures,lightUV).rgb*1.414214;
+        float reference=strip==0.?.56:(strip==3.?.19:.39);
+        float coverage=1.-smoothstep(20.,21.5,abs(p.z));
+        coverage*=1.-smoothstep(3.,4.,abs(across));
+        if(kind!=5 && strip==0.) coverage*=.28;
+        col *= mix(vec3(1.),clamp(mix(vec3(dot(diffuse,vec3(.3,.55,.15))),diffuse,.63)/reference,.14,1.65),coverage*.85);
+        col += gas*lamps[idx]*coverage*(s.rgb/255.+.06)*.81;
         col *= .62+.38*smoothstep(0.,.35,p.y+max(n.y,0.));
-        col += warm*falloff*(.07+.28*max(dot(n,normalize(delta*vec3(1,1,-1))),0.));
+        col += warm*falloff*(.035+.16*max(dot(n,normalize(delta*vec3(1,1,-1))),0.));
         float fresnel = pow(1.-clamp(dot(n,v),0.,1.),3.);
         vec3 mist = mix(vec3(.565,.694,.78),vec3(.961,.922,.851),pow(max(0.,dot(-v,sun)),7.));
         col += vec3(.06,.085,.12)*skylight*(.36+fresnel)*(1.+roughness)+warm*spec*.36*direct;
         if(kind==7 || kind==8 || kind==6){
-          vec3 gleam=mix(vec3(.13,.21,.32),vec3(.94,.68,.44),pow(max(0.,-ray.z),8.));
+          vec3 gleam=environmentLight(ray,micro*6.);
+          // GGX specular distribution with Schlick Fresnel and Smith masking.
+          vec3 h=normalize(v+sun);
+          float nh=max(dot(n,h),0.),nl=max(dot(n,sun),0.),nv=max(dot(n,v),.001);
+          float a2=pow(micro,4.);
+          float D=a2/(3.141593*pow(nh*nh*(a2-1.)+1.,2.));
+          float k=pow(micro+1.,2.)*.125;
+          float G=nl/(nl*(1.-k)+k)*nv/(nv*(1.-k)+k);
+          vec3 F0=kind==8?s.rgb/255.:vec3(.04);
+          vec3 F=F0+(1.-F0)*pow(1.-clamp(dot(h,v),0.,1.),5.);
+          vec3 highlight=direct*D*F*G/(4.*nv);
+          col+=sqrt(highlight/(1.+highlight))*vec3(.74,.67,.54);
+          col += gleam*vec3(.85,.91,1.)*(kind==8?.56:(kind==6?.07:.21))*(.4+openSky*.6);
           vec4 captured=filmed(ray,kind==8?1.5:3.2);
           col += captured.rgb*captured.a*(.12+fresnel*.42)*(kind==6?.3:1.)*openSky;
           col += gleam*(.12+fresnel*.8)*skylight*openSky*(kind==8?1.7:.72);
           col += warm*falloff*pow(max(0.,dot(ray,normalize(delta*vec3(1,1,-1)))),24.);
         }
         if(kind==1) col=mix(vec3(.36,.44,.55),mist,.46)+roughness*.14;
-        if(kind==2) col=(across<0. || lamps[idx]>.5)?vec3(1.,.91,.73):vec3(.11,.12,.14);
+        if(kind==2){
+          float core=exp(-abs(p.y-1.21)*18.)*(1.-fresnel);
+          vec3 shade=mix(vec3(1.07,.62,.29),vec3(1.58,1.37,1.04),core);
+          col=across<0.?vec3(1.48,1.22,.84):mix(vec3(.11,.12,.14),shade*(1.+roughness*.28),lamps[idx]);
+        }
         if(kind==3 || kind==1){
-          vec2 pano=vec2(.5+atan(ray.x,-ray.z)/6.283185,.5+asin(clamp(ray.y,-1.,1.))/3.141593);
-          vec2 sampleUV=pano+roughness*.003;
-          vec3 reflectedGlass=mix(texture2D(environment,sampleUV).rgb,
-                                  texture2D(nextEnvironment,sampleUV).rgb,blend);
+          float film=noiseAt(uv*.12)+.35*noiseAt(uv*vec2(.045,.6));
+          vec3 reflectedGlass=environmentLight(normalize(ray+vec3(.006,.009,0.)*film),kind==3?1.1+film*.7:1.55);
+          reflectedGlass*=.94+film*.14;
           vec4 captured=filmed(ray,1.4);
           reflectedGlass=mix(reflectedGlass,captured.rgb,.68*captured.a);
           if(kind==3) col=vec3(.018,.031,.048)+reflectedGlass*(.58+.42*fresnel);
@@ -271,7 +406,7 @@ export async function station(renderer, invalidate) {
           col *= .24+.82*openSky;
         }
         vec3 solarColor=mix(vec3(1.,.61,.33),vec3(1.,.92,.76),day);
-        col *= mix(vec3(.81,.87,.94),vec3(1.46,1.35,1.21),day);
+        col *= mix(vec3(.85,.86,.89),vec3(1.46,1.35,1.21),day);
         col += solarColor*direct*max(0.,dot(n,sun))*(s.rgb/255.+.12)*(.68+day*.48);
         mist=mix(mist,vec3(.71,.81,.9),day*.86);
         float density = (.018+.043*exp(-abs(p.y)*1.8))*(1.-day*.55);
@@ -357,6 +492,7 @@ export async function station(renderer, invalidate) {
     plume.add(puff);
   }
   scene.add(plume);
+  const renderFinished = finishPass(renderer);
   const reflectedCamera = new T.PerspectiveCamera();
   function setDay(day) {
     uniforms.day.value = day;
@@ -390,6 +526,7 @@ export async function station(renderer, invalidate) {
     before ??= after;
     after ??= before;
     if (before === undefined) return;
+    uniforms.centers.value.set(stops[before], stops[after]);
     uniforms.environment.value = captures.get(before);
     uniforms.nextEnvironment.value = captures.get(after);
     uniforms.blend.value = before === after ? 0 : T.MathUtils.smoothstep(y, stops[before], stops[after]);
@@ -422,7 +559,7 @@ export async function station(renderer, invalidate) {
     renderer.setRenderTarget(null);
     uniforms.reflected.value = false;
     uniforms.reflection.value = mirror.texture;
-    renderer.render(scene, camera);
+    renderFinished(scene, camera, uniforms.size.value);
   }
   return { draw, setDay, lamps: uniforms.lamps.value };
 }

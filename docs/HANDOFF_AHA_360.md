@@ -4,13 +4,15 @@ Actualización del 22/12/2026. La ruta /explorar-aha abre el paseo en primera pe
 
 - El archivo aha-walk.js controla el movimiento, las colisiones aproximadas en el andén y las acciones. La escala estimada es 1,65 m por unidad y la cámara está a 1,64 m. La vista inicial mira al norte desde el lado de la vía junto al reloj.
 - aha-station.js dibuja la geometría, los reflejos, la niebla, el vapor y las luces. Los materiales se aproximan con shaders. El silbato es sintético. No hay simulación de tren ni acceso a interiores.
-- Para reproducir la malla, ejecutar desde la raíz en WSL el mismo Blender y scene.blend del apartado 3 con -P scripts/export_aha_walk.py. El script lee las mallas base y escribe public/recon360/aha-tour/station.bin.gz. No guarda cambios en Blender.
+- Para reproducir la malla, ejecutar desde la raíz en WSL el mismo Blender y scene.blend del apartado 3 con -P scripts/export_aha_walk.py. El script subdivide los perfiles circulares y aplica biseles y normales ponderadas sobre una copia en memoria. Escribe station.bin.gz (AHA2 con diferencias por atributo) y normals.bin.gz. No guarda cambios en Blender.
 - El botón 360° Cycles abre la parada más próxima por longitud. Las panorámicas originales conservan la altura de cámara anterior. Pasear vuelve al mismo tramo. El cambio de modo reinicia los faroles y la orientación.
 - Comprobado en Chrome a 1280 × 720, con controles de escritorio y emulación táctil. Verificados los bancos, los faroles, la activación del silbato, el cambio de modo y las ocho paradas. Pendiente probar en teléfono físico.
 
 ## Iluminación del paseo
 
-El control Luz mueve el sol del amanecer al mediodía. El visor recalcula el mapa de sombras al mover el sol. Los cristales interpolan vistas JPEG del recorrido, con orientación de reflejo aproximada. No son capturas HDR. El vapor y las piezas adicionales de la locomotora solo se muestran en el paseo.
+El control Luz mueve el sol del amanecer al mediodía. El visor recalcula el mapa de sombras al mover el sol. Los cristales, la madera y los metales interpolan capturas HDR locales con corrección de paralaje. El pase final añade oclusión de contacto y halos. El vapor y las piezas adicionales de la locomotora solo se muestran en el paseo.
+
+Para reproducir la iluminación, abrir el Blender indicado en el apartado 3 con la escena original y `-P scripts/bake_aha_cycles.py`. Renderiza ocho capturas lineales en `~/.cache/riui-aha` y calcula en Cycles dos mapas de luz difusa con 64 muestras y diez rebotes. Se puede seleccionar `AHA_PASS=hdr` o `AHA_PASS=bake`. Después ejecutar `python scripts/filter_aha_probes.py` con numpy y opencv-python en la misma máquina o pasar el directorio de las capturas como argumento. Cada archivo probe contiene diez niveles de rugosidad filtrados con GGX. Los mapas day y gas se proyectan sobre cuatro franjas que aproximan suelo, fachada, tren y techo. Los detalles añadidos en el exportador web no forman parte de la captura de Blender. Cada farol modula la franja más cercana del mapa compartido. El sombreado local complementa la luz precalculada.
 
 La captura de origen es `seed/showcase/refs/video360.mp4`, un barrido horizontal de 120 fotogramas. Ejecutar `python scripts/bake_aha_radiance.py /home/del_rio/aha-data/video360/pi3x64/cameras.json` con numpy y opencv-python para regenerar `sweep.bin.gz`. Se integran 64 vistas calibradas en una banda direccional SDR para los reflejos. El cielo y la niebla usan los tonos del percentil 95 hacia ambos extremos. Las superficies ocultas mantienen materiales aproximados.
 

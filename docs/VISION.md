@@ -107,4 +107,4 @@ La guía presenta el corto sobre fondo oscuro y conserva la posición de reprodu
 
 ### Exploración de El Andén
 
-El visor independiente de AHA-3D permite comprobar distancias y encuadres caminando por la escena local. Conserva las ocho vistas de Cycles como referencia de iluminación. El control de luz permite estudiar el mismo encuadre desde el amanecer hasta el mediodía. El paseo estima la escala a partir del mobiliario y aproxima los materiales en tiempo real. No modifica la escena de producción ni inicia generaciones.
+El visor independiente de AHA-3D permite comprobar distancias y encuadres caminando por la escena local. Conserva las ocho vistas de Cycles como referencia de iluminación. El control de luz permite estudiar el mismo encuadre desde el amanecer hasta el mediodía. El paseo estima la escala a partir del mobiliario y combina la luz difusa de Cycles con reflejos HDR y materiales de rugosidad variable en tiempo real. No modifica la escena de producción ni inicia generaciones.
