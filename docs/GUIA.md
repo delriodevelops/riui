@@ -67,6 +67,17 @@ La [síntesis de investigación](../docs/research/integration/docs/RESEARCH_SYNT
 
 En la prueba larga de EL ANDÉN cambiaban la escala, la posición del tren y el lado de la maleta. Un fotograma de inicio ayudó a fijarlos. En HANAMI, un clip corto con varios cortes y buenas referencias dio más ritmo y actuación que animar cada plano por separado. [Biblia de producción](../docs/PRODUCTION_BIBLE.md).
 
+### Dirigir una toma en 3D por conversación
+
+El asistente crea y edita la puesta en escena 3D sin pedir coordenadas. Se le puede decir «coloca a Elena bajo el reloj, que espere dos segundos y camine hasta la puerta; Tomás baja del tren cuando ella llega».
+
+- **Cualquier material de Recursos sirve de base:** una foto o un fotograma (`plate`), una panorámica equirectangular (`panorama`), un barrido de 360° (`sweep`), una escena con geometría (`scene`) o el andén detallado de AHA (`station`).
+- **Personajes y objetos** son cápsulas y cajas con tiempos propios. Cada cápsula se referencia en el prompt con su `@imageN`, y un cambio en un personaje conserva el recorrido de los demás y la cámara.
+- **Un plano continuo o varios:** se dirige una toma por plano; para una secuencia se encadenan las posiciones finales de la anterior.
+- **«Sácame el MP4»** renderiza en local el bloqueo en color y el mapa de profundidad, los guarda en **Recursos** y deja el color adjunto como `@video1` del plano. No gasta créditos.
+
+El render es honesto: una panorámica o una placa son fondos sin paralaje real; la profundidad cubre solo la geometría modelada; y una reconstrucción geométrica de verdad requiere AHA-3D conectado ([`docs/AHA3D_INTEGRATION.md`](AHA3D_INTEGRATION.md)). El andén de EL ANDÉN sí usa la malla detallada de AHA.
+
 ### El motor de prompts
 
 `src/lib/prompting/` tiene un compilador por skill. Cada modelo recibe el prompt con la estructura que le funciona:

@@ -320,9 +320,11 @@ function validateStructure(before: WorkspaceState, state: WorkspaceState, tool: 
 
 function riskReasons(action: Pick<AssistantAction, "tool" | "changes" | "impact" | "checks">, before: WorkspaceState, after: WorkspaceState): string[] {
   const reasons: string[] = [];
-  // The user explicitly asks the assistant to build a whole scene from a brief:
-  // it is free (no generation), fully audited and applied in one routine step.
-  if (action.tool === "create_walkthrough_scene") return reasons;
+  // The user explicitly asks the assistant to build a whole scene from a brief
+  // or to direct the staging of an existing one: it is free (no generation),
+  // fully audited, reversible and applied in one routine step so the assistant
+  // can render the motion reference the user asked for in the same turn.
+  if (action.tool === "create_walkthrough_scene" || action.tool === "direct_motion") return reasons;
   if (action.tool === "update_script") reasons.push("Reemplaza el guion completo.");
   if (action.tool === "promote_resource") reasons.push("Quita el recurso original y lo convierte en otra entidad.");
   if (action.changes.some((change) => change.operation === "delete")) reasons.push("Elimina datos existentes.");
