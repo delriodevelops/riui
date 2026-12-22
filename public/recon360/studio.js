@@ -468,14 +468,107 @@ function renderCast() {
     button.type = "button";
     button.className = "actor";
     button.setAttribute("aria-pressed", String(actor.id === state.selectedId));
-    button.innerHTML = `<i style="background:${actor.color};color:${actor.color}"></i><span>${escapeHtml(actor.name)}</span><small>${actor.keys.length} marcas</small>`;
+    button.innerHTML = `<i style="background:${actor.color};color:${actor.color}"></i><span>${escapeHtml(actor.name)}</span><small>${actor.keys.length} momento${actor.keys.length === 1 ? "" : "s"}</small>`;
     button.onclick = () => {
       state.selectedId = actor.id;
       renderCast();
-      addMsg("system", `Seleccionado: ${actor.name}.`);
     };
     castEl.append(button);
   }
+  renderActorStrip();
+}
+
+/** Plain-language view of the selected character's keyframes. */
+function renderActorStrip() {
+  const actor = selected();
+  const strip = $("actor-strip");
+  if (!actor) {
+    strip.hidden = true;
+    return;
+  }
+  strip.hidden = false;
+  $("strip-dot").style.background = actor.color;
+  $("strip-name").textContent = actor.name;
+  $("strip-count").textContent = `${actor.keys.length} momento${actor.keys.length === 1 ? "" : "s"}`;
+  $("strip-delete").disabled = actor.keys.length <= 1;
+  commandEl.placeholder = `${actor.name}: espera 2 segundos, camina al reloj…`;
+  const box = $("strip-keys");
+  box.innerHTML = "";
+  actor.keys.forEach((key, index) => {
+    const previous = actor.keys[index - 1];
+    const same = previous && JSON.stringify(previous.positionM) === JSON.stringify(key.positionM);
+    const label = index === 0 ? "inicio" : same ? "espera" : "movimiento";
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "key-chip";
+    chip.textContent = `${key.atS.toFixed(1)}s · ${label}`;
+    chip.title = `Ir al segundo ${key.atS.toFixed(1)}`;
+    chip.onclick = () => {
+      state.time = clamp(key.atS, 0, state.duration);
+      updateClock();
+    };
+    box.append(chip);
+  });
+}
+
+const QUICK_ACTIONS = [
+  ["Espera", "espera 2 segundos"],
+  ["Camina", "camina a "],
+  ["Corre", "corre a "],
+  ["Saluda", "saluda a "],
+  ["Golpea", "da un puñetazo a "],
+  ["Mira", "mira a "],
+  ["Aquí", "aquí"],
+  ["Borra", "borra lo último"],
+];
+
+function renderQuickActions() {
+  const box = $("quick-actions");
+  for (const [label, text] of QUICK_ACTIONS) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.onclick = () => {
+      commandEl.value = text;
+      commandEl.focus();
+    };
+    box.append(button);
+  }
+}
+
+function renderCameraBar() {
+  for (const button of document.querySelectorAll("#camera-bar button")) {
+    button.setAttribute("aria-pressed", String(button.dataset.mode === state.cameraMode));
+  }
+}
+
+function showOnboarding() {
+  try {
+    if (localStorage.getItem("riui.studio.onboarded") === "1") return;
+  } catch {}
+  const card = document.createElement("div");
+  card.className = "msg studio onboard";
+  card.innerHTML = `<b>Dirige como en un rodaje</b>
+    <ol>
+      <li>Elige a quién en el reparto, a la izquierda.</li>
+      <li>Escribe o di qué hace: «Elena espera 2 segundos y camina al reloj».</li>
+      <li>La cámara está arriba: <b>Toma</b> es la del plano, <b>Seguir</b> va con un personaje y <b>Libre</b> es tu vista.</li>
+      <li>Cuando esté: <b>Haz la animación</b>.</li>
+    </ol>
+    <div class="row"><button type="button" id="onboard-try" class="primary">Probar un ejemplo</button><button type="button" id="onboard-ok">Entendido</button></div>`;
+  logEl.append(card);
+  logEl.scrollTop = logEl.scrollHeight;
+  const dismiss = () => {
+    try {
+      localStorage.setItem("riui.studio.onboarded", "1");
+    } catch {}
+    card.remove();
+  };
+  card.querySelector("#onboard-ok").onclick = dismiss;
+  card.querySelector("#onboard-try").onclick = () => {
+    dismiss();
+    runCommand("Elena espera 2 segundos y camina al reloj");
+  };
 }
 
 function rebuildLanes() {
@@ -508,6 +601,7 @@ function updateClock() {
     const ratio = clamp(state.time / Math.max(0.1, state.duration), 0, 1);
     playhead.style.left = `${70 + Math.max(0, lanesEl.clientWidth - 70) * ratio}px`;
   }
+  renderCameraBar();
 }
 
 function toast(text) {
@@ -991,20 +1085,32 @@ function runCommand(raw) {
   }
   addMsg("user", value);
   const before = snapshot();
-  let reply = "";
-  try {
-    reply = dispatch(value);
-  } catch (error) {
-    addMsg("error", error.message);
+  const replies = [];
+  let fallback = false;
+  for (const part of splitCommands(value)) {
+    try {
+      const reply = dispatch(part);
+      if (/^No te he entendido/.test(reply)) fallback = true;
+      else if (reply) replies.push(reply);
+    } catch (error) {
+      addMsg("error", error.message);
+    }
   }
-  const fallback = /^No te he entendido/.test(reply);
-  if (reply && !fallback) addMsg("studio", reply);
+  for (const reply of replies) addMsg("studio", reply);
   commit(before);
   commandEl.value = "";
   renderCast();
   rebuildLanes();
   updateClock();
-  if (fallback) void assistantFallback(value, reply);
+  if (fallback) void assistantFallback(value, "No te he entendido. Prueba con una orden más concreta o reformúlala.");
+}
+
+/** «Elena espera y camina al reloj»: each clause keeps the selected actor. */
+function splitCommands(value) {
+  return value
+    .split(/\s*(?:,\s*|\s+y\s+|\s+luego\s+|\s+despues\s+)\s*/i)
+    .map((part) => part.trim())
+    .filter(Boolean);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1396,6 +1502,25 @@ $("help-toggle").addEventListener("click", () => {
 });
 $("undo").addEventListener("click", undo);
 $("redo").addEventListener("click", redo);
+for (const button of document.querySelectorAll("#camera-bar button")) {
+  button.addEventListener("click", () => {
+    const mode = button.dataset.mode;
+    if (mode === "shot" && !state.cameraKeys.length) return toast("Este plano no tiene recorrido de cámara guardado.");
+    if (mode === "follow" && !selected()) return toast("Elige antes un personaje del reparto.");
+    state.cameraMode = mode;
+    updateClock();
+  });
+}
+$("strip-delete").addEventListener("click", () => {
+  const actor = selected();
+  if (!actor || actor.keys.length <= 1) return;
+  const before = snapshot();
+  actor.keys.pop();
+  if (commit(before)) addMsg("studio", `He quitado el último momento de ${actor.name}.`);
+  renderCast();
+  rebuildLanes();
+  updateClock();
+});
 
 function resize() {
   if (!renderer) return;
@@ -1438,7 +1563,9 @@ async function boot() {
     rebuildLanes();
     updateClock();
     state.ready = true;
-    addMsg("studio", `Andén listo. <b>${escapeHtml(selected()?.name ?? "Reparto")}</b> seleccionado. Habla o escribe la primera orden.`);
+    addMsg("studio", `Andén listo. <b>${escapeHtml(selected()?.name ?? "Reparto")}</b> seleccionado. Escribe qué hace o toca el mapa.`);
+    renderQuickActions();
+    showOnboarding();
     requestAnimationFrame(frame);
   } catch (error) {
     console.error(error);

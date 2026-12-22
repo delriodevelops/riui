@@ -109,6 +109,11 @@
       position: fixed; right: 18px; top: 72px; bottom: 190px; width: min(360px, calc(100vw - 36px));
       display: flex; flex-direction: column; overflow: hidden; background: var(--bg);
     }
+    #camera-bar { display: flex; align-items: center; gap: 3px; padding: 8px 10px; border-bottom: 1px solid var(--line); flex: none; }
+    #camera-bar .bar-label { font: 10px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-right: auto; }
+    #camera-bar button { border: 1px solid transparent; background: transparent; border-radius: 999px; padding: 5px 10px; font-size: 12px; color: var(--muted); transition: background var(--t) var(--ease); }
+    #camera-bar button:hover { background: var(--hover); color: var(--text); }
+    #camera-bar button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-ink); font-weight: 600; }
     #log { flex: 1; overflow: auto; padding: 14px 14px 4px; display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; }
     .msg { max-width: 94%; border-radius: var(--r-m); padding: 8px 11px; font-size: 13px; white-space: pre-wrap; }
     .msg.user { align-self: flex-end; background: var(--primary); color: var(--on-primary); border-bottom-right-radius: 4px; font-weight: 500; }
@@ -116,6 +121,25 @@
     .msg.studio b { color: var(--accent-ink); font-weight: 600; }
     .msg.system { align-self: center; color: var(--muted); font-size: 11.5px; text-align: center; max-width: 100%; }
     .msg.error { align-self: flex-start; background: var(--err-bg); border: 1px solid var(--err-line); color: var(--err-ink); }
+    #actor-strip { border-top: 1px solid var(--line); padding: 8px 10px; display: grid; gap: 6px; flex: none; }
+    #actor-strip[hidden] { display: none; }
+    .strip-head { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+    .strip-head i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+    .strip-head b { font-weight: 600; }
+    .strip-head span { color: var(--muted); font: 10px var(--font-mono); margin-left: auto; }
+    #strip-delete { border: 1px solid var(--line); background: var(--bg); border-radius: 6px; width: 22px; height: 20px; line-height: 1; color: var(--muted); }
+    #strip-delete:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+    #strip-delete:disabled { opacity: .35; cursor: not-allowed; }
+    .strip-keys { display: flex; flex-wrap: wrap; gap: 4px; max-height: 46px; overflow: auto; scrollbar-width: thin; padding-bottom: 2px; }
+    .key-chip { border: 1px solid var(--line); background: var(--subtle); border-radius: 999px; padding: 3px 8px; font: 10px var(--font-mono); color: var(--muted); white-space: nowrap; }
+    .key-chip:hover { border-color: var(--line-strong); color: var(--text); background: var(--bg); }
+    #quick-actions { display: flex; gap: 5px; flex-wrap: wrap; padding: 0 10px 8px; flex: none; }
+    #quick-actions button { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 4px 9px; font-size: 11.5px; color: var(--muted); transition: background var(--t) var(--ease); }
+    #quick-actions button:hover { background: var(--hover); color: var(--text); border-color: var(--line-strong); }
+    .onboard ol { margin: 6px 0 9px; padding-left: 18px; display: grid; gap: 4px; }
+    .onboard .row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .onboard button { border: 1px solid var(--line-strong); background: var(--bg); border-radius: 999px; padding: 5px 11px; font-size: 12px; }
+    .onboard button.primary { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
     #interim { padding: 0 14px 6px; color: var(--accent-ink); font-size: 12px; min-height: 16px; font-style: italic; }
     form#say { display: grid; grid-template-columns: 1fr 38px 38px; gap: 7px; padding: 10px; border-top: 1px solid var(--line); background: var(--bg); }
     #command {
@@ -224,14 +248,14 @@
   <div id="cast" aria-label="Reparto de la escena"><span class="cast-title">Reparto</span></div>
 
   <div id="help" class="glass">
-    <h3>Habla o escribe</h3>
-    <p>El andén ya está en 3D. Puedes dirigir a los personajes y a la cámara como en un rodaje.</p>
+    <h3>Cómo funciona</h3>
+    <p><b>Momentos.</b> Cada personaje tiene una línea de tiempo con momentos: «0 s aquí», «2 s espera», «4 s camina a la puerta». Cuando hablas se añaden momentos. Los ves en la tira bajo el chat.</p>
+    <p><b>Cámara.</b> Son tres modos, arriba del chat: <b>Toma</b> es el recorrido guardado del plano; <b>Seguir</b> acompaña al personaje elegido; <b>Libre</b> es tu vista para mirar alrededor.</p>
+    <p><b>Acciones.</b> «Saluda», «golpea» o «mira a Tomás» mueven al personaje y además se escriben en la acción del plano, para que el modelo sepa qué interpreta.</p>
     <ul>
-      <li><code>Elena ve al reloj</code> · <code>Tomás camina a la puerta</code></li>
-      <li><code>Elena espera 2 segundos</code> · <code>maleta aquí</code></li>
+      <li><code>Elena camina al reloj</code> · <code>Tomás espera 2 segundos</code></li>
+      <li><code>Elena da un puñetazo a Tomás</code> · <code>maleta aquí</code></li>
       <li><code>cámara sigue a Elena</code> · <code>primer plano de Tomás</code></li>
-      <li><code>cámara general</code> · <code>cámara lateral</code></li>
-      <li><code>Elena más rápido</code> · <code>borra lo último</code></li>
       <li><code>reproduce</code> · <code>pausa</code> · <code>a los 8 segundos</code></li>
       <li><code>deshaz</code> · <code>rehaz</code> · <code>descarta el borrador</code></li>
       <li><code>haz la animación</code> · guarda y renderiza el MP4</li>
@@ -240,7 +264,18 @@
   </div>
 
   <aside id="console" class="glass" aria-label="Consola de dirección">
+    <div id="camera-bar" role="group" aria-label="Modo de cámara">
+      <span class="bar-label">Cámara</span>
+      <button type="button" data-mode="shot" aria-pressed="false" title="El recorrido de cámara guardado en el plano">Toma</button>
+      <button type="button" data-mode="follow" aria-pressed="false" title="La cámara acompaña al personaje elegido">Seguir</button>
+      <button type="button" data-mode="orbit" aria-pressed="false" title="Tú miras alrededor; arrastra y usa la rueda">Libre</button>
+    </div>
     <div id="log" aria-live="polite"></div>
+    <div id="actor-strip" hidden>
+      <div class="strip-head"><i id="strip-dot"></i><b id="strip-name"></b><span id="strip-count"></span><button id="strip-delete" type="button" title="Borrar el último momento" aria-label="Borrar el último momento">−</button></div>
+      <div id="strip-keys" class="strip-keys"></div>
+    </div>
+    <div id="quick-actions" aria-label="Acciones rápidas"></div>
     <div id="interim" aria-hidden="true"></div>
     <form id="say" autocomplete="off">
       <input id="command" aria-label="Orden para el estudio" placeholder="Elena espera 2 segundos y va al reloj…" />
