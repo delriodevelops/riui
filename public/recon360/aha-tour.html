@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es">
 <head>
-<meta charset="utf-8" />
+<link rel="icon" href="data:,"><meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
 <title>El Andén · recorrido 360° · AHA-3D</title>
 <style>
@@ -72,13 +72,16 @@
     #brand { top: 14px; left: 14px; }
     #enter { top: 48%; }
   }
+ #walk{position:fixed;right:146px;top:18px;z-index:6;color:white;background:var(--bg);padding:8px 13px;border-radius:20px;font-size:13px;text-decoration:none}
+ @media(max-width:700px){#brand span{display:none} #walk{right:136px;top:14px} #brand strong{font-size:14px}}
+ @media(max-height:560px){#hint,.dot span{display:none} #nav{bottom:8px;padding:7px 12px}}
 </style>
 </head>
 <body>
 <canvas id="scene" aria-label="Vista panorámica 360° de El Andén"></canvas>
 
 <div id="brand" class="hud"><strong>El Andén</strong><span>Recorrido 360° · renders Cycles de AHA-3D</span></div>
-<button id="reset" type="button">Reiniciar vista</button>
+<a id="walk" href="aha-walk.html">Pasear</a><button id="reset" type="button">Reiniciar vista</button>
 
 <div id="hint" class="hud">
   <span>Arrastra para <b>mirar</b></span>
@@ -228,6 +231,13 @@ function loadTexture(node, onReady) {
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
   cache.set(node.id, tex);
+  for(const [id, old] of cache){
+    if(cache.size<=3) break;
+    if(old!==domeMaterial.map && old!==tex){
+      old.dispose();
+      cache.delete(id);
+    }
+  }
 }
 
 function preloadNeighbours(i) {
@@ -243,6 +253,7 @@ function preloadNeighbours(i) {
 function updateChrome() {
   const n = NODES[state.index];
   stopCount.textContent = `Parada ${state.index + 1} de ${NODES.length}`;
+  document.getElementById('walk').href = 'aha-walk.html#'+state.index;
   stopName.textContent = n.label;
   prevBtn.disabled = state.index === 0;
   nextBtn.disabled = state.index === NODES.length - 1;
@@ -272,12 +283,13 @@ function goTo(index, opts = {}) {
     const node = NODES[index];
     loadTexture(node, (tex) => {
       if (token !== navToken) return;
+      dirty=true;
       domeMaterial.map = tex;
       domeMaterial.needsUpdate = true;
       state.index = index;
       // Going forward: face north (or the stop's own view, e.g. the locomotive to the left).
       // Going back: turn around and face south.
-      if (!firstLoad) state.targetYaw = opts.yaw !== undefined ? opts.yaw : (opts.back ? Math.PI : (node.look || 0));
+      state.targetYaw = opts.yaw !== undefined ? opts.yaw : (opts.back ? Math.PI : (node.look || 0));
       state.yaw = state.targetYaw;
       state.targetPitch = 0;
       state.pitch = 0;
@@ -302,7 +314,7 @@ function goTo(index, opts = {}) {
     return;
   }
   fadeEl.classList.add('on');
-  setTimeout(apply, 300);
+  apply();
 }
 
 function resetView() {
@@ -388,9 +400,12 @@ window.addEventListener('blur', () => keys.clear());
 // ---------------------------------------------------------------------------
 // Loop
 // ---------------------------------------------------------------------------
-const clock = new THREE.Clock();
+let lastFrame = performance.now();
+let dirty = true;
 function frame() {
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const now = performance.now();
+  const dt = Math.min((now-lastFrame)/1000, 0.05);
+  lastFrame = now;
   // Keyboard turning (A/D or left/right arrows)
   const turn = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
   if (turn !== 0) state.targetYaw += turn * dt * 1.5;
@@ -406,7 +421,10 @@ function frame() {
   camera.fov = state.fov;
   camera.updateProjectionMatrix();
 
-  renderer.render(scene, camera);
+  if (dirty || turn || Math.abs(state.yaw-state.targetYaw)+Math.abs(state.pitch-state.targetPitch)+Math.abs(state.fov-state.targetFov) > .00001) {
+    renderer.render(scene,camera);
+    dirty=false;
+  }
   requestAnimationFrame(frame);
 }
 
@@ -415,13 +433,14 @@ function resize() {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   renderer.setSize(w, h, false);
+  dirty=true;
 }
 window.addEventListener('resize', resize);
 resize();
 // Small hook for automated checks (must exist before the first panorama callback can fire).
 window.__tour = { state, get ready() { return state.ready; }, goTo, step };
 updateChrome();
-goTo(0);
+goTo(parseInt(location.hash.slice(1))||0);
 frame();
 </script>
 </body>

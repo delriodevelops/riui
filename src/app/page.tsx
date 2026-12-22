@@ -98,7 +98,7 @@ export default function Home() {
       title="Proyectos"
       actions={
         <>
-          <Link href="/explorar-aha" className="btn btn--sm"><Icon name="sparkle" size={14} /> AHA-3D 360°</Link>
+          <Link href="/explorar-aha" className="btn btn--sm"><Icon name="sparkle" size={14} /> Pasear en AHA-3D</Link>
           <Link href="/explorar-3dgs" className="btn btn--sm"><Icon name="cube" size={14} /> 3DGS</Link>
           <Link href="/explorar" className="btn btn--sm"><Icon name="cube" size={14} /> Maqueta 3D</Link>
           <Link href="/guia" className="btn btn--sm"><Icon name="script" size={14} /> Guía interactiva</Link>

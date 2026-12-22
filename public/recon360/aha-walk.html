@@ -1,0 +1,170 @@
+﻿<!doctype html>
+<html lang="es">
+  <link rel="icon" href="data:," /><meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>El Andén · Paseo</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #34495e;
+      color: white;
+      font:
+        14px "Segoe UI",
+        sans-serif;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100dvh;
+      touch-action: none;
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    header,
+    footer,
+    #tools {
+      position: fixed;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    header {
+      left: 18px;
+      top: 16px;
+      text-shadow: 0 2px 6px #000;
+      display: grid;
+      gap: 2px;
+    }
+    strong {
+      font-size: 20px;
+    }
+    small {
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      font-size: 10px;
+    }
+    #tools {
+      right: 16px;
+      top: 16px;
+    }
+    button,
+    a,
+    footer,
+    #message {
+      border: 1px solid #ffffff40;
+      background: #101721df;
+      color: white;
+      border-radius: 22px;
+      padding: 10px 15px;
+      font: inherit;
+      text-decoration: none;
+    }
+    button,
+    a {
+      cursor: pointer;
+    }
+    button:hover,
+    a:hover {
+      background: #324457;
+    }
+    :focus-visible {
+      outline: 3px solid #ff93b2;
+    }
+    footer,
+    #message,
+    #action {
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      position: fixed;
+    }
+    footer {
+      bottom: 18px;
+      font-size: 13px;
+      gap: 16px;
+    }
+    #message {
+      top: 42%;
+      max-width: 90%;
+      white-space: normal;
+      text-align: center;
+    }
+    #action {
+      bottom: 78px;
+      background: white;
+      color: #121820;
+      font-weight: 600;
+    }
+    #pad {
+      display: none;
+      position: fixed;
+      bottom: 22px;
+      left: 22px;
+      width: 104px;
+      height: 104px;
+      border: 1px solid #fff8;
+      background: #10172170;
+      border-radius: 50%;
+      touch-action: none;
+    }
+    #pad i {
+      position: absolute;
+      inset: 30px;
+      border-radius: 50%;
+      background: #fffc;
+    }
+    @media (pointer: coarse), (max-width: 700px) {
+      #pad {
+        display: block;
+      }
+      footer {
+        display: none;
+      }
+      #action {
+        bottom: 142px;
+      }
+      #tools {
+        top: 10px;
+        right: 10px;
+        font-size: 12px;
+      }
+      button,
+      a {
+        padding: 9px;
+      }
+      header {
+        left: 10px;
+        top: 10px;
+      }
+      strong {
+        font-size: 16px;
+      }
+      small {
+        display: none;
+      }
+    }
+  </style>
+  <canvas
+    tabindex="0"
+    aria-label="Paseo por El Andén. Arrastra para mirar, usa WASD para caminar y E para interactuar."
+  ></canvas>
+  <header><strong>El Andén</strong><small>Paseo libre</small></header>
+  <div id="tools">
+    <button id="reset">Reiniciar</button><a id="tour" href="aha-tour.html">360° Cycles</a
+    ><a href="/" target="_top">Salir</a>
+  </div>
+  <footer>
+    <span>WASD · Caminar</span><span>Mayús · Correr</span><span>Arrastrar · Mirar</span
+    ><span>E · Interactuar</span>
+  </footer>
+  <div id="message" role="status">Preparando el andén…</div>
+  <button id="action" hidden></button>
+  <div id="pad" aria-label="Control táctil de movimiento"><i></i></div>
+  <script type="module" src="aha-walk.js"></script>
+</html>

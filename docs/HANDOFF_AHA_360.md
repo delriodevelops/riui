@@ -1,3 +1,15 @@
+# El Andén · paseo libre y referencia Cycles
+
+Actualización del 22/12/2026. La ruta /explorar-aha abre el paseo en primera persona. La decisión posterior de caminar e interactuar sustituye la limitación a ocho paradas del handoff histórico.
+
+- El archivo aha-walk.js controla el movimiento, las colisiones aproximadas en el andén y las acciones. La escala estimada es 1,65 m por unidad y la cámara está a 1,64 m. La vista inicial mira al norte desde el lado de la vía junto al reloj.
+- aha-station.js dibuja la geometría, los reflejos, la niebla, el vapor y las luces. Los materiales se aproximan con shaders. El silbato es sintético. No hay simulación de tren ni acceso a interiores.
+- Para reproducir la malla, ejecutar desde la raíz en WSL el mismo Blender y scene.blend del apartado 3 con -P scripts/export_aha_walk.py. El script lee las mallas base y escribe public/recon360/aha-tour/station.bin.gz. No guarda cambios en Blender.
+- El botón 360° Cycles abre la parada más próxima por longitud. Las panorámicas originales conservan la altura de cámara anterior. Pasear vuelve al mismo tramo. El cambio de modo reinicia los faroles y la orientación.
+- Comprobado en Chrome a 1280 × 720, con controles de escritorio y emulación táctil. Verificados los bancos, los faroles, la activación del silbato, el cambio de modo y las ocho paradas. Pendiente probar en teléfono físico.
+
+## Archivo histórico del recorrido 360°
+
 # Handoff · El Andén AHA-3D en recorrido 360° (Cycles)
 
 Fecha: 22/12/2026. Estado: **funcionando en local y subido a `main` (commit `eb598ff`); pendiente revisión visual del usuario y pulido opcional**.

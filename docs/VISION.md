@@ -104,3 +104,7 @@ Son los criterios de la prueba de Pryxon, que son también los del producto:
 La guía permite pasar de rostro, vestuario y ficha a la hoja de voz animada y a la escena. El material original funciona sin claves ni proyectos locales. Al cargar la demo aparecen accesos al editor. Proyectos se reserva para el trabajo diario.
 
 La guía presenta el corto sobre fondo oscuro y conserva la posición de reproducción durante la visita. Los accesos a la risa y al revelado llevan del instante de la película al control por fotogramas. El espacio de trabajo conserva su tema. Los controles compartidos adaptan los componentes de shadcn/ui a los tokens de RIUI y usan Lucide para los iconos de interfaz.
+
+### Exploración de El Andén
+
+El visor independiente de AHA-3D permite comprobar distancias y encuadres caminando por la escena local. Conserva las ocho vistas de Cycles como referencia de iluminación. El paseo estima la escala a partir del mobiliario y aproxima los materiales en tiempo real. No modifica la escena de producción ni inicia generaciones.
