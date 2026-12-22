@@ -11,11 +11,12 @@ import { BadRequest, getMedia, mediaPath, newId, now, saveMedia, updateProject }
 import { buildContext, compileShotVideo } from "@/lib/prompting";
 
 const run=promisify(execFile);
+// Keep this list identical to the studio's PALETTE: the live preview and the
+// exported MP4 must give a character the same capsule colour.
 const palette=[
  ["Red","#ef233c"],["Blue","#186bff"],["Green","#16bf65"],["Yellow","#ffdb24"],
  ["Violet","#893bfc"],["Orange","#ff7814"],["Cyan","#19dce8"],["Pink","#ff68b2"],
- ["Brown","#844323"],["Cream","#ffe8b0"],["Teal","#027772"],["Lime","#bcfd45"],
- ["Maroon","#80052b"],["Navy","#182558"],["White","#ffffff"],["Grey","#808080"]
+ ["Brown","#844323"],["Cream","#ffe8b0"],["Teal","#027772"],["Lime","#bcfd45"]
 ];
 async function backdrop(project:Project,shot:Shot,location:Asset,dir:string){
  const plan=shot.motion!;
@@ -88,8 +89,19 @@ function runExport(dir: string, options: DirectedRenderOptions) {
 export async function exportDirected(project:Project,shot:Shot,assets:Record<string,Asset>,fp:GuidanceFingerprint,settings:{fps:number;width:number;height:number;frames:number;kinds:("rgb"|"depth")[]},options:DirectedRenderOptions={}){
  const motion=shot.motion!,resolved=fp.resolved!,cam=resolved.camera!;
  const {width,height,fps,frames,kinds}=settings;
- const tracks=motion.tracks.map((t,i)=>{
-   const [label,color]=palette[i];
+ // Stable colour per asset, so a character keeps the same capsule colour in
+ // every shot of a sequence whatever order the tracks arrive in.
+ const taken=new Set<number>();
+ const colourFor=(assetId:string)=>{
+   let hash=0;
+   for(let i=0;i<assetId.length;i++)hash=(hash*31+assetId.charCodeAt(i))|0;
+   let index=Math.abs(hash)%palette.length;
+   while(taken.has(index))index=(index+1)%palette.length;
+   taken.add(index);
+   return palette[index];
+ };
+ const tracks=[...motion.tracks].sort((a,b)=>a.assetId.localeCompare(b.assetId)).map((t)=>{
+   const [label,color]=colourFor(t.assetId);
    return {...t,color,label:label+" "+t.shape};
  });
  const markers=tracks.filter(t=>t.shape!=="train").map(({assetId,label})=>({assetId,label}));
