@@ -201,6 +201,13 @@ window.addEventListener("keydown", (event) => {
     redo();
     return;
   }
+  if (event.code === "Escape") {
+    $("quote").hidden = true;
+    state.quote = null;
+    helpEl.classList.remove("show");
+    $("help-toggle").setAttribute("aria-expanded", "false");
+    return;
+  }
   if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)) {
     event.preventDefault();
     heldKeys.add(event.code);
@@ -369,14 +376,14 @@ function labelSprite(text, color) {
   canvas.height = 44;
   const ctx = canvas.getContext("2d");
   ctx.font = font;
-  ctx.fillStyle = "rgba(10,13,17,.78)";
+  ctx.fillStyle = "#ffffff";
   ctx.beginPath();
   ctx.roundRect(0, 0, canvas.width, canvas.height, 12);
   ctx.fill();
   ctx.strokeStyle = color;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 3;
   ctx.stroke();
-  ctx.fillStyle = "#f7f7f5";
+  ctx.fillStyle = "#121212";
   ctx.textBaseline = "middle";
   ctx.fillText(text, pad, canvas.height / 2 + 1);
   const texture = new T.CanvasTexture(canvas);
@@ -486,6 +493,9 @@ function rebuildLanes() {
     }
     lanesEl.append(row);
   }
+  const playhead = document.createElement("i");
+  playhead.id = "playhead";
+  lanesEl.append(playhead);
 }
 
 function updateClock() {
@@ -493,6 +503,11 @@ function updateClock() {
   scrubEl.value = String(state.time);
   playBtn.textContent = state.playing ? "❚❚" : "▶";
   playBtn.setAttribute("aria-label", state.playing ? "Pausar" : "Reproducir");
+  const playhead = document.getElementById("playhead");
+  if (playhead) {
+    const ratio = clamp(state.time / Math.max(0.1, state.duration), 0, 1);
+    playhead.style.left = `${70 + Math.max(0, lanesEl.clientWidth - 70) * ratio}px`;
+  }
 }
 
 function toast(text) {
