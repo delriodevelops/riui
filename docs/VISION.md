@@ -108,3 +108,9 @@ La guía presenta el corto sobre fondo oscuro y conserva la posición de reprodu
 ### Exploración de El Andén
 
 El visor independiente de AHA-3D permite comprobar distancias y encuadres caminando por la escena local. Conserva las ocho vistas de Cycles como referencia de iluminación. El control de luz permite estudiar el mismo encuadre desde el amanecer hasta el mediodía. El paseo estima la escala a partir del mobiliario y combina la luz difusa de Cycles con reflejos HDR y materiales de rugosidad variable en tiempo real. No modifica la escena de producción ni inicia generaciones.
+
+### Estudio 3D dirigido por conversación (idea de demo)
+
+Una capa de demostración sobre el explorador, no un sustituto del editor de tres zonas. El usuario entra en el Andén o en una escena generada, se mueve por el mapa y dirige por texto o voz: «Elena empieza aquí, espera dos segundos, camina hasta la puerta y le da un puñetazo a Tomás». El asistente coloca las cápsulas, ajusta posiciones, tiempos y cámara, y el visor enseña el resultado al instante. Cuando la dirección está lista, «haz la animación» renderiza la referencia de movimiento en MP4 (color y profundidad), se adjunta como `@video1` y Seedance genera el vídeo fotorrealista con el prompt compilado. La generación final sigue el principio de siempre: coste a la vista y confirmación explícita antes de gastar.
+
+Lo que ya existe: el mapa 3D de AHA, `direct_motion` con trayectorias independientes, las cápsulas referenciadas a `@imageN`, el render local de la referencia y la transferencia de movimiento a Seedance. Lo que falta para la demo: entrada por voz, previsualización en vivo mientras se dirige, selección de personaje en el propio visor y un disparador único de «generar vídeo» con cotización.
