@@ -46,7 +46,7 @@ export function guidanceFingerprint(
     facing: entry.facing ?? null, lookAt: entry.lookAt ?? null, pose: entry.pose ?? null,
     dimensionsM: entry.proxy?.dimensionsM ?? null,
   });
-  const blockingHash = stableHash({ before: resolved.before.map(pose), after: resolved.after.map(pose) });
+  const blockingHash = stableHash({ ...(shot.motion ? { motion: shot.motion, duration: shot.duration } : {}), before: resolved.before.map(pose), after: resolved.after.map(pose) });
   return {
     sceneHash: sceneHash(resolved.scene),
     cameraHash,

@@ -1,4 +1,5 @@
 import "server-only";
+import { directMotion } from "./direct-motion";
 import { z } from "zod";
 import {
   REF_ROLES_BY_KIND,
@@ -29,6 +30,7 @@ export const MUTATING_TOOLS = new Set([
   "move_shot",
   "update_spatial_scene",
   "create_walkthrough_scene",
+  "direct_motion",
 ]);
 
 const DEFAULT_ROLE: Record<AssetKind, RefRole> = { character: "face", location: "plate", prop: "object", style: "style" };
@@ -245,6 +247,9 @@ export function applyToolMutation(
       changed = `plano espacial de «${asset.name}»`;
       break;
     }
+    case "direct_motion":
+      changed = directMotion(state, args);
+      break;
     case "create_walkthrough_scene": {
       const brief = WalkthroughBriefInput.parse(args);
       applyWalkthrough(state, brief, { newId, newAsset, newShot, now: now() });

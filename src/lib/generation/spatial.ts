@@ -465,6 +465,10 @@ export async function renderSpatialMotionReference(projectId: string, shotId: st
   const durationS = Math.max(1, Math.round(shot.duration * 100) / 100);
   const frames = Math.max(2, Math.ceil(durationS * fps));
   const kinds: ("depth" | "rgb")[] = input.kind === "rgb" ? ["rgb"] : input.kind === "depth" ? ["depth"] : ["depth", "rgb"];
+  if (shot.motion) {
+    const { exportDirected } = await import("./directed");
+    return exportDirected(project,shot,assets,fingerprint,{fps,width:width - width%2,height,frames,kinds});
+  }
   const locationId = resolved.locationId;
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "riui-motion-"));
   const out: { resourceId: string; mediaId: string; kind: "depth" | "rgb"; width: number; height: number; fps: number; durationS: number; frames: number }[] = [];

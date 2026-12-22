@@ -286,7 +286,7 @@ export function compileShotcaller(ctx: PromptContext, model: VideoModel): string
     (project.resources ?? []).some(r => r.mediaId === transfer.mediaId && r.spatialMotionReference?.shotId === shot.id &&
       r.spatialMotionReference.kind === "rgb");
   const capsules = blockingVideo && project.resources.find(r => r.mediaId === transfer?.mediaId &&
-    r.spatialMotionReference?.providerId === "local-aha-capsules")?.spatialMotionReference;
+    (r.spatialMotionReference?.providerId === "local-aha-capsules" || r.spatialMotionReference?.providerId === "directed-3d"))?.spatialMotionReference;
   const mapping = capsules && capsules.markers?.map(({ label, assetId }) => {
     const image = tag(refs, assetId);
     const handle = ctx.assets[assetId]?.handle;

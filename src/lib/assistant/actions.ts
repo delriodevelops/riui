@@ -177,6 +177,7 @@ const VERBS: Record<string, string> = {
   update_shot: "Editar",
   move_shot: "Mover",
   update_spatial_scene: "Actualizar",
+  direct_motion: "Dirigir",
   create_walkthrough_scene: "Construir",
 };
 
@@ -184,6 +185,7 @@ function titleFor(tool: string, changes: ActionEntityDiff[], before: WorkspaceSt
   if (tool === "update_script") return "Reemplazar el guion";
   if (tool === "update_bible") return "Actualizar la biblia";
   if (tool === "create_walkthrough_scene") return `Construir la escena 3D «${typeof args.title === "string" ? args.title : "recorrido"}»`;
+  if (tool === "direct_motion") return "Dirigir movimiento 3D";
   const label = entityLabel(tool, changes, before, after, args);
   return `${VERBS[tool] ?? "Cambiar"} ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
 }

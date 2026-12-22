@@ -317,7 +317,20 @@ export interface ShotReview {
   notes?: string;
 }
 
+export interface MotionTrack {
+  assetId: string;
+  shape: "capsule" | "box" | "door" | "vehicle" | "train";
+  sizeM: Vec3;
+  keys: { atS: number; positionM: Vec3; yawDeg?: number; visible?: boolean }[];
+}
+
 export interface Shot {
+  motion?: {
+    environment: "scene" | "station" | "panorama" | "sweep" | "plate";
+    resourceId?: string;
+    frameS: number;
+    tracks: MotionTrack[];
+  };
   id: string;
   /** Unique in the project; @slug points at this shot's keyframe. */
   slug: string;

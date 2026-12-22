@@ -1,4 +1,5 @@
 import "server-only";
+import { motionTool } from "./direct-motion";
 import { pendingIntake } from "@/lib/domain/intake-questions";
 import { z } from "zod";
 import { SHOT_SIZES, type Asset, type Project } from "@/lib/domain/types";
@@ -102,6 +103,7 @@ const shotFields = {
 };
 
 export const TOOLS: ToolSpec[] = [
+  motionTool,
   { name: "get_project", description: "Lee el proyecto: guion, biblia, assets, planos, material suelto (resources), lo que falta (todo), la biblioteca fuera del proyecto, edición y última ingesta. Cada cosa tiene un @slug único. Los documentos (PDF, Word, TXT, Markdown…) aparecen en resources con type 'document'; usa read_document para leer su contenido.", parameters: { type: "object", properties: {} } },
   {
     name: "read_document",
@@ -223,7 +225,7 @@ export const TOOLS: ToolSpec[] = [
   {
     name: "reconstruct_location_3d",
     description: "Convierte en 3D una localización a partir de sus imágenes o vídeos con el proveedor espacial disponible: AHA-3D real si está conectado (RIUI_AHA3D_URL) o su simulación de contrato aha-3d-mock. Importa geometría, cámaras y artefactos a la escena 3D del lugar y queda registrado con procedencia honesta (reconstructed o estimated). Es gratis/local, no gasta créditos de imagen o vídeo. Úsala cuando el usuario pida pasar una imagen o vídeo de su lugar a 3D; si el material es un recurso suelto, primero conviértelo o indícame su @slug de lugar.",
-    parameters: { type: "object", required: ["assetId"], properties: { assetId: { type: "string", description: "Id o @slug del asset de lugar" }, providerId: { type: "string", enum: ["aha-3d", "aha-3d-mock"], description: "Proveedor; por defecto AHA-3D si está configurado, si no la simulación" }, mode: { type: "string", enum: ["minimum", "full"], description: "Modo de AHA-3D (minimum ~30 min o full ~1–1,5 h)" } } },
+    parameters: { type: "object", required: ["assetId"], properties: { resourceId: { type: "string", description: "Id o @ de una sola fuente de Recursos" }, assetId: { type: "string", description: "Id o @slug del asset de lugar" }, providerId: { type: "string", enum: ["aha-3d", "aha-3d-mock"], description: "Proveedor; por defecto AHA-3D si está configurado, si no la simulación" }, mode: { type: "string", enum: ["minimum", "full"], description: "Modo de AHA-3D (minimum ~30 min o full ~1–1,5 h)" } } },
   },
   {
     name: "render_spatial_guide",
@@ -385,6 +387,7 @@ function summary(p: Project, assets: Asset[]) {
       cameraAzimuth: s.cameraAzimuth,
       locationJourney: s.locationJourney,
       blocking: s.blocking,
+      motion: s.motion,
       spatialGuidance: s.spatialGuidance ?? null,
       axisSide: s.axisSide,
       axisReason: s.axisReason,
@@ -524,11 +527,14 @@ async function readTool(projectId: string, name: string, rawArgs: Record<string,
       const [p, lib] = await Promise.all([getProject(projectId), getLibrary()]);
       if (!p) throw new Error("Proyecto no encontrado");
       const resolved = resolveIdsWith(p, lib.assets, rawArgs);
-      const { assetId, providerId, mode } = z.object({
+      const { assetId, providerId, mode, resourceId } = z.object({
+        resourceId: z.string().optional(),
         assetId: z.string().min(1), providerId: z.enum(["aha-3d", "aha-3d-mock"]).optional(), mode: z.enum(["minimum", "full"]).optional(),
       }).parse(resolved);
       const { reconstructLocation } = await import("@/lib/generation/spatial");
-      return await reconstructLocation(projectId, { assetId, providerId, mode });
+      const resource = p.resources.find(r => r.id === resourceId || "@"+r.slug === resourceId);
+      if (resourceId && !resource) throw Error("Recurso de origen desconocido.");
+      return await reconstructLocation(projectId, { assetId, providerId, mode, sourceMediaIds: resource ? [resource.mediaId] : undefined });
     }
     case "render_spatial_guide": {
       const [p, lib] = await Promise.all([getProject(projectId), getLibrary()]);
@@ -613,7 +619,7 @@ Reglas:
 - Al planificar o corregir, reconstruye primero el espacio en ambos sentidos. Para cada personaje registra en stateEvents placement respecto a hitos fijos al entrar en el lugar y después de cada movimiento comprobable; conserva esa posición en los planos siguientes hasta que la acción la cambie, incluso si queda fuera de campo. No inventes distancias ni confundas cambios de cámara con movimiento. Para cada objeto decide si dejar libre su sitio rompería una acción, un contacto o una oclusión. Registra placement antes de la primera aparición en cada lugar: superficie fija y contacto, o null si se añade con el personaje. Cita la evidencia y distingue inferencias. Conserva los demás eventos. Comprueba el corte siguiente y recompila los planos afectados. Si falla la imagen, compara primero esa prueba con lo visible y corrige el dato que causó el fallo.
 - Cada personaje en el plano necesita en propStates su sitio (en metros del lugar y a qué lado), hacia dónde gira el cuerpo y hacia dónde miran sus ojos, siempre anclado al lugar (p. ej. «at 0 m under the clock, body facing east along the platform, eyes on the open coach door»), nunca solo relativo a cámara («three-quarter back view» o «frame-right» a secas). En endStates escribe dónde y cómo acaba cada uno; el plano siguiente parte de ahí. Para un personaje ausente en un plano, escribe en propStates dónde está fuera de cuadro.
 - Si un plano es contraplano, pon view: "reverse" y escribe los lados según el mapa invertido; si la biblia aún no describe el contraplano, añádelo antes. Si un personaje mira al tren o a otro personaje, su mirada debe seguir siendo coherente en el plano siguiente y en el contraplano.
-- Cuando el usuario pida una escena 3D, un recorrido por varias estancias/puertas o «que el asistente haga la escena», llama a create_walkthrough_scene con un brief creativo (title, durationS, character, rooms con name/theme/props en inglés, style). No pidas coordenadas ni hagas que el usuario describa geometría: el constructor crea lugares, objetos 3D, biblia, guion y el plano continuo con cámara y bloqueo, y se aplica solo. En el mismo turno, después de crearla, llama a get_project si necesitas el id del plano nuevo y a render_spatial_guide con ese shotId (kind "rgb") para dejar guardada la referencia visual del 3D como recurso fresco del plano, y a render_spatial_motion_reference con kind "both" para dejar también el vídeo de mapa de profundidad y bloqueo en color. Después explica en español qué estancias y objetos creó, que la guía 3D ya está lista para adjuntarse a los modelos compatibles y que la escena sirve como guía visual o de movimiento para generar el vídeo. Si el usuario pide convertir una imagen o vídeo de un lugar en 3D, llama a reconstruct_location_3d sobre ese lugar (AHA-3D real si está configurado o su simulación) y después render_spatial_guide para dejar la referencia visual. Para retoques puntuales de esa escena usa update_spatial_scene, update_shot o update_asset.
+- Cuando el usuario pida una escena 3D, un recorrido por varias estancias/puertas o «que el asistente haga la escena», llama a create_walkthrough_scene con un brief creativo (title, durationS, character, rooms con name/theme/props en inglés, style). No pidas coordenadas ni hagas que el usuario describa geometría: el constructor crea lugares, objetos 3D, biblia, guion y el plano continuo con cámara y bloqueo, y se aplica solo. En el mismo turno, después de crearla, llama a get_project si necesitas el id del plano nuevo y a render_spatial_guide con ese shotId (kind "rgb") para dejar guardada la referencia visual del 3D como recurso fresco del plano, y a render_spatial_motion_reference con kind "both" para dejar también el vídeo de mapa de profundidad y bloqueo en color. Después explica en español qué estancias y objetos creó, que la guía 3D ya está lista para adjuntarse a los modelos compatibles y que la escena sirve como guía visual o de movimiento para generar el vídeo. Para dirigir personajes o trabajar con una referencia visual sigue las reglas de direct_motion.
 - Cuando el usuario pida animar con la puesta en escena 3D, usa spatialScenes y el blocking del plano (posiciones de inicio y final, cámara) como guía de movimiento. Puedes compilar vídeo sin fotograma inicial (fromKeyframe: false) apoyándote en las referencias y en spatialPromptLine (bloqueo y capas); no hace falta generar imágenes si el usuario así lo decide, aunque conviene avisar del riesgo de espacio.
 - Inteligencia espacial: distingue siempre geometría reconstruida, estimada, definida a mano y no observada; nunca presentes un proxy o una profundidad monocular como verdad física. Las guías espaciales (resources con spatialGuidance) son diagramas de bloqueo opcionales que se adjuntan solo si están al día (sceneHash/cameraHash/blockingHash coinciden) y el modelo admite referencias de contenido; jamás sustituyen plancha, decorado, cara, vestuario o atrezo. Al proponer cambios espaciales (blocking, cámara, spatialScenes, spatialGuidance, update_spatial_scene), explica qué cambia, qué planos se ven afectados, qué geometría es estimada y si alguna guía quedaría desactualizada o desactivada; el asistente nunca declara geometría reconstruida ni verificada y no genera ni descarga modelos por su cuenta.
 - Para una escena continua que cabe en duración y referencias, propone un clip con cuts cronometrados, fromKeyframe y useEndFrame en false. Si cambia el lugar o no cabe, divide por acciones y recomienda fotogramas opcionales en empalmes exactos. Conserva el desglose explícito. Para desplazamientos usa travel (left/right según cámara), mover y landmark en inglés solo en la toma correspondiente. Consulta read_prompt_guide para patrones del muestreo de prompts. Evita gestos finos de dedos y movimientos de cámara que se alejan.
@@ -871,7 +877,9 @@ async function runAssistantWithLLM(
             );
             result = briefAction(action);
           } else {
+            if (pending && call.name === "render_spatial_motion_reference") throw Error("Confirma la direcci?n pendiente antes de exportar.");
             const rawResult = await readTool(projectId, call.name, call.arguments);
+            if (call.name === "render_spatial_motion_reference") changes.push("Referencia MP4 en Recursos");
             result = rawResult;
             run.tools.push(executionRecord({ tool: call.name, kind: "read", ok: true, started, args: call.arguments, result: rawResult }));
             toolLog.push({ name: call.name, ok: true });
