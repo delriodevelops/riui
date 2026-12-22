@@ -1,0 +1,63 @@
+MARKERS IN @video1 — keep these assignments throughout, including after occlusions:
+Red capsule = @image1 (the woman in the garnet coat).
+Blue capsule = @image2 (the man in the open charcoal overcoat).
+Cream rectangle = @image5 (the cream envelope).
+Brown case = @image4 (the brown leather suitcase).
+Hanging clock = @image6 (the station clock).
+
+Follow @video1 for the continuous camera path, framing, ground positions, travel direction and timing of story events. Preserve the same physical set throughout the turn. Use the location image for architecture, materials and light, and the video for how landmarks pass through the frame. Continue the same platform, roof, columns and track into the reverse angle. Objects outside the frame stay in world space and reappear as the camera reveals them. Each capsule marks one person's position and height. Replace them completely with live actors from frame one. Invent anatomically natural poses and gait independently of the markers. Match stride length and cadence to distance, with alternating weight transfer, planted feet during stance, heel-to-toe roll and relaxed counter-swing. Turn the body before moving off.
+
+PERFORMANCE — explicit direction, play it in real time: Performance style: The single brown case stays upright on the platform beneath the clock. It leaves the frame during the approach. Reveal it again beneath the same clock by 25.5 s, visible between the returning actors at the end. Keep the envelope supported in a hand throughout the exchange. The open doorway is recessed into the carriage behind the man. Keep its frame attached to the coach, clear of his silhouette as he steps down.
+
+1 continuous shot. Total 30 seconds, no cuts. Real-time throughout, no slow motion, no speed ramping.
+
+Photoreal live action, 24 fps, natural motion blur, grounded contact shadows.
+
+LOOK: Intimate period drama on fine-grained color-negative film. Cool lifted shadows, soft dawn highlights and visible texture in wool, damp stone, leather and soot.
+
+NO ON-SCREEN TEXT: no captions, no subtitles, no titles, no credits, no watermark, no logo, no timecode, no lettering of any kind anywhere in frame.
+
+ACTION TIMING (wide shot, 0.0–30.0s): 0–2.25 s: a whistle. The woman turns under the clock, one sealed envelope against her chest. The man waits on the step 12 metres away. 2.25–11.4 s: she hurries through a brief jet of steam, leaving the suitcase under the clock. He turns and brings both boots onto the step. 11.4–16.3 s: she stops, catches her breath, delivers the first line at 13 s and holds out the letter. He takes it at 16.3 s. 16.3–21 s: he pockets it unopened, glances into the carriage, releases the handrail and steps down beside her. 21–25.5 s: at 21 s, once both his feet are on the platform, the train starts rolling toward the bright open end, both stay on the platform. 25.5–30 s: at 25.5 s he glances toward the suitcase and says the second line to her. She laughs, turns and leads him back toward the clock. Keep walking at the end.
+
+CAMERA: One uninterrupted travelling shot from behind the woman. Track toward the open end along the wall, settle beside the column for the exchange, widen for the descent, then arc around them to look back toward the clock as the train clears. No cuts or resets.
+
+THE PLACE — CRITICAL: @image3 governs the location's architecture, fixed landmarks, their spatial relationships, materials and light. Reframe from the specified camera while maintaining this geography. Add the people and objects described at their stated positions; they occupy or obscure surfaces as appropriate. Resolve explicit conflicts with the written geography. SET LAYOUT: each object once, on its stated support. Preserve existing instances.
+the steam locomotive — full-size main-line locomotive: the boiler top stands well above a person's head, the chimney reaches twice a person's height above the platform, the driving wheels are as tall as a person — stopped with the open coach door at 12 m — Match its footprint, scale and contact points to the site.
+
+NOBODY ELSE IS IN THE FRAME — CRITICAL: no one appears beyond the 2 people of this shot, each only where the ASSETS lines place them (in person, or only inside an image in the frame), for the whole take. WHERE THEY ARE — CRITICAL: the woman in the garnet coat: at 0 m directly beneath the clock. the man in the open charcoal overcoat: at the coach door at 12 m, one boot on the step and one inside. These are opening positions and eyelines in the location. Follow the movements timed below. 
+
+THE OBJECTS — CRITICAL: The brown leather suitcase: upright at 0 m beneath the clock. The cream envelope: closed in the woman's gloved hand. The steam locomotive: stopped with the open coach door at 12 m. Exactly one brown leather suitcase remains upright under the clock at 0 m throughout. Exactly one blank cream envelope; it is closed throughout and passes from the woman to the man at the 11 m column before it goes into his overcoat pocket. No score. The departure whistle, one brief escape of steam, footsteps, carriage wheels, breaths and the two lines are the only foreground sounds.
+
+THE GEOGRAPHY — CRITICAL: Fixed station landmarks, measured along the platform toward the bright open end: the hanging clock and the suitcase at 0 m, the iron column where they meet at 11 m, the open coach door at 12 m while the train is stopped, the tender at 30 m and the front of the locomotive at 45 m. The column is 1.5 m from the platform edge. Looking toward the bright open end in the master view, the train and rails are screen-left; columns, brick wall and benches are screen-right. In the reverse view, the train and rails are screen-right and the columns, wall and benches are screen-left. When it departs, the train moves toward the bright open end. Empty-place layout in the master view: track frame-left; column, wall, bench frame-right.
+
+ASSETS:
+@image1 = the woman in the garnet coat. Governs face, hair and wardrobe only.
+@image2 = the man in the open charcoal overcoat. Governs face, hair and wardrobe only.
+@image4 = the brown leather suitcase. Size: about 60 cm wide and 42 cm tall, reaching just below her knee. Governs object appearance only.
+@image5 = the cream envelope. Size: about 16 cm by 11 cm, the size of her open gloved hand. Governs object appearance only.
+@image6 = the station clock. Size: about 90 cm across, hanging about 1 m above her head. Governs object appearance only.
+@image7 = the steam locomotive. Size: full-size main-line locomotive: the boiler top stands well above a person's head, the chimney reaches twice a person's height above the platform, the driving wheels are as tall as a person. Governs object appearance only.
+
+THE CLOCK — CRITICAL: every face of the station clock shows the exact time five minutes to seven in every shot, every cut and every frame; the hands never move, advance, reset or change to another time.
+
+FIRST FRAME: already in motion. No empty establishing hold.
+
+BLOCKING AND LAYERS — opening positions and depth layers before movement: midground: the woman in the garnet coat (5.3 m from camera, center); the brown leather suitcase (5.5 m from camera, center); background: the man in the open charcoal overcoat (17.3 m from camera, center). Ends: the woman in the garnet coat at (2.2, -7.1); the man in the open charcoal overcoat at (0.7, -8.3); the brown leather suitcase at (0.5, 0.0). Camera at (2.9, 1.5, 5.0) m looking at (1.0, -1.1) m, 67.4° horizontal field of view.
+
+LIGHT: Dawn before sunrise, the sun below the horizon: one soft cold gold-white glow from the bright open end of the platform. In the master view it backlights everything — rim light on coats and shoulders, every column edged in pale gold, faces in soft cool shadow. In the reverse view it comes from behind camera and slightly right and falls softly across her face. No sun disk, no warm sunbeams, no lit lamps, no lit windows. Colour: about 70% cold slate blue-grey stone, iron and train; 20% pale cold gold from the dawn glow and backlit steam; 10% deep garnet from her coat, the only warm colour. Light direction and temperature never change during the take.
+
+WHERE EACH ONE ENDS — CRITICAL: by the last frame, The woman in the garnet coat: walking toward the clock along the wall-side path. The man in the open charcoal overcoat: following her toward the clock along the wall-side path. The brown leather suitcase: upright, untouched, clearly visible under the original clock between the two walkers. The cream envelope: closed in the man's overcoat pocket, unseen. The steam locomotive: departing toward the open end, clear of the couple. They get there by moving through the place as the action says; nobody jumps.
+
+Match lip movement precisely to each assigned line at its scripted time. Keep the listener silent and responsive.
+
+ACTING: uneven blinks, subtle expressions, alert eyes. No frozen faces or looks into the lens. Nobody waits frozen while another acts: every person in frame stays alive on their own clock — breathing, small weight shifts, glances, a hand that adjusts a strap or a sleeve — and reacts to what happens with a timed micro-expression, never a held pose.
+
+DIALOGUE:
+@image1 says, at 13.0 s in European Spanish, out of breath but firm, looking at him: "Si te vas, léela en el tren."
+@image2 says, at 25.5 s in European Spanish, softly, almost smiling, turning from the suitcase to her: "¿Vamos a por ella?"
+These are the only words spoken in this take, spoken exactly as written, in this order, each by its assigned speaker. Nothing improvised, added, paraphrased, reordered or skipped. Cuts and pauses fall between lines, never inside a word.
+Every line is spoken to someone inside the scene, never to the camera; nobody looks into the lens.
+
+AUDIO: fully diegetic — only the sounds of this place and of the action, and the dialogue above. No music, score, singing, humming, laugh track, ambient pad, swell, drone, rising tone, added foley or off-screen voices.
+
+Maintain identity, wardrobe, scale and light throughout. Change object states only on the scripted beats. Never: a second suitcase or envelope appears; the train looks small, toy-like or model-like; either person steps onto the rails; the carriage starts moving while a person is on its step; the envelope opens or shows writing; porters, guards, passengers or any other person appear.

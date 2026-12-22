@@ -2,6 +2,8 @@
 
 [Ver el vídeo de la demo](RIUI-demo.mp4)
 
+[El Andén en una toma de 30 segundos](el-anden/motion/README.md) · Vídeo final, guía de movimiento, referencias y prompt.
+
 [Descargar las notas de presentación](../public/guia/notas-riui.md) · [Guía de producción en RIUI](http://localhost:3210/guia#motor)
 
 ```sh
