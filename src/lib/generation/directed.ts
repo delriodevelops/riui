@@ -1,5 +1,5 @@
 ﻿import "server-only";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -43,7 +43,49 @@ async function backdrop(project:Project,shot:Shot,location:Asset,dir:string){
  return true;
 }
 
-export async function exportDirected(project:Project,shot:Shot,assets:Record<string,Asset>,fp:GuidanceFingerprint,settings:{fps:number;width:number;height:number;frames:number;kinds:("rgb"|"depth")[]}){
+export interface DirectedRenderOptions {
+  onProgress?: (frame: number, frames: number) => void;
+  /** Aborting writes a cancel file: the renderer closes Chrome and the encoders. */
+  signal?: AbortSignal;
+}
+
+/** Render one scene with headless Chrome + FFmpeg, reporting frames as they encode. */
+function runExport(dir: string, options: DirectedRenderOptions) {
+  return new Promise<void>((resolve, reject) => {
+    const child = spawn(process.execPath, [path.resolve("scripts/motion/export.cjs"), dir], { windowsHide: true });
+    const cancelFile = path.join(dir, "cancel");
+    let stderr = "";
+    let stdout = "";
+    const onAbort = () => void fs.writeFile(cancelFile, "1").catch(() => undefined);
+    if (options.signal?.aborted) onAbort();
+    else options.signal?.addEventListener("abort", onAbort, { once: true });
+    const watchdog = setTimeout(() => child.kill(), 600_000);
+    child.stdout?.on("data", (chunk: Buffer) => {
+      stdout += chunk.toString();
+      let newline: number;
+      while ((newline = stdout.indexOf("\n")) >= 0) {
+        const line = stdout.slice(0, newline).trim();
+        stdout = stdout.slice(newline + 1);
+        const match = /^PROGRESS (\d+) (\d+)$/.exec(line);
+        if (match) options.onProgress?.(Number(match[1]), Number(match[2]));
+      }
+    });
+    child.stderr?.on("data", (chunk: Buffer) => { stderr = (stderr + chunk.toString()).slice(-4000); });
+    child.on("error", (error) => {
+      clearTimeout(watchdog);
+      options.signal?.removeEventListener("abort", onAbort);
+      reject(error);
+    });
+    child.on("exit", (code) => {
+      clearTimeout(watchdog);
+      options.signal?.removeEventListener("abort", onAbort);
+      if (code === 0) resolve();
+      else reject(new BadRequest("No se pudo exportar la escena 3D. " + (stderr.trim().slice(-600) || "Comprueba Chrome o Edge, WebGL y FFmpeg.")));
+    });
+  });
+}
+
+export async function exportDirected(project:Project,shot:Shot,assets:Record<string,Asset>,fp:GuidanceFingerprint,settings:{fps:number;width:number;height:number;frames:number;kinds:("rgb"|"depth")[]},options:DirectedRenderOptions={}){
  const motion=shot.motion!,resolved=fp.resolved!,cam=resolved.camera!;
  const {width,height,fps,frames,kinds}=settings;
  const tracks=motion.tracks.map((t,i)=>{
@@ -57,12 +99,7 @@ export async function exportDirected(project:Project,shot:Shot,assets:Record<str
    const camera=shot.blocking?.camera?.path?.length?shot.blocking.camera.path:[{...cam,atS:0}];
    const spec={...settings,environment:motion.environment,background,tracks,camera,sensor:cam.sensorWidthMm,geometry:resolved.scene.geometry??[]};
    await fs.writeFile(path.join(dir,"scene.json"),JSON.stringify(spec));
-   try{
-     await run(process.execPath,[path.resolve("scripts/motion/export.cjs"),dir],{timeout:600000,windowsHide:true});
-   }catch(error){
-     const details=(error as {stderr?:string}).stderr?.trim().slice(-600);
-     throw new BadRequest("No se pudo exportar la escena 3D. "+(details||"Comprueba Chrome o Edge, WebGL y FFmpeg."));
-   }
+   await runExport(dir, options);
    const resources:Resource[]=[];
    for(const kind of kinds){
      const file=shot.slug+"-"+kind+".mp4";

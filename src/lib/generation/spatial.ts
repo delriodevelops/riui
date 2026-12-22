@@ -416,6 +416,12 @@ export interface RenderMotionReferenceInput {
   width?: number;
 }
 
+export interface RenderMotionOptions {
+  onProgress?: (frame: number, frames: number) => void;
+  /** Aborting stops the browser render and closes Chrome and FFmpeg. */
+  signal?: AbortSignal;
+}
+
 const execFileAsync = promisify(execFile);
 
 function lerpVec3(a: [number, number, number], b: [number, number, number], t: number): [number, number, number] {
@@ -447,7 +453,7 @@ function cameraAtTime(shotId: string, shot: { blocking?: { camera?: { path?: { a
  * or the schematic colour blocking guide. Local, free and deterministic with
  * sharp + ffmpeg; no provider spend and no browser/WebGL.
  */
-export async function renderSpatialMotionReference(projectId: string, shotId: string, input: RenderMotionReferenceInput = {}) {
+export async function renderSpatialMotionReference(projectId: string, shotId: string, input: RenderMotionReferenceInput = {}, options: RenderMotionOptions = {}) {
   const [project, library] = await Promise.all([getProject(projectId), getLibrary()]);
   if (!project) throw new BadRequest("Proyecto no encontrado.");
   const shot = project.shots.find((entry) => entry.id === shotId);
@@ -465,19 +471,21 @@ export async function renderSpatialMotionReference(projectId: string, shotId: st
   const durationS = Math.max(1, Math.round(shot.duration * 100) / 100);
   const frames = Math.max(2, Math.ceil(durationS * fps));
   const kinds: ("depth" | "rgb")[] = input.kind === "rgb" ? ["rgb"] : input.kind === "depth" ? ["depth"] : ["depth", "rgb"];
+  if (options.signal?.aborted) throw new BadRequest("Render cancelado.");
   if (shot.motion) {
     const { exportDirected } = await import("./directed");
-    return exportDirected(project,shot,assets,fingerprint,{fps,width:width - width%2,height,frames,kinds});
+    return exportDirected(project,shot,assets,fingerprint,{fps,width:width - width%2,height,frames,kinds},options);
   }
   const locationId = resolved.locationId;
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "riui-motion-"));
   const out: { resourceId: string; mediaId: string; kind: "depth" | "rgb"; width: number; height: number; fps: number; durationS: number; frames: number }[] = [];
   try {
     // Render each kind's PNG sequence and encode it in the same pass to keep temp disk small.
-    for (const kind of kinds) {
+    for (const [kindIndex, kind] of kinds.entries()) {
       const frameDir = path.join(tmp, kind);
       await fs.mkdir(frameDir, { recursive: true });
       for (let frame = 0; frame < frames; frame++) {
+        if (options.signal?.aborted) throw new BadRequest("Render cancelado.");
         const t = (durationS * frame) / Math.max(1, frames - 1);
         const camera = cameraAtTime(shot.id, shot, resolved.camera, t);
         const u = t / durationS;
@@ -491,6 +499,7 @@ export async function renderSpatialMotionReference(projectId: string, shotId: st
         });
         const png = await sharp(Buffer.from(svg)).png({ compressionLevel: 1 }).toBuffer();
         await fs.writeFile(path.join(frameDir, `frame-${String(frame + 1).padStart(4, "0")}.png`), png);
+        options.onProgress?.(kindIndex * frames + frame + 1, kinds.length * frames);
       }
       const mp4Path = path.join(tmp, `${kind}.mp4`);
       try {

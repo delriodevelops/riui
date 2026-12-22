@@ -126,7 +126,25 @@
     #busy .card { width: min(420px, calc(100vw - 40px)); padding: 22px; text-align: center; }
     #busy .bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: 14px; }
     #busy .bar i { display: block; height: 100%; width: 36%; background: var(--pink); border-radius: 2px; animation: slide 1.2s infinite ease-in-out; }
+    #busy .bar i.live { animation: none; width: 0; transition: width .18s linear; }
     @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(380%); } }
+    #busy p { color: var(--muted); margin: 8px 0 0; }
+    #busy-cancel { margin-top: 14px; background: transparent; border: 1px solid var(--line); color: var(--ink); border-radius: 999px; padding: 7px 14px; }
+    #busy-cancel:hover { border-color: rgba(255,255,255,.35); }
+    #quote {
+      position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      width: min(460px, calc(100vw - 36px)); padding: 20px; z-index: 8; display: grid; gap: 10px;
+    }
+    #quote[hidden] { display: none; }
+    #quote h3 { margin: 0; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; }
+    #quote p { margin: 0; }
+    #quote .muted { color: var(--muted); font-size: 12px; }
+    #quote-cost { font: 600 20px var(--mono); color: var(--pink); }
+    #quote-issues { margin: 0; padding-left: 16px; font-size: 12px; color: var(--warn); max-height: 110px; overflow: auto; }
+    #quote .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+    #quote-cancel { background: transparent; border: 1px solid var(--line); color: var(--ink); border-radius: 10px; padding: 9px 14px; }
+    #quote-confirm { background: var(--pink); color: var(--pink-ink); border: 0; border-radius: 10px; padding: 9px 16px; font-weight: 700; }
+    #quote-confirm:disabled { opacity: .45; cursor: not-allowed; }
     #help { position: fixed; left: 210px; top: 62px; width: min(360px, calc(100vw - 36px)); padding: 14px; display: none; z-index: 4; }
     #help.show { display: block; }
     #help h3 { margin: 0 0 8px; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }
@@ -192,7 +210,19 @@
   </footer>
 
   <div id="toast" role="status"></div>
-  <div id="busy" hidden><div class="card glass"><strong id="busy-title">Renderizando la referencia…</strong><p id="busy-note" style="color:var(--muted);margin:8px 0 0">Preparo la escena, guardo la dirección y codifico el MP4. Es local y gratis.</p><div class="bar"><i></i></div></div></div>
+  <div id="busy" hidden><div class="card glass"><strong id="busy-title">Renderizando la referencia…</strong><p id="busy-note">Preparo la escena, guardo la dirección y codifico el MP4. Es local y gratis.</p><div class="bar"><i id="busy-bar"></i></div><button id="busy-cancel" type="button">Cancelar</button></div></div>
+
+  <div id="quote" class="glass" hidden role="dialog" aria-modal="true" aria-labelledby="quote-heading">
+    <h3 id="quote-heading">Confirmar vídeo final</h3>
+    <p id="quote-title"></p>
+    <p id="quote-meta" class="muted"></p>
+    <p id="quote-cost"></p>
+    <ul id="quote-issues"></ul>
+    <div class="row">
+      <button id="quote-cancel" type="button">Cancelar</button>
+      <button id="quote-confirm" type="button">Confirmar generación</button>
+    </div>
+  </div>
 
   <script type="module" src="studio.js"></script>
 </body>

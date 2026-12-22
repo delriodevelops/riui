@@ -95,6 +95,11 @@ const state = {
   exportWidth: 1280,
   exportFps: 24,
   busy: false,
+  thinking: false,
+  generating: false,
+  renderController: null,
+  lastDirection: null,
+  quote: null,
   ready: false,
 };
 
@@ -497,11 +502,26 @@ function toast(text) {
   toast._timer = setTimeout(() => toastEl.classList.remove("show"), 2600);
 }
 
-function showBusy(on, title) {
+function showBusy(on, title, cancellable = false) {
   state.busy = on;
   busyEl.hidden = !on;
   exportBtn.disabled = on;
+  $("busy-cancel").hidden = !cancellable;
+  $("busy-note").textContent = on
+    ? "Preparo la escena, guardo la dirección y codifico el MP4. Es local y gratis."
+    : "";
+  const bar = $("busy-bar");
+  bar.classList.remove("live");
+  bar.style.width = "";
+  if (!on) state.renderController = null;
   if (title) $("busy-title").textContent = title;
+}
+
+function setRenderProgress(frame, frames) {
+  const bar = $("busy-bar");
+  bar.classList.add("live");
+  bar.style.width = `${clamp((frame / Math.max(1, frames)) * 100, 0, 100).toFixed(1)}%`;
+  $("busy-note").textContent = `Fotograma ${frame} de ${frames} · ${((frame / Math.max(1, frames)) * 100).toFixed(0)}%`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1081,18 +1101,95 @@ canvas.addEventListener("wheel", (event) => {
 /* Exportar                                                           */
 /* ------------------------------------------------------------------ */
 
-function addVideo(mediaId, tag) {
+function addVideo(mediaId, tag, note = "Ya está en Recursos.", withActions = true) {
   const div = document.createElement("div");
   div.className = "msg studio";
-  div.innerHTML = `<b>${escapeHtml(tag ?? "MP4")}</b> listo. Ya está en Recursos.`;
+  div.innerHTML = `<b>${escapeHtml(tag ?? "MP4")}</b> listo. ${escapeHtml(note)}`;
   const video = document.createElement("video");
   video.src = `/api/media/${mediaId}`;
   video.controls = true;
   video.playsInline = true;
   video.style.cssText = "width:100%;border-radius:8px;margin-top:6px;display:block";
   div.append(video);
+  if (withActions) {
+    const actions = document.createElement("div");
+    actions.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin-top:8px";
+    const download = document.createElement("a");
+    download.className = "chip-btn";
+    download.href = `/api/media/${mediaId}`;
+    download.download = "";
+    download.textContent = "Descargar MP4";
+    const pack = document.createElement("button");
+    pack.type = "button";
+    pack.className = "chip-btn";
+    pack.textContent = "Descargar paquete";
+    pack.onclick = () => void downloadPackage();
+    const final = document.createElement("button");
+    final.type = "button";
+    final.className = "chip-btn";
+    final.textContent = "Generar vídeo final";
+    final.onclick = () => void requestFinalQuote(final);
+    actions.append(download, pack, final);
+    div.append(actions);
+  }
   logEl.append(div);
   logEl.scrollTop = logEl.scrollHeight;
+}
+
+const money = (usd) => usd === null || usd === undefined
+  ? "sin precio publicado"
+  : usd === 0
+    ? "gratis"
+    : `~${usd.toLocaleString("es", { style: "currency", currency: "USD", maximumFractionDigits: usd < 1 ? 3 : 2 })}`;
+
+function directionPayload() {
+  const tracks = state.actors.map((actor) => ({
+    assetId: actor.assetId,
+    shape: actor.shape,
+    sizeM: actor.sizeM,
+    keys: normalisedKeys(actor.keys),
+  })).filter((track) => track.assetId && track.keys.length);
+  return {
+    shotId: state.shotId,
+    duration: state.duration,
+    cameraPath: exportCameraKeys(),
+    tracks,
+    action: [state.shotAction, ...state.beats].filter(Boolean).join(" ").slice(0, 4000),
+  };
+}
+
+/** Read the NDJSON progress stream; aborting the controller cancels the render. */
+async function renderMotionStream(projectId, shotId) {
+  const controller = new AbortController();
+  state.renderController = controller;
+  const response = await fetch(`/api/projects/${projectId}/spatial/motion`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ shotId, kind: "rgb", fps: state.exportFps, width: state.exportWidth, stream: true }),
+    signal: controller.signal,
+  });
+  if (!response.ok) throw new Error((await response.json()).error ?? "No se pudo renderizar el MP4.");
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let result = null;
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let newline;
+    while ((newline = buffer.indexOf("\n")) >= 0) {
+      const line = buffer.slice(0, newline).trim();
+      buffer = buffer.slice(newline + 1);
+      if (!line) continue;
+      const event = JSON.parse(line);
+      if (event.type === "progress") setRenderProgress(event.frame, event.frames);
+      else if (event.type === "done") result = event.result;
+      else if (event.type === "error") throw new Error(event.error);
+    }
+  }
+  if (!result) throw new Error("El render terminó sin resultado.");
+  return result;
 }
 
 async function exportReference() {
@@ -1106,40 +1203,25 @@ async function exportReference() {
     return;
   }
   state.playing = false;
-  showBusy(true, "Renderizando la referencia…");
+  const before = snapshot();
+  showBusy(true, "Preparando la dirección…", true);
   try {
-    const tracks = state.actors.map((actor) => ({
-      assetId: actor.assetId,
-      shape: actor.shape,
-      sizeM: actor.sizeM,
-      keys: normalisedKeys(actor.keys),
-    })).filter((track) => track.assetId && track.keys.length);
-    const cameraPath = exportCameraKeys();
+    const payload = directionPayload();
+    state.lastDirection = payload;
     const direction = await fetch(`/api/projects/${state.projectId}/spatial/direction`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        shotId: state.shotId,
-        duration: state.duration,
-        cameraPath,
-        tracks,
-        action: [state.shotAction, ...state.beats].filter(Boolean).join(" ").slice(0, 4000),
-      }),
+      body: JSON.stringify(payload),
     });
     const saved = await direction.json();
     if (!direction.ok) throw new Error(saved.error ?? "No se pudo guardar la dirección.");
     // The beats are already part of the shot action now; don't append them twice.
     state.shotAction = [state.shotAction, ...state.beats].filter(Boolean).join(" ").slice(0, 4000);
     state.beats = [];
+    commit(before);
     addMsg("system", "Dirección guardada en el plano.");
-    $("busy-title").textContent = "Codificando el MP4…";
-    const motion = await fetch(`/api/projects/${state.projectId}/spatial/motion`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ shotId: state.shotId, kind: "rgb", fps: state.exportFps, width: state.exportWidth }),
-    });
-    const rendered = await motion.json();
-    if (!motion.ok) throw new Error(rendered.error ?? "No se pudo renderizar el MP4.");
+    $("busy-title").textContent = "Renderizando la referencia…";
+    const rendered = await renderMotionStream(state.projectId, state.shotId);
     const rgb = rendered.references?.find((entry) => entry.kind === "rgb") ?? rendered.references?.[0];
     if (rgb) {
       addVideo(rgb.mediaId, rendered.attached);
@@ -1147,11 +1229,122 @@ async function exportReference() {
     }
     return rendered;
   } catch (error) {
-    addMsg("error", error.message);
-    toast(error.message);
+    if (error.name === "AbortError") {
+      addMsg("system", "Render cancelado. La dirección ya está guardada.");
+      toast("Render cancelado.");
+    } else {
+      addMsg("error", error.message);
+      toast(error.message);
+    }
   } finally {
     showBusy(false);
   }
+}
+
+async function downloadPackage() {
+  if (!state.projectId || !state.shotId) return toast("Abre el estudio desde un plano del proyecto.");
+  try {
+    const response = await fetch(`/api/projects/${state.projectId}/spatial/package`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ shotId: state.shotId, direction: state.lastDirection ?? directionPayload() }),
+    });
+    if (!response.ok) throw new Error((await response.json()).error ?? "No se pudo preparar el paquete.");
+    const blob = await response.blob();
+    const disposition = response.headers.get("content-disposition") ?? "";
+    const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? "riui-seedance.zip";
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 15000);
+    addMsg("system", "Paquete descargado: prompt, dirección, referencias y MP4.");
+  } catch (error) {
+    addMsg("error", error.message);
+    toast(error.message);
+  }
+}
+
+async function requestFinalQuote(button) {
+  if (state.generating) return;
+  if (!state.projectId || !state.shotId) return toast("Abre el estudio desde un plano del proyecto.");
+  button.disabled = true;
+  try {
+    const response = await fetch(`/api/projects/${state.projectId}/shots/${state.shotId}/generate`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ preview: true, slot: "video" }),
+    });
+    const quote = await response.json();
+    if (!response.ok) throw new Error(quote.error ?? "No se pudo cotizar el vídeo.");
+    showQuote(quote);
+  } catch (error) {
+    addMsg("error", error.message);
+    toast(error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function showQuote(quote) {
+  state.quote = quote;
+  $("quote-title").textContent = quote.title;
+  $("quote-meta").textContent = `${quote.modelLabel} · ${state.duration.toFixed(1)} s · ${quote.refs.length} imágenes · ${quote.refVideos.length} vídeo(s) · ${quote.refAudios.length} audio(s)`;
+  $("quote-cost").textContent = `Coste estimado: ${money(quote.cost)}`;
+  $("quote-issues").innerHTML = (quote.issues ?? [])
+    .filter((issue) => issue.severity === "error" || issue.severity === "warning")
+    .slice(0, 6)
+    .map((issue) => `<li>${escapeHtml(issue.message)}</li>`)
+    .join("");
+  $("quote").hidden = false;
+  $("quote-confirm").focus();
+}
+
+async function confirmQuote() {
+  const quote = state.quote;
+  if (!quote || state.generating) return;
+  state.generating = true;
+  $("quote-confirm").disabled = true;
+  $("quote-confirm").textContent = "Lanzando…";
+  try {
+    const response = await fetch(`/api/projects/${state.projectId}/shots/${state.shotId}/generate`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ quoteId: quote.quoteId }),
+    });
+    const generation = await response.json();
+    if (!response.ok) throw new Error(generation.error ?? "No se pudo lanzar la generación.");
+    $("quote").hidden = true;
+    addMsg("system", `Generación lanzada con ${escapeHtml(quote.modelLabel)} (${money(quote.cost)}).`);
+    await pollFinal(generation.id);
+  } catch (error) {
+    addMsg("error", error.message);
+    toast(error.message);
+  } finally {
+    state.generating = false;
+    $("quote-confirm").disabled = false;
+    $("quote-confirm").textContent = "Confirmar generación";
+  }
+}
+
+async function pollFinal(id) {
+  for (let attempt = 0; attempt < 300; attempt++) {
+    const response = await fetch(`/api/generations/${id}`);
+    const generation = await response.json();
+    if (!response.ok) throw new Error(generation.error ?? "No se pudo consultar la generación.");
+    if (generation.status === "done" && generation.mediaId) {
+      addVideo(generation.mediaId, "Vídeo final", "La toma final está en el proyecto.", false);
+      toast("Vídeo final listo.");
+      return generation;
+    }
+    if (generation.status === "failed" || generation.status === "cancelled") {
+      throw new Error(`La generación ${generation.status === "failed" ? "falló" : "se canceló"}${generation.error ? `: ${generation.error}` : "."}`);
+    }
+    if (attempt % 5 === 0) addMsg("system", `Generando… ${generation.status}${generation.progress ? ` · ${generation.progress}` : ""}`);
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+  }
+  throw new Error("La generación sigue en curso; consúltala en el proyecto.");
 }
 
 /* ------------------------------------------------------------------ */
@@ -1171,6 +1364,14 @@ scrubEl.addEventListener("input", () => {
   updateClock();
 });
 exportBtn.addEventListener("click", () => void exportReference());
+$("busy-cancel").addEventListener("click", () => {
+  state.renderController?.abort();
+});
+$("quote-cancel").addEventListener("click", () => {
+  $("quote").hidden = true;
+  state.quote = null;
+});
+$("quote-confirm").addEventListener("click", () => void confirmQuote());
 $("help-toggle").addEventListener("click", () => {
   const open = helpEl.classList.toggle("show");
   $("help-toggle").setAttribute("aria-expanded", String(open));
@@ -1228,6 +1429,6 @@ async function boot() {
 }
 
 // Pequeña API para pruebas automatizadas y para depurar desde la consola.
-window.studio = { state, runCommand, exportReference, renderScene, undo, redo, restoreDraft, assistantFallback, get world() { return world; } };
+window.studio = { state, runCommand, exportReference, renderScene, undo, redo, restoreDraft, assistantFallback, downloadPackage, requestFinalQuote, confirmQuote, get world() { return world; } };
 
 boot();

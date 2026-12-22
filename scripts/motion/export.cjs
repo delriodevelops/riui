@@ -5,6 +5,7 @@ const { once } = require("node:events");
 const dir = process.argv[2];
 const spec = JSON.parse(fs.readFileSync(path.join(dir,"scene.json"),"utf8"));
 const root = path.resolve("public/recon360");
+const cancelFile = path.join(dir, "cancel");
 async function run(){
   let browser;
   for(const channel of ["chrome","msedge",undefined]){
@@ -33,11 +34,15 @@ async function run(){
       pipes.push({child,done});
     }
     for(let i=0;i<spec.frames;i++){
+      // The app drops this file when the request is aborted, so a cancel closes
+      // the browser and the encoders instead of leaving them running.
+      if(fs.existsSync(cancelFile))throw Error("Render cancelado.");
       const images=await page.evaluate(t=>window.renderFrame(t),i/spec.fps);
       for(const [j,{child}] of pipes.entries()){
         if(child.stdin.destroyed)throw Error("FFmpeg interrumpió la exportación.");
         if(!child.stdin.write(Buffer.from(images[j],"base64")))await once(child.stdin,"drain");
       }
+      process.stdout.write(`PROGRESS ${i+1} ${spec.frames}\n`);
     }
     for(const {child} of pipes)child.stdin.end();
     for(const {done} of pipes)if((await done)[0]!==0)throw Error("FFmpeg no pudo codificar el MP4.");
