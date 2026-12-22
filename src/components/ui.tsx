@@ -315,6 +315,7 @@ export function Copy({ text }: { text: string }) {
 /** A folded section: a quiet header with an optional one-line peek of what is inside. */
 export function Disclosure({
   title,
+  icon,
   peek,
   open,
   onToggle,
@@ -323,6 +324,7 @@ export function Disclosure({
   className,
 }: {
   title: React.ReactNode;
+  icon?: string;
   peek?: React.ReactNode;
   open: boolean;
   onToggle: () => void;
@@ -333,7 +335,7 @@ export function Disclosure({
   return (
     <Collapsible open={open} onOpenChange={onToggle} className={`disc ${className ?? ""}`} data-open={open}>
       <CollapsibleTrigger className="disc__head">
-        <span>{title}</span>
+        {icon && <Icon name={icon} size={16} />}<span>{title}</span>
         {badge}
         {!open && peek ? <span className="disc__peek">{peek}</span> : <span className="spacer" />}
         <span className="chev">

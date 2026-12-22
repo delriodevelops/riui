@@ -56,6 +56,11 @@ const aspectNum = (a: string) => {
   return w && h ? w / h : 16 / 9;
 };
 const pad = (n: number) => String(n).padStart(2, "0");
+/** One-line summary for a folded section: short enough to stay readable in the inspector. */
+const brief = (text: string | undefined, max = 52) => {
+  const clean = (text ?? "").replace(/\s+/g, " ").trim();
+  return !clean ? "" : clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean;
+};
 
 /* ============================== Studio ============================== */
 
@@ -330,6 +335,12 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
       .map((m) => m!.id);
     set({ [field]: value, ...(mentioned.length ? { assetIds: [...shot.assetIds, ...mentioned] } : {}) });
   };
+  const [panel, setPanel] = useState("shot");
+  const inspectorScroll = useRef<HTMLDivElement>(null);
+  function showPanel(next: string) {
+    setPanel(next);
+    if (inspectorScroll.current) inspectorScroll.current.scrollTop = 0;
+  }
   const [open, setOpen] = useState<Section | null>(null);
   const toggle = (s: Section) => setOpen((o) => (o === s ? null : s));
   const [models, setModels] = useState<Partial<Record<View, string>>>({});
@@ -417,7 +428,18 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
 
   return (
     <>
-      <div className="inspector__scroll">
+      <div className="shot-switch" role="group" aria-label="Controles del plano">
+        {([["shot", "board", "Plano"], ["space", "cube", "Escena 3D"], ["review", "shield", "Revisión"]] as const).map(([id, icon, label]) =>
+          <button key={id} type="button" aria-pressed={panel === id} onClick={() => showPanel(id)}><Icon name={icon} size={15}/>{label}</button>
+        )}
+      </div>
+      <p className="inspector__hint" role="note">
+        {panel === "shot" ? "Qué ocurre, quién está y cómo se divide el clip."
+          : panel === "space" ? "Dónde está cada uno y qué ve la cámara."
+          : "Qué prompt se enviará y qué conviene revisar antes de generar."}
+      </p>
+      <div className="inspector__scroll" ref={inspectorScroll}>
+        <div hidden={panel !== "shot"}>
         <div className="inspector__head">
           <div className="meta-row">
             <span className="mono">Plano {pad(idx + 1)}</span>
@@ -471,10 +493,10 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
         </div>
 
         <div className="inspector__main">
-          <Field label="Intención del plano">
+          <Field label="Qué ocurre" hint="Una frase: quién hace qué y dónde.">
             <TextArea value={shot.description} onCommit={(description) => set({ description })} rows={2} placeholder="Describe qué sucede en una frase." />
           </Field>
-          <Disclosure title="Acción y puesta en escena" peek={shot.action || "Sin definir"} open={open === "action"} onToggle={() => toggle("action")}>
+          <Disclosure icon="edit" title="Acción y puesta en escena" peek={shot.action ? brief(shot.action) : "Sin definir"} open={open === "action"} onToggle={() => toggle("action")}>
             <MentionTextArea value={shot.action} onCommit={(v) => setText("action", v)} items={mentionables} rows={4} ariaLabel="Qué se ve" placeholder="@elena stands under the clock, then turns her head toward the train doors…" />
             <MentionChips texts={[shot.action, shot.camera, shot.notes]} items={mentionables} />
             <span className="hint">En inglés y en orden. Escribe @ para llamar a un personaje, lugar, objeto, plano o material: entra con su apodo visual, nunca con su nombre.</span>
@@ -505,7 +527,7 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
             )}
           </Disclosure>
           <div className="field">
-            <span className="label">En el plano</span>
+            <span className="label">Reparto y objetos en el plano</span>
             {projectAssets.length === 0 ? (
               <span className="hint">Crea primero el reparto y los lugares.</span>
             ) : (
@@ -523,8 +545,12 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
           </div>
         </div>
 
+        <Disclosure icon="chat" title="Diálogo" peek={shot.dialogue.length ? `${shot.dialogue.length} frase${shot.dialogue.length > 1 ? "s" : ""}` : "Nadie habla"} open={open === "dialogue"} onToggle={() => toggle("dialogue")}>
+          <Dialogue shot={shot} speakers={inShot.filter((a) => a.kind === "character")} set={set} />
+        </Disclosure>
+
         <Disclosure
-          title="Planos del clip"
+          icon="cut" title="Planos del clip"
           peek={shot.cuts?.length ? `${shot.cuts.length} planos · ${shot.duration} s` : "Un solo plano"}
           open={open === "cuts"}
           onToggle={() => toggle("cuts")}
@@ -607,7 +633,18 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
           </Button>
         </Disclosure>
 
-        <Disclosure title="Cámara" peek={[shot.camera, shot.lens].filter(Boolean).join(" · ") || "Sin definir"} open={open === "camera"} onToggle={() => toggle("camera")}>
+        </div>
+        <div hidden={panel !== "space"}>
+          <div className="direction-entry">
+            <a className="btn btn--primary" target="_blank" rel="noreferrer" href={`/estudio?project=${project.id}&shot=${shot.id}`}><Icon name="cube" size={16}/> Abrir el Estudio 3D ↗</a>
+            <p className="hint">Mueve a los personajes por el andén, coloca la cámara y ensaya la escena. Se abre en otra pestaña y no gasta nada.</p>
+            <ol className="direction-steps">
+              <li><b>Elige</b> a quien quieres mover.</li>
+              <li><b>Coloca</b> tocando el suelo.</li>
+              <li><b>Escribe</b> qué hace y reproduce.</li>
+            </ol>
+          </div>
+        <Disclosure icon="camera" title="Cámara del plano" peek={brief([shot.camera, shot.lens].filter(Boolean).join(" · ")) || "Sin definir"} open={open === "camera"} onToggle={() => toggle("camera")}>
           <Field label="Posición y movimiento" hint="Altura, distancia en metros y si se mueve.">
             <MentionTextArea value={shot.camera} onCommit={(v) => setText("camera", v)} items={mentionables} placeholder="Locked-off at eye level, 4 m away" ariaLabel="Posición y movimiento" />
           </Field>
@@ -617,7 +654,7 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
         </Disclosure>
 
         {(moving.length > 0 || absent.length > 0) && (
-          <Disclosure title="Dónde está cada cosa" peek={`${placed} de ${moving.length + absent.length}`} open={open === "positions"} onToggle={() => toggle("positions")}>
+          <Disclosure icon="move" title="Bloqueo de posiciones" peek={`${placed} de ${moving.length + absent.length}`} open={open === "positions"} onToggle={() => toggle("positions")}>
             <span className="hint">Anclado al lugar y en metros, nunca «a su derecha». Dónde acaba cada uno es donde empieza en el plano siguiente.</span>
             {ctx.continuity && moving.map((asset) => {
               const before = ctx.continuity?.before[asset.id];
@@ -681,11 +718,33 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
           </Disclosure>
         )}
 
-        <Disclosure title="Diálogo" peek={shot.dialogue.length ? `${shot.dialogue.length} frase${shot.dialogue.length > 1 ? "s" : ""}` : "Nadie habla"} open={open === "dialogue"} onToggle={() => toggle("dialogue")}>
-          <Dialogue shot={shot} speakers={inShot.filter((a) => a.kind === "character")} set={set} />
+        <SpatialPlanPanel key={"spatial-" + shot.id} shot={shot} assets={assetMap} />
+        <ShotScene3DPanel key={"scene3d-" + shot.id} shot={shot} />
+        </div>
+        <div hidden={panel !== "review"}>
+        <Disclosure
+          icon="wand" title="Prompt y modelo"
+          badge={issues.length > 0 ? <span className={`badge ${blocking.length ? "badge--err" : "badge--warn"}`}>{issues.length}</span> : undefined}
+          peek={"error" in compiled ? compiled.error : `${compiled.skill} · ${compiled.refs.length + compiled.refVideos.length + compiled.refAudios.length} referencias`}
+          open={open === "prompt"}
+          onToggle={() => toggle("prompt")}
+        >
+          <div className="field">
+            <span className="label">Modelo</span>
+            <Picker
+              value={model}
+              onChange={(value) => setModels((m) => ({ ...m, [view]: value }))}
+              label="Modelo"
+              options={(view !== "video" ? IMAGE_MODELS : VIDEO_MODELS).map((m) => ({ value: m.id, label: m.label, hint: m.bestFor }))}
+            />
+          </div>
+          {"error" in compiled ? (
+            <span className="hint">{compiled.error}</span>
+          ) : (
+            <PromptDetail compiled={compiled} shot={shot} view={view} model={model} override={activeRepair ? null : override} setOverride={setOverride} readOnly={!!activeRepair} />
+          )}
         </Disclosure>
-
-        <Disclosure title="Notas y referencia de edición" peek={shot.notes || "Sin notas"} open={open === "notes"} onToggle={() => toggle("notes")}>
+        <Disclosure icon="script" title="Notas y referencias" peek={brief(shot.notes) || "Sin notas"} open={open === "notes"} onToggle={() => toggle("notes")}>
           <Field label="Partir del fotograma de otro plano" hint="Mismo lugar al píxel; solo cambia lo que digas.">
             <Picker
               value={shot.editOf ?? ""}
@@ -738,38 +797,15 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
             onChange={(review) => set({ review })} onRepair={(proposal) => { setRepair(proposal); setOverride(null); setOpen("notes"); }} />
         )}
 
-        <SpatialPlanPanel key={"spatial-" + shot.id} shot={shot} assets={assetMap} />
-        <ShotScene3DPanel key={"scene3d-" + shot.id} shot={shot} />
         {view === "video" && shot.video?.status === "done" && shot.video.id && <TemporalAuditPanel key={"temporal-" + shot.id + shot.video.id} shot={shot} generationId={shot.video.id} />}
 
-        <Disclosure
-          title="Prompt"
-          badge={issues.length > 0 ? <span className={`badge ${blocking.length ? "badge--err" : "badge--warn"}`}>{issues.length}</span> : undefined}
-          peek={"error" in compiled ? compiled.error : `${compiled.skill} · ${compiled.refs.length + compiled.refVideos.length + compiled.refAudios.length} referencias`}
-          open={open === "prompt"}
-          onToggle={() => toggle("prompt")}
-        >
-          <div className="field">
-            <span className="label">Modelo</span>
-            <Picker
-              value={model}
-              onChange={(value) => setModels((m) => ({ ...m, [view]: value }))}
-              label="Modelo"
-              options={(view !== "video" ? IMAGE_MODELS : VIDEO_MODELS).map((m) => ({ value: m.id, label: m.label, hint: m.bestFor }))}
-            />
-          </div>
-          {"error" in compiled ? (
-            <span className="hint">{compiled.error}</span>
-          ) : (
-            <PromptDetail compiled={compiled} shot={shot} view={view} model={model} override={activeRepair ? null : override} setOverride={setOverride} readOnly={!!activeRepair} />
-          )}
-        </Disclosure>
+        </div>
       </div>
 
       <div className="inspector__foot">
         {stale && <p className="hint" role="status">Versión desactualizada. Cambió algún dato o referencia de este resultado.</p>}
         {(blocking.length > 0 && override === null) || warnings.length > 0 ? (
-          <Button className="issue" style={{ border: 0, background: "none", padding: 0, cursor: "pointer", textAlign: "left" }} onClick={() => setOpen("prompt")}>
+          <Button className="issue" style={{ border: 0, background: "none", padding: 0, cursor: "pointer", textAlign: "left" }} onClick={() => { showPanel("review"); setOpen("prompt"); }}>
             <span className={`dot ${blocking.length && override === null ? "dot--err" : "dot--warn"}`} />
             <span>
               {(blocking.length && override === null ? blocking : warnings)[0].message}{" "}
@@ -862,7 +898,7 @@ function FrameReview({ shot, generationId, open, onToggle, onChange, onRepair }:
   const failed = Object.values(review.checks).filter((value) => value === "fail").length;
   const reviewed = Object.keys(review.checks).length;
   return (
-    <Disclosure title="Revisión de continuidad" peek={failed ? failed + " discrepancias" : reviewed + "/" + REVIEW_FACTS.length + " revisados"} open={open} onToggle={onToggle}>
+    <Disclosure icon="shield" title="Revisión de continuidad" peek={failed ? failed + " discrepancias" : reviewed + "/" + REVIEW_FACTS.length + " revisados"} open={open} onToggle={onToggle}>
       {REVIEW_FACTS.map((fact) => (
         <Field key={fact} label={FACT_LABELS[fact]}>
           <Picker

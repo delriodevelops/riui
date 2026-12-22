@@ -84,7 +84,7 @@ export default function LibraryPage() {
   return (
     <GlobalShell title="Biblioteca">
       <div className="page">
-        <div className="page__inner stack" style={{ gap: 28 }}>
+        <div className="page__inner stack collections" style={{ gap: 28 }}>
           <div className="page__head" style={{ marginBottom: 0 }}>
             <div>
               <h2>Biblioteca</h2>
@@ -105,7 +105,7 @@ export default function LibraryPage() {
               <InputControl type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por nombre, @ o descripción…" aria-label="Buscar en la biblioteca" />
               {query && <Button type="button" className="collection-search__clear" onClick={() => setQuery("")} aria-label="Borrar búsqueda"><Icon name="close" size={15}/></Button>}
             </label>
-            <span className="hint" aria-live="polite">{query || kind !== "all" ? `${list.length} de ${assets.length} assets` : `${assets.length} assets`}</span>
+            <span className="hint" aria-live="polite">{query || kind !== "all" ? `${list.length} de ${assets.length} recursos` : `${assets.length} recursos`}</span>
           </div>
           {loadError && <div className="empty" role="alert"><b>No se pudo actualizar la biblioteca</b>{loadError}<Button variant="default" size="sm" onClick={() => void load()} disabled={loading}>{loading ? "Reintentando…" : "Reintentar"}</Button></div>}
           {loading && assets.length === 0 ? <div className="row muted"><span className="spinner" /> Cargando biblioteca…</div> : <div className="asset-grid">

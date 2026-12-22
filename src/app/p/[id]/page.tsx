@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useProject } from "@/components/project-context";
 import { useAssistant } from "@/components/assistant";
 import { intakeQuestionPrefix, pendingIntake } from "@/lib/domain/intake-questions";
+import { ProjectStrip } from "@/components/project-strip";
 import { Topbar } from "@/components/topbar";
 import { Icon } from "@/components/icons";
 import { Modal, TechFacts, Thumb } from "@/components/ui";
@@ -282,7 +283,7 @@ export default function FlowPage() {
     <>
       <Topbar title="Inicio" />
       <div className="page">
-        <div className="page__inner page__inner--narrow">
+        <div className="page__inner project-home">
           <div className="page__head">
             <div>
               <h2>{project.name}</h2>
@@ -317,7 +318,7 @@ export default function FlowPage() {
             <div className="next-card">
               <div className="next-card__body">
                 <span>Todo listo</span>
-                <b>El montaje te espera</b>
+                <b>Revisa el montaje</b>
                 <p>Todos los planos tienen su vídeo.</p>
               </div>
               <Link className="btn btn--primary btn--lg" href={`/p/${project.id}/montaje`}>
@@ -333,8 +334,14 @@ export default function FlowPage() {
               <Button variant="ghost" size="sm" onClick={openAudit}>
                 <Icon name="shield" size={13} /> Revisar proyecto
               </Button>
+              {project.shots[0] && (
+                <Link className="btn btn--ghost btn--sm" href={`/estudio?project=${project.id}&shot=${project.shots[0].id}`} target="_blank" rel="noreferrer">
+                  <Icon name="cube" size={13} /> Dirigir en 3D
+                </Link>
+              )}
           </div>
 
+          <ProjectStrip />
           <BudgetCard data={estimate.data} error={estimate.error} onRetry={estimate.reload} />
 
           {report && (
@@ -353,9 +360,9 @@ export default function FlowPage() {
             />
           )}
 
-          <section className="todo" aria-label="Lo que falta">
+          <section className="todo" aria-label="Tareas pendientes">
             <div className="group-head">
-              <h3>Lo que falta</h3>
+              <h3>Tareas pendientes</h3>
               <span className="faint mono">{pending.length}</span>
             </div>
             {pending.length === 0 ? (

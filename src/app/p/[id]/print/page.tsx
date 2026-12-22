@@ -1,6 +1,7 @@
 "use client";
 import { Button } from "@/components/ui/button";
 import { InputControl } from "@/components/ui/input";
+import Link from "next/link";
 import { useState } from "react";
 import { useProject } from "@/components/project-context";
 import { mediaUrl } from "@/components/api";
@@ -15,14 +16,15 @@ export default function PrintPage() {
     <div className="board" style={{ position: "fixed", inset: 0, overflow: "auto", zIndex: 10 }}>
       <header>
         <div>
+          <Link className="no-print board-back" href={`/p/${project.id}/storyboard`}>← Volver a Planos</Link>
           <h1>{project.name}</h1>
-          <div style={{ color: "#555", marginTop: 4 }}>{project.bible.logline}</div>
+          <div className="board-caption" style={{ marginTop: 4 }}>{project.bible.logline}</div>
         </div>
-        <div style={{ textAlign: "right", color: "#555" }}>
+        <div className="board-caption" style={{ textAlign: "right" }}>
           {project.shots.length} planos · {total}s · {project.settings.aspect}
           <div className="no-print board__controls">
             <label><InputControl type="checkbox" checked={technical} onChange={(e) => setTechnical(e.target.checked)} /> Detalles técnicos</label>
-            <Button variant="default" size="sm" onClick={() => window.print()}>
+            <Button variant="primary" onClick={() => window.print()}>
               Imprimir / guardar PDF
             </Button>
           </div>

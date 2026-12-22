@@ -15,7 +15,7 @@ function Frame({ children }: { children: React.ReactNode }) {
       <Rail project={project} />
       <main className="main">{children}</main>
       {a.open && (
-        <Drawer title="Asistente" onClose={() => a.setOpen(false)} wide expanded={expanded}
+        <Drawer title={<><span>Asistente</span><span className="drawer__title-note">· Propone cambios; tú confirmas</span></>} onClose={() => a.setOpen(false)} wide expanded={expanded}
           actions={<Button variant="ghost" size="sm" className="assistant-size" aria-pressed={expanded} onClick={() => setExpanded(!expanded)}>
             {expanded ? "Reducir" : "Ampliar"}
           </Button>}>

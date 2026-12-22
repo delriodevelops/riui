@@ -8,3 +8,6 @@ next-env.d.ts
 data/
 !seed/
 .review/
+
+# Material de trabajo y paquetes de diseño (no se versiona)
+work/

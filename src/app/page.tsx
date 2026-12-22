@@ -1,19 +1,20 @@
 "use client";
 import { Button } from "@/components/ui/button";
 import { InputControl, TextControl } from "@/components/ui/input";
+import { DropdownMenu } from "radix-ui";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { GlobalShell } from "@/components/shell";
 import { Icon } from "@/components/icons";
 import { Field, Modal } from "@/components/ui";
-import { api, mediaUrl } from "@/components/api";
+import { api, mediaUrl, posterUrl } from "@/components/api";
 import { useToast } from "@/components/toast";
 import { Dropzone, FileList, stageText, useIntake } from "@/components/intake";
 import { DropVeil, useFileDrop } from "@/components/drop";
 import { normalizeSearchText } from "@/lib/search";
 
-interface Row { id: string; name: string; shots: number; cover: string | null; updatedAt: string }
+interface Row { id: string; name: string; shots: number; cover: string | null; previewVideo?: string; updatedAt: string }
 
 export default function Home() {
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -98,21 +99,36 @@ export default function Home() {
       title="Proyectos"
       actions={
         <>
-          <Link href="/explorar-aha" className="btn btn--sm"><Icon name="sparkle" size={14} /> Pasear en AHA-3D</Link>
-          <Link href="/explorar-3dgs" className="btn btn--sm"><Icon name="cube" size={14} /> 3DGS</Link>
-          <Link href="/explorar" className="btn btn--sm"><Icon name="cube" size={14} /> Maqueta 3D</Link>
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger asChild>
+              <Button variant="ghost"><Icon name="cube" size={16}/> Herramientas 3D</Button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content className="studio-tools" align="end" sideOffset={6}>
+                {[
+                  ["/estudio", "Estudio 3D · Dirigir personajes"],
+                  ["/explorar-aha", "Recorrer el andén"],
+                  ["/explorar-3dgs", "3DGS"],
+                  ["/explorar", "Maqueta 3D"],
+                ].map(([href, label]) => (
+                  <DropdownMenu.Item asChild key={href}><Link href={href}>{label}</Link></DropdownMenu.Item>
+                ))}
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
           <Link href="/guia" className="btn btn--sm"><Icon name="script" size={14} /> Guía interactiva</Link>
         </>
       }
     >
-      <div className="page" {...homeDrop.handlers}>
+      <div className="page projects" {...homeDrop.handlers}>
         {homeDrop.over && <DropVeil title="Suelta para crear un proyecto con estos archivos" hint="También puedes soltarlos sobre un proyecto de la lista para añadirlos directamente." />}
         <div className="page__inner">
           <div className="page__head">
             <div>
-              <h2>Proyectos</h2>
+              <h2>Mis proyectos</h2>
               <p>Arrastra un guion, fotos o voces para empezar, o añádelos a un proyecto.</p>
             </div>
+            {!!rows?.length && <Button variant="primary" onClick={() => setOpen(true)}><Icon name="plus" size={17}/> Nuevo proyecto</Button>}
           </div>
           {rows && rows.length > 0 && (
             <div className="collection-tools">
@@ -136,10 +152,6 @@ export default function Home() {
             </div>
           ) : (
             <div className="project-grid">
-              <Button className="project-card project-card--new" onClick={() => setOpen(true)} style={{ border: 0, background: "none", padding: 0, textAlign: "left", cursor: "pointer" }}>
-                <div className="project-card__cover"><Icon name="plus" size={22} /></div>
-                <div className="project-card__meta"><b>Nuevo proyecto</b><span className="hint">Desde una idea, un guion o tus archivos</span></div>
-              </Button>
               {visibleRows.map((r) => (
                 <ProjectDropCard key={r.id} row={r} busy={dropProjectId === r.id} disabled={!!dropProjectId} onFiles={(dropped) => addToProject(r.id, dropped)} />
               ))}
@@ -171,7 +183,7 @@ export default function Home() {
         <Field label="Nombre">
           <InputControl className="input" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="EL ANDÉN" disabled={creating} />
         </Field>
-        <Field label="La idea, notas o el guion" hint="Lo que tengas, aunque esté desordenado. Si solo hay una idea, te propongo la historia.">
+        <Field label="La idea, notas o el guion" hint="Puedes empezar con una frase o pegar el guion completo.">
           <TextControl className="textarea" rows={5} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Una despedida en un andén de los años 40. Ella se queda, él sube al tren con una maleta…" disabled={creating} />
         </Field>
         <Dropzone onFiles={addFiles} disabled={creating} />
@@ -179,8 +191,8 @@ export default function Home() {
         {material && (
           <p className="hint" style={{ margin: 0 }}>
             {hasLlm
-              ? "Crea el proyecto entero: guion, biblia, personajes, localización, atrezo y todos los planos con sus assets enlazados. No genera imágenes ni gasta en modelos de imagen."
-              : "Sin clave de lenguaje: si el PDF o texto trae un guion estructurado, se crea el proyecto completo con el extractor local; si no, se guarda como material."}
+              ? "El asistente organizará tu material en guion, personajes, lugares y planos. No se generarán imágenes ni vídeos."
+              : "Sin modelo conectado, RIUI procesa los guiones estructurados en tu equipo y guarda el resto como material."}
           </p>
         )}
       </Modal>
@@ -189,14 +201,15 @@ export default function Home() {
 }
 
 function ProjectDropCard({ row, busy, disabled, onFiles }: { row: Row; busy: boolean; disabled: boolean; onFiles: (files: File[]) => void }) {
-  const cover = row.cover ? mediaUrl(row.cover) : row.name === "HANAMI" && row.shots === 8 ? "/examples/hanami-0.jpg" : row.name === "EL ANDÉN" && row.shots === 1 ? "/examples/anden.jpg" : undefined;
+  const [failed, setFailed] = useState(false);
+  const cover = row.cover ? mediaUrl(row.cover) : posterUrl(row.previewVideo);
   const { over, handlers } = useFileDrop({ onFiles, disabled: disabled || busy });
   return (
     <Link href={`/p/${row.id}`} className={`project-card${over ? " is-over" : ""}`} {...handlers}>
-      <div className="project-card__cover">{cover ? <img src={cover} alt="" /> : <Icon name="board" size={28} />}</div>
+      <div className="project-card__cover">{cover && !failed ? <img src={cover} alt="" loading="lazy" onError={() => setFailed(true)} /> : <Icon name="board" size={28} />}</div>
       <div className="project-card__meta">
         <b>{row.name}</b>
-        <span className="hint mono">{row.shots} {row.shots === 1 ? "clip" : "clips"} · {new Date(row.updatedAt).toLocaleDateString("es")}</span>
+        <span className="hint mono">{row.shots} {row.shots === 1 ? "plano" : "planos"} · {new Date(row.updatedAt).toLocaleDateString("es")}</span>
       </div>
       {over && <span className="project-card__drop">Soltar para añadir a «{row.name}»</span>}
       {busy && <span className="project-card__busy"><span className="spinner" /> Añadiendo…</span>}

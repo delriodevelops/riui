@@ -46,7 +46,7 @@ export default function ProjectSettingsPage() {
     <>
       <Topbar title="Ajustes del proyecto" />
       <div className="page">
-        <div className="page__inner stack" style={{ maxWidth: 760 }}>
+        <div className="page__inner stack settings-page" style={{ maxWidth: 760 }}>
           <div className="card">
             <div className="card__head">
               <h3>Proyecto</h3>
@@ -143,7 +143,7 @@ export default function ProjectSettingsPage() {
           </div>
           <div className="card">
             <div className="card__head">
-              <h3>Zona de peligro</h3>
+              <h3>Eliminar proyecto</h3>
             </div>
             <div className="card__body row">
               <span className="muted" style={{ fontSize: "var(--fs-s)" }}>Borra el proyecto. Los assets siguen en la biblioteca y los archivos generados en disco.</span>

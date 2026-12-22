@@ -149,7 +149,7 @@ export default function ResourcesPage() {
         )}
       </Topbar>
       <div className="page">
-        <div className="page__inner stack" style={{ gap: 28 }}>
+        <div className="page__inner stack collections" style={{ gap: 28 }}>
           <div className="row">
             <div className="seg" role="group" aria-label="Vista">
               <Button variant="custom" aria-pressed={tab === "cast"} onClick={() => setTab("cast")}>
@@ -161,7 +161,7 @@ export default function ResourcesPage() {
             </div>
             <span className="spacer" />
             <span className="hint row">
-              <Icon name="at" size={13} /> Todo tiene un @: escríbelo en cualquier campo para usarlo.
+              <Icon name="at" size={13} /> Escribe @ para usar un recurso.
             </span>
           </div>
           <div className="collection-tools">
@@ -170,7 +170,7 @@ export default function ResourcesPage() {
               <InputControl type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tab === "cast" ? "Buscar en los recursos del proyecto…" : "Buscar en la galería…"} aria-label={tab === "cast" ? "Buscar en reparto y lugares" : "Buscar en la galería"} />
               {query && <Button type="button" className="collection-search__clear" onClick={() => setQuery("")} aria-label="Borrar búsqueda"><Icon name="close" size={15}/></Button>}
             </label>
-            <span className="hint" aria-live="polite">{tab === "gallery" ? `${shown.length} de ${items.length} elementos` : `${projectAssets.filter((asset) => !normalizedQuery || [asset.name, asset.slug, asset.handle, asset.description, ...asset.tags].some((value) => normalizeSearchText(value).includes(normalizedQuery))).length} assets`}</span>
+            <span className="hint" aria-live="polite">{tab === "gallery" ? `${shown.length} de ${items.length} elementos` : `${projectAssets.filter((asset) => !normalizedQuery || [asset.name, asset.slug, asset.handle, asset.description, ...asset.tags].some((value) => normalizeSearchText(value).includes(normalizedQuery))).length} recursos`}</span>
           </div>
 
           {tab === "cast" ? (
@@ -319,7 +319,7 @@ export default function ResourcesPage() {
           <InputControl type="search" value={pickerQuery} onChange={(event) => setPickerQuery(event.target.value)} placeholder="Buscar por nombre, @ o descripción…" aria-label="Buscar assets de la biblioteca" />
           {pickerQuery && <Button type="button" className="collection-search__clear" onClick={() => setPickerQuery("")} aria-label="Borrar búsqueda"><Icon name="close" size={15}/></Button>}
         </label>
-        <span className="hint" aria-live="polite">{pickerAssets.length} de {others.length} assets disponibles</span>
+        <span className="hint" aria-live="polite">{pickerAssets.length} de {others.length} recursos disponibles</span>
         <div className="asset-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", maxHeight: 420, overflow: "auto" }}>
           {pickerAssets.map((x) => (
             <AssetCard

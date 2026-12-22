@@ -1,0 +1,45 @@
+/* Shared controls for the standalone spatial viewers. */
+body :is(.glass, .pill, .hint, #brand, #hint) {
+  border-radius: 18px;
+  box-shadow: 0 4px 20px rgb(0 0 0 / 10%);
+}
+body :is(.chip-btn, .actor, #camera-bar button, .bar button, #reset, #enter) {
+  border-radius: 12px;
+  min-height: 40px;
+  font-size: 14px;
+}
+body :is(button, a, input):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px #161618;
+}
+@media (prefers-reduced-motion: reduce) {
+  body :is(button, .hint, .glass) { transition: none; }
+}
+
+.studio-director #console { overflow:hidden; }
+.studio-director #console > * { flex-shrink:0; }
+.studio-director #log { min-height:0; flex:none; max-height:72px; }
+.studio-director #direction { padding:14px; border-bottom:1px solid var(--line); }
+.studio-director #direction label { display:block; font-weight:600; font-size:14px; }
+.studio-director .direction-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+.studio-director .direction-kind { color:var(--faint); font:10px var(--font-mono); letter-spacing:.08em; text-transform:uppercase; }
+.studio-director #direction .tools { display:flex; gap:6px; margin-top:8px; }
+.studio-director #direction .tools--wide button { display:flex; align-items:center; gap:8px; text-align:left; padding:7px 10px; }
+.studio-director #direction .tool-ico { font-size:17px; line-height:1; flex:none; }
+.studio-director #direction .tools--wide b { display:block; font-weight:600; font-size:13.5px; }
+.studio-director #direction .tools--wide small { display:block; color:var(--muted); font-size:11px; }
+.studio-director #direction .tools--wide button[aria-pressed=true] small { color:inherit; opacity:.72; }
+.studio-director #direction .tools--turn button { font-size:13px; }
+.studio-director #direction :is(select,button) { width:100%; min-height:38px; border:1px solid var(--line); border-radius:11px; background:var(--bg); color:var(--text); font:inherit; font-size:14px; cursor:pointer; }
+.studio-director #direction select { margin-top:6px; padding:0 10px; }
+.studio-director #direction button:hover { background:var(--hover); }
+.studio-director #direction button[aria-pressed=true] { background:var(--primary); color:var(--on-primary); }
+.studio-director #guide { margin:10px 0 0; color:var(--muted); font-size:14px; line-height:1.4; }
+.studio-director #view.placing { cursor:crosshair; }
+.studio-director #direction select:focus-visible { outline:2px solid var(--primary); }
+.studio-director #cast { max-height:calc(100dvh - 280px); overflow:auto; }
+@media (max-width:760px) {
+  .studio-director #console { top:auto; bottom:170px; height:36dvh; width:calc(100vw - 36px); }
+  .studio-director #cast { display:none; }
+}

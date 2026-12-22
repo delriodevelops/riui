@@ -8,15 +8,15 @@ const KEY = "riui-theme";
 function readTheme(): ThemeChoice {
   try {
     const v = localStorage.getItem(KEY);
-    return v === "light" || v === "dark" ? v : "system";
+    return v === "system" || v === "dark" ? v : "light";
   } catch {
-    return "system";
+    return "light";
   }
 }
 
-/** Appearance selector. The default is the system theme; an explicit choice is remembered in this browser. */
+/** Appearance selector. The default is light; an explicit choice is remembered in this browser. */
 export function ThemeSelect() {
-  const [choice, setChoice] = useState<ThemeChoice>("system");
+  const [choice, setChoice] = useState<ThemeChoice>("light");
   useEffect(() => {
     setChoice(readTheme());
     const sync = () => setChoice(readTheme());
@@ -26,8 +26,7 @@ export function ThemeSelect() {
   const pick = (next: ThemeChoice) => {
     setChoice(next);
     try {
-      if (next === "system") localStorage.removeItem(KEY);
-      else localStorage.setItem(KEY, next);
+      localStorage.setItem(KEY, next);
     } catch {}
     document.documentElement.dataset.theme = next === "system"
       ? window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"

@@ -6,7 +6,7 @@ import { station } from "./aha-station.js";
  *
  * - Renderiza el decorado detallado y cápsulas de posición por personaje/objeto.
  * - La dirección se da por texto o voz y se ve al instante.
- * - «Haz la animación» guarda la dirección en el plano y renderiza el MP4 con
+ * - «Crear referencia MP4» guarda la dirección en el plano y renderiza el MP4 con
  *   los mismos datos que has visto (API local de RIUI, sin gastar créditos).
  *
  * Las coordenadas de dirección son metros del plano (las mismas que usa
@@ -87,7 +87,7 @@ const state = {
   assets: [],
   duration: 10,
   time: 0,
-  playing: true,
+  playing: false,
   actors: [],
   selectedId: null,
   cameraSelected: false,
@@ -627,29 +627,42 @@ function addMsg(role, text) {
   logEl.append(div);
   while (logEl.children.length > 60) logEl.firstElementChild.remove();
   logEl.scrollTop = logEl.scrollHeight;
+  return div;
 }
 
 function renderCast() {
-  castEl.querySelectorAll(".actor").forEach((element) => element.remove());
-  for (const actor of state.actors) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "actor";
-    button.setAttribute("aria-pressed", String(actor.id === state.selectedId));
-    const holder = holderAt(actor, state.time);
-    const carrying = state.actors.filter((entry) => holderAt(entry, state.time)?.id === actor.id);
-    const detail = holder
-      ? `en ${holder.name}`
-      : carrying.length
-        ? `lleva ${carrying.map((entry) => entry.name).join(", ")}`
-        : `${actor.keys.length} momento${actor.keys.length === 1 ? "" : "s"}`;
-    button.innerHTML = `<i style="background:${actor.color};color:${actor.color}"></i><span>${escapeHtml(actor.name)}</span><small>${escapeHtml(detail)}</small>`;
-    button.onclick = () => {
-      state.selectedId = actor.id;
-      state.cameraSelected = false;
-      renderCast();
-    };
-    castEl.append(button);
+  syncDirection();
+  castEl.querySelectorAll(".actor, .cast-group").forEach((element) => element.remove());
+  const groups = [
+    ["Personas", state.actors.filter((actor) => actor.kind === "character")],
+    ["Objetos", state.actors.filter((actor) => actor.kind !== "character")],
+  ];
+  for (const [label, actors] of groups) {
+    if (!actors.length) continue;
+    const heading = document.createElement("span");
+    heading.className = "cast-title cast-group";
+    heading.textContent = label;
+    castEl.append(heading);
+    for (const actor of actors) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "actor";
+      button.setAttribute("aria-pressed", String(actor.id === state.selectedId));
+      const holder = holderAt(actor, state.time);
+      const carrying = state.actors.filter((entry) => holderAt(entry, state.time)?.id === actor.id);
+      const detail = holder
+        ? `en ${holder.name}`
+        : carrying.length
+          ? `lleva ${carrying.map((entry) => entry.name).join(", ")}`
+          : `${actor.keys.length} momento${actor.keys.length === 1 ? "" : "s"}`;
+      button.innerHTML = `<i style="background:${actor.color};color:${actor.color}"></i><span>${escapeHtml(actor.name)}</span><small>${escapeHtml(detail)}</small>`;
+      button.onclick = () => {
+        state.selectedId = actor.id;
+        state.cameraSelected = false;
+        renderCast();
+      };
+      castEl.append(button);
+    }
   }
   const cameraChip = document.createElement("button");
   cameraChip.type = "button";
@@ -856,40 +869,73 @@ function renderQuickActions() {
   }
 }
 
+const CAMERA_HINT = {
+  shot: "La cámara guardada del plano, segundo a segundo.",
+  follow: "La cámara sigue a quien tengas seleccionado.",
+  orbit: "Mueve la vista tú: arrastra para mirar y usa la rueda para acercarte.",
+};
 function renderCameraBar() {
   for (const button of document.querySelectorAll("#camera-bar button")) {
     button.setAttribute("aria-pressed", String(button.dataset.mode === state.cameraMode));
   }
+  const hint = $("camera-hint");
+  if (hint) hint.textContent = CAMERA_HINT[state.cameraMode] ?? "";
 }
 
-function showOnboarding() {
-  try {
-    if (localStorage.getItem("riui.studio.onboarded") === "1") return;
-  } catch {}
-  const card = document.createElement("div");
-  card.className = "msg studio onboard";
-  card.innerHTML = `<b>Dirige como en un rodaje</b>
-    <ol>
-      <li>Elige a quién en el reparto, a la izquierda.</li>
-      <li>Escribe o di qué hace: «Elena espera 2 segundos y camina al reloj».</li>
-      <li>La cámara está arriba: <b>Toma</b> es la del plano, <b>Seguir</b> va con un personaje y <b>Libre</b> es tu vista.</li>
-      <li>Cuando esté: <b>Haz la animación</b>.</li>
-    </ol>
-    <div class="row"><button type="button" id="onboard-try" class="primary">Probar un ejemplo</button><button type="button" id="onboard-ok">Entendido</button></div>`;
-  logEl.append(card);
-  logEl.scrollTop = logEl.scrollHeight;
-  const dismiss = () => {
-    try {
-      localStorage.setItem("riui.studio.onboarded", "1");
-    } catch {}
-    card.remove();
-  };
-  card.querySelector("#onboard-ok").onclick = dismiss;
-  card.querySelector("#onboard-try").onclick = () => {
-    dismiss();
-    runCommand("Elena espera 2 segundos y camina al reloj");
-  };
+let placement = null;
+const subject = $("subject");
+function setPlacement(tool) {
+  placement = tool;
+  canvas.classList.toggle("placing", !!tool);
+  for (const id of ["place", "walk"]) $(id).setAttribute("aria-pressed", String(tool === id));
+  $("guide").textContent = tool
+    ? (tool === "walk" ? "Toca el suelo donde debe terminar el movimiento." : "Toca el suelo para fijar su posición en este instante.") + " Pulsa Esc para cancelar."
+    : state.cameraSelected || !selected()
+      ? (state.actors.length ? "Ajusta la cámara o elige a alguien del reparto." : "Añade un personaje al plano para moverlo aquí.")
+      : "Toca el suelo para colocarlo, o escribe qué hace.";
 }
+function syncDirection() {
+  subject.replaceChildren(...state.actors.map(actor => new Option(actor.name, actor.id)), new Option("Cámara", ""));
+  subject.value = state.cameraSelected ? "" : selected()?.id ?? "";
+  $("movement").hidden = !subject.value;
+  setPlacement(null);
+}
+subject.onchange = () => {
+  state.cameraSelected = !subject.value;
+  if (subject.value) state.selectedId = subject.value;
+  renderCast();
+};
+for (const id of ["place", "walk"]) $(id).onclick = () => {
+  state.playing = false;
+  updateClock();
+  if (id === "walk" && state.duration - state.time < 0.05) return toast("Retrocede en la línea de tiempo para dejar espacio al movimiento.");
+  setPlacement(placement === id ? null : id);
+};
+window.addEventListener("keydown", event => {
+  if (event.key === "Escape") setPlacement(null);
+});
+$("center").onclick = () => {
+  const actor = selected();
+  if (!actor) return;
+  const [x,y,z] = actorPose(actor, state.time).positionM;
+  state.cameraMode = "orbit";
+  Object.assign(state.orbit, {pivot:[x,y+1,z], radius:4, phi:0.22});
+  renderCast();
+  updateClock();
+};
+for (const [id, delta] of [["turn-left", 15], ["turn-right", -15]]) $(id).onclick = () => {
+  const actor = selected();
+  if (!actor) return;
+  state.playing = false;
+  const before = snapshot();
+  const pose = actorPose(actor, state.time);
+  if (holderAt(actor, state.time)) dropCarry(actor);
+  setKey(actor, state.time, pose.positionM, (pose.yawDeg ?? 0) + delta);
+  commit(before);
+  rebuildLanes();
+  renderCast();
+  updateClock();
+};
 
 function rebuildLanes() {
   lanesEl.innerHTML = "";
@@ -1687,6 +1733,7 @@ canvas.addEventListener("pointerup", (event) => {
     let node = hit.object;
     while (node && !node.userData.actorId) node = node.parent;
     if (node?.userData.actorId) {
+      state.cameraSelected = false;
       state.selectedId = node.userData.actorId;
       renderCast();
       addMsg("system", `Seleccionado: ${selected()?.name}.`);
@@ -1694,13 +1741,22 @@ canvas.addEventListener("pointerup", (event) => {
     }
   }
   const actor = selected();
-  if (!actor) return;
+  if (!actor || state.cameraSelected || !placement) return;
   const ground = new T.Vector3();
-  if (!raycaster.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), ground)) return;
+  if (!raycaster.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), ground)) return toast("Apunta al suelo del andén.");
   const position = unplace(ground);
   const before = snapshot();
-  setKey(actor, state.time, [position[0], sample(actor.keys, state.time).positionM[1], position[2]]);
-  if (commit(before)) addMsg("studio", `${actor.name} colocado donde has tocado.`);
+  let message;
+  if (placement === "walk") {
+    message = moveTo(actor, position);
+  } else {
+    if (holderAt(actor, state.time)) dropCarry(actor);
+    const pose = sample(actor.keys, state.time);
+    setKey(actor, state.time, [position[0], pose.positionM[1], position[2]], pose.yawDeg);
+    message = actor.name + " · posición fijada en el segundo " + state.time.toFixed(1);
+  }
+  if (commit(before)) toast(message);
+  renderCast();
   rebuildLanes();
 });
 canvas.addEventListener("wheel", (event) => {
@@ -1971,10 +2027,13 @@ $("say").addEventListener("submit", (event) => {
   runCommand(commandEl.value);
 });
 playBtn.addEventListener("click", () => {
+  setPlacement(null);
   state.playing = !state.playing;
   updateClock();
 });
 scrubEl.addEventListener("input", () => {
+  state.playing = false;
+  setPlacement(null);
   state.time = clamp(Number(scrubEl.value) || 0, 0, state.duration);
   updateClock();
 });
@@ -1991,6 +2050,28 @@ $("help-toggle").addEventListener("click", () => {
   const open = helpEl.classList.toggle("show");
   $("help-toggle").setAttribute("aria-expanded", String(open));
 });
+{
+  const coach = $("coach");
+  let seen = "done";
+  try { seen = localStorage.getItem("riui.studio.coach") ?? ""; } catch {}
+  const closeCoach = () => {
+    if (coach) coach.hidden = true;
+    try { localStorage.setItem("riui.studio.coach", "done"); } catch {}
+  };
+  if (coach && seen !== "done") coach.hidden = false;
+  $("coach-close")?.addEventListener("click", closeCoach);
+  $("coach-start")?.addEventListener("click", closeCoach);
+  $("coach-example")?.addEventListener("click", () => {
+    closeCoach();
+    commandEl.value = "Elena camina al reloj y espera 2 segundos";
+    commandEl.focus();
+  });
+  $("coach-help")?.addEventListener("click", () => {
+    closeCoach();
+    helpEl.classList.add("show");
+    $("help-toggle").setAttribute("aria-expanded", "true");
+  });
+}
 $("undo").addEventListener("click", undo);
 $("redo").addEventListener("click", redo);
 for (const button of document.querySelectorAll("#camera-bar button")) {
@@ -1999,6 +2080,7 @@ for (const button of document.querySelectorAll("#camera-bar button")) {
     if (mode === "shot" && !state.cameraKeys.length) return toast("Este plano no tiene recorrido de cámara guardado.");
     if (mode === "follow" && !selected()) return toast("Elige antes un personaje del reparto.");
     state.cameraMode = mode;
+    renderCast();
     updateClock();
   });
 }
@@ -2047,9 +2129,16 @@ async function loadProject() {
 }
 
 async function boot() {
-  addMsg("system", "Preparando el andén en 3D…");
+  const loading = addMsg("system", "Preparando el andén en 3D…");
   try {
     await loadProject();
+    if (state.projectId) {
+      const exit = document.querySelector('a[target="_top"]');
+      if (exit) {
+        exit.href = "/p/" + encodeURIComponent(state.projectId) + "/storyboard";
+        exit.textContent = "Volver al plano";
+      }
+    }
     if (state.projectId) restoreDraft();
     renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: true });
     world = await station(renderer, () => {});
@@ -2062,12 +2151,14 @@ async function boot() {
     rebuildLanes();
     updateClock();
     state.ready = true;
-    addMsg("studio", `Andén listo. <b>${escapeHtml(selected()?.name ?? "Reparto")}</b> seleccionado. Escribe qué hace o toca el mapa.`);
+    loading?.remove();
+    addMsg("studio", `Andén listo. Elige una acción o escribe una indicación.`);
     renderQuickActions();
-    showOnboarding();
+
     requestAnimationFrame(frame);
   } catch (error) {
     console.error(error);
+    loading?.remove();
     addMsg("error", `No se pudo abrir el estudio: ${error.message}`);
   }
 }

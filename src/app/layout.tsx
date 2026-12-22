@@ -19,7 +19,7 @@ const themeScript = `(() => {
     const root = document.documentElement;
     root.dataset.theme = choice === "light" || choice === "dark"
       ? choice
-      : system.matches ? "dark" : "light";
+      : choice === "system" && system.matches ? "dark" : "light";
   }
   apply();
   system.addEventListener("change", apply);

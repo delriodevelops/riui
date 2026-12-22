@@ -93,6 +93,7 @@
       max-height: calc(100dvh - 270px); overflow: auto; scrollbar-width: thin; padding-bottom: 4px;
     }
     .cast-title { color: var(--muted); font: 10px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; padding-left: 4px; }
+    .cast-group { margin-top: 6px; }
     .actor {
       display: flex; align-items: center; gap: 9px; text-align: left;
       padding: 8px 11px; border-radius: 999px; border: 1px solid var(--line);
@@ -114,6 +115,12 @@
     #camera-bar button { border: 1px solid transparent; background: transparent; border-radius: 999px; padding: 5px 10px; font-size: 12px; color: var(--muted); transition: background var(--t) var(--ease); }
     #camera-bar button:hover { background: var(--hover); color: var(--text); }
     #camera-bar button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-ink); font-weight: 600; }
+    #camera-hint { margin: 0; padding: 6px 12px 0; color: var(--faint); font-size: 11.5px; line-height: 1.35; flex: none; }
+    .console-step { display: flex; align-items: center; gap: 7px; padding: 10px 14px 2px; color: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+    .console-step span { width: 17px; height: 17px; border-radius: 999px; background: var(--text); color: var(--bg); display: grid; place-items: center; font: 10px var(--font-mono); letter-spacing: 0; }
+    .console-step--order { border-top: 1px solid var(--line); padding: 9px 14px 0; flex: none; }
+    #console-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+    #console-scroll > * { flex-shrink: 0; }
     #log { flex: 1; overflow: auto; padding: 14px 14px 4px; display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; }
     .msg { max-width: 94%; border-radius: var(--r-m); padding: 8px 11px; font-size: 13px; white-space: pre-wrap; }
     .msg.user { align-self: flex-end; background: var(--primary); color: var(--on-primary); border-bottom-right-radius: 4px; font-weight: 500; }
@@ -214,12 +221,34 @@
     #quote-confirm { background: var(--primary); color: var(--on-primary); border: 0; border-radius: var(--r-s); padding: 9px 16px; font-weight: 600; }
     #quote-confirm:hover { background: var(--primary-hover); }
     #quote-confirm:disabled { opacity: .4; cursor: not-allowed; }
-    #help { position: fixed; left: 218px; top: 72px; width: min(370px, calc(100vw - 36px)); padding: 16px; display: none; z-index: 4; }
+    #help { position: fixed; left: 218px; top: 72px; width: min(370px, calc(100vw - 36px)); max-height: calc(100dvh - 272px); overflow: auto; overscroll-behavior: contain; padding: 16px; display: none; z-index: 4; }
     #help.show { display: block; }
     #help h3 { margin: 0 0 8px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
     #help p { margin: 0 0 8px; color: var(--muted); font-size: 12.5px; }
     #help code { font-family: var(--font-mono); font-size: 11px; color: var(--accent-ink); background: var(--accent-soft); padding: 1px 4px; border-radius: 4px; }
     #help ul { margin: 0; padding-left: 16px; font-size: 12.5px; display: grid; gap: 5px; }
+    #coach {
+      position: fixed; left: 50%; top: 46%; transform: translate(-50%, -50%);
+      width: min(440px, calc(100vw - 36px)); padding: 22px; z-index: 7; display: grid; gap: 10px;
+      box-shadow: var(--shadow-l);
+    }
+    #coach[hidden] { display: none; }
+    #coach h3 { margin: 0; font-size: 19px; letter-spacing: -.01em; }
+    #coach ol { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+    #coach ol b { color: var(--text); font-weight: 600; }
+    #coach .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+    #coach button { border: 1px solid var(--line-strong); background: var(--bg); border-radius: 999px; padding: 8px 14px; font-size: 13px; }
+    #coach button.primary { background: var(--primary); color: var(--on-primary); border-color: var(--primary); font-weight: 600; }
+    #coach button:hover { background: var(--hover); }
+    #coach button.primary:hover { background: var(--primary-hover); }
+    .coach-kicker { font: 10px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--accent-ink); }
+    .coach-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .coach-close { border: 0; background: none; width: 28px; height: 28px; border-radius: 999px; color: var(--muted); font-size: 18px; line-height: 1; }
+    .coach-close:hover { background: var(--hover); color: var(--text); }
+    #help h4 { margin: 12px 0 4px; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--text); }
+    #help .help-lead { color: var(--muted); }
+    #help .help-shortcuts { margin: 10px 0 0; font-size: 11.5px; }
+    #help ul { margin-bottom: 4px; }
     @media (max-width: 860px) {
       #cast { display: none; }
       #console { top: auto; bottom: 190px; height: 36dvh; width: calc(100vw - 36px); }
@@ -235,50 +264,101 @@
       .top-actions .chip-btn:not(.icon-chip) { padding: 8px 11px; }
     }
   </style>
+<link rel="stylesheet" href="./clarity.css">
 </head>
-<body>
+<body class="studio-director">
   <canvas id="view" tabindex="0" aria-label="Vista 3D de la escena. Arrastra para mirar y haz clic para seleccionar o colocar."></canvas>
 
   <header>
-    <div class="brand"><span class="dot"></span><strong>Estudio 3D</strong><span id="project-name">El Andén</span></div>
+    <div class="brand"><span class="dot"></span><strong>Estudio 3D</strong><span id="project-name">Demo · El Andén</span></div>
     <div class="top-actions">
       <button class="chip-btn icon-chip" id="undo" type="button" title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button>
       <button class="chip-btn icon-chip" id="redo" type="button" title="Rehacer (Ctrl+Shift+Z)" aria-label="Rehacer">↷</button>
-      <button class="chip-btn" id="help-toggle" type="button" aria-expanded="false">¿Qué puedo decir?</button>
+      <button class="chip-btn" id="help-toggle" type="button" aria-expanded="false">Ayuda</button>
       <a class="chip-btn" href="/" target="_top">Salir</a>
     </div>
   </header>
 
-  <div id="cast" aria-label="Reparto de la escena"><span class="cast-title">Reparto</span></div>
+  <div id="cast" aria-label="Reparto de la escena"><span class="cast-title">En escena</span></div>
+
+  <div id="coach" class="glass" hidden>
+    <div class="coach-head">
+      <span class="coach-kicker">Primera vez aquí</span>
+      <button id="coach-close" class="coach-close" type="button" aria-label="Cerrar la guía">×</button>
+    </div>
+    <h3>Dirige la escena en tres pasos</h3>
+    <ol>
+      <li><b>Elige</b> a alguien del reparto, a la izquierda.</li>
+      <li><b>Coloca</b> tocando el suelo, o escribe «Elena camina al reloj».</li>
+      <li><b>Reproduce</b> abajo para ver el resultado.</li>
+    </ol>
+    <div class="row">
+      <button id="coach-example" class="primary" type="button">Probar un ejemplo</button>
+      <button id="coach-help" type="button">Ver la ayuda</button>
+    </div>
+  </div>
 
   <div id="help" class="glass">
-    <h3>Cómo funciona</h3>
-    <p><b>Momentos.</b> Cada personaje tiene una línea de tiempo con momentos: «0 s aquí», «2 s espera», «4 s camina a la puerta». Cuando hablas se añaden momentos. Los ves en la tira bajo el chat.</p>
-    <p><b>Cámara.</b> <b>Toma</b> reproduce sus claves y <b>Libre</b> te deja mirar alrededor. Toca <b>Cámara</b> en el reparto para editar cada clave: eliges su tipo (POV, seguir, primer plano, dos, general, contrapicado, picado, órbita), a quién apunta y la lente. Cada clave manda desde su segundo hasta la siguiente; «limpiar» deja solo el inicio y la seleccionada. <code>fija la cámara aquí</code> guarda la vista actual en ese segundo.</p>
-    <p><b>Acciones.</b> «Saluda», «golpea» o «mira a Tomás» mueven al personaje y además se escriben en la acción del plano, para que el modelo sepa qué interpreta.</p>
+    <h3>Guía rápida del estudio</h3>
+    <p class="help-lead">Es el andén en 3D: colocas al reparto y escribes lo que hace en el tiempo. Aquí no se cobra nada; el vídeo final con IA se pide aparte, con su coste a la vista.</p>
+    <h4>1 · Elige y coloca</h4>
     <ul>
-      <li><code>Elena camina al reloj</code> · <code>Tomás espera 2 segundos</code></li>
-      <li><code>Elena lleva la carta</code> · <code>Elena da la carta a Tomás</code> · <code>suelta la carta</code></li>
-      <li><code>Elena da un puñetazo a Tomás</code> · <code>maleta aquí</code></li>
-      <li><code>cámara sigue a Elena</code> · <code>primer plano de Tomás</code></li>
-      <li><code>reproduce</code> · <code>pausa</code> · <code>a los 8 segundos</code></li>
-      <li><code>deshaz</code> · <code>rehaz</code> · <code>descarta el borrador</code></li>
-      <li><code>haz la animación</code> · guarda y renderiza el MP4</li>
+      <li><b>Reparto</b> (izquierda): toca una persona, un objeto o la cámara.</li>
+      <li><b>Colocar aquí</b>: toca el suelo para fijar su posición en este instante.</li>
+      <li><b>Mover hasta</b>: toca el destino y se crea el recorrido.</li>
+      <li><b>Girar</b> y <b>Enfocar</b>: orientación del personaje y vista de la cámara.</li>
     </ul>
-    <p style="margin-top:8px">También puedes tocar una cápsula y hacer clic en el suelo para colocarla. Arrastra para mirar, usa la rueda para acercarte y WASD para recorrer el andén.</p>
+    <h4>2 · Escribe qué ocurre</h4>
+    <ul>
+      <li>Cada orden crea un <b>momento</b> en la línea de tiempo: <code>Elena camina al reloj</code>, <code>Tomás espera 2 segundos</code>, <code>primer plano de Elena</code>.</li>
+      <li>Los atajos solo rellenan la orden; no la ejecutan. Pulsa ↵ para enviarla.</li>
+      <li>La tira de momentos lista lo que has dirigido a cada personaje; la línea de tiempo de abajo lo reproduce.</li>
+    </ul>
+    <h4>3 · Revisa y guarda</h4>
+    <ul>
+      <li><b>Toma</b>: la cámara guardada del plano. <b>Seguir</b>: la cámara va tras el personaje. <b>Libre</b>: miras tú.</li>
+      <li><b>Reproduce</b> para ver la escena y <b>deshaz</b> si algo no encaja.</li>
+      <li><b>Crear referencia MP4</b> renderiza un vídeo local y gratis. El vídeo final se cotiza y se confirma aparte.</li>
+    </ul>
+    <p class="help-shortcuts">Ratón: arrastra para mirar, rueda para acercarte. Teclado: WASD para caminar, Esc para cancelar.</p>
   </div>
 
   <aside id="console" class="glass" aria-label="Consola de dirección">
     <div id="camera-bar" role="group" aria-label="Modo de cámara">
       <span class="bar-label">Cámara</span>
       <button type="button" data-mode="shot" aria-pressed="false" title="Reproduce las claves de cámara de la toma">Toma</button>
+      <button type="button" data-mode="follow" aria-pressed="false" title="Sigue al personaje seleccionado">Seguir</button>
       <button type="button" data-mode="orbit" aria-pressed="false" title="Tú miras alrededor; arrastra y usa la rueda">Libre</button>
     </div>
+    <p id="camera-hint">La cámara guardada del plano.</p>
     <div id="log" aria-live="polite"></div>
-    <div id="actor-strip" hidden>
-      <div class="strip-head"><i id="strip-dot"></i><b id="strip-name"></b><span id="strip-count"></span><button id="strip-delete" type="button" title="Borrar el último momento" aria-label="Borrar el último momento">−</button></div>
-      <div id="strip-keys" class="strip-keys"></div>
+    <div id="console-scroll">
+      <section id="direction">
+        <div class="console-step"><span>1</span><b>Elige y coloca</b></div>
+        <div class="direction-head">
+          <label for="subject">Dirigir a</label>
+          <span class="direction-kind">personaje o cámara</span>
+        </div>
+        <select id="subject"><option>Cargando escena…</option></select>
+        <div id="movement" hidden>
+          <div class="tools tools--wide">
+            <button id="place" aria-pressed="false"><span class="tool-ico" aria-hidden="true">✥</span><span><b>Colocar aquí</b><small>Toca el suelo</small></span></button>
+            <button id="walk" aria-pressed="false"><span class="tool-ico" aria-hidden="true">↝</span><span><b>Mover hasta</b><small>Marca el destino</small></span></button>
+          </div>
+          <div class="tools tools--turn">
+            <button id="turn-left" aria-label="Girar 15 grados a la izquierda">↶ Girar</button>
+            <button id="turn-right" aria-label="Girar 15 grados a la derecha">Girar ↷</button>
+            <button id="center" title="Acerca la cámara a la selección">Enfocar</button>
+          </div>
+        </div>
+        <p id="guide" role="status">Preparando el andén…</p>
+      </section>
+      <div id="actor-strip" hidden>
+        <div class="strip-head"><i id="strip-dot"></i><b id="strip-name"></b><span id="strip-count"></span><button id="strip-delete" type="button" title="Borrar el último momento" aria-label="Borrar el último momento">−</button></div>
+        <div id="strip-keys" class="strip-keys"></div>
+      </div>
     </div>
+    <div class="console-step console-step--order"><span>2</span><b>Escribe qué ocurre</b></div>
     <div id="quick-actions" aria-label="Acciones rápidas"></div>
     <div id="interim" aria-hidden="true"></div>
     <form id="say" autocomplete="off">
@@ -293,7 +373,7 @@
     <div id="clock">00.0 <span>/ 10.0 s</span></div>
     <input id="scrub" type="range" min="0" max="10" step="0.01" value="0" aria-label="Tiempo de la toma" />
     <div id="lanes"></div>
-    <button id="export" type="button"><span class="long">Haz la animación</span><span class="short">MP4</span></button>
+    <button id="export" type="button"><span class="long">Crear referencia MP4</span><span class="short">MP4</span></button>
   </footer>
 
   <div id="toast" role="status"></div>

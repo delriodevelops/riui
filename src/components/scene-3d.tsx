@@ -1159,16 +1159,16 @@ export function ShotScene3DPanel({ shot }: { shot: Shot }) {
   return (
     <>
       <NativeDisclosure
-        title="Encuadre espacial (3D)"
+        title="Encuadre en 3D"
         peek={scene
           ? `${placed} colocado${placed === 1 ? "" : "s"} · ${guidance.fresh ? "guía al día" : guidance.reason === "stale" ? "guía desactualizada" : "sin guía"}${bounds ? ` · ${bounds.widthM} × ${bounds.lengthM} m` : ""}`
           : "Proxy estimado · sin plano guardado"}
       >
         <div className="stack-s">
-          <span className="hint">Previsualización local y gratuita del lugar con la cámara del plano, personas y objetos colocados. Desde aquí puedes revisar el encuadre, ajustar cámara o bloqueo si hace falta y generar guías espaciales esquemáticas. El resto del flujo funciona sin abrirlo.</span>
+          <span className="hint">Mira el lugar desde la cámara del plano, con el reparto y los objetos ya colocados. Es local y gratis: sirve para revisar el encuadre y ajustar posiciones antes de generar.</span>
           <div className="row">
             <Button variant="primary" size="sm" onClick={() => setOpen(true)}>
-              <Icon name="cube" size={14} /> Abrir encuadre 3D
+              <Icon name="cube" size={14} /> Ver el encuadre en 3D
             </Button>
             <span className="hint">{scene ? `${resolved?.scene.anchors.length ?? 0} anclas · ${resolved?.scene.geometry?.length ?? 0} primitivas` : "Geometría estimada automática"}</span>
           </div>

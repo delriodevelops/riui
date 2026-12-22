@@ -525,3 +525,15 @@
 .guide .chapter .wrap {
   width: 100%;
 }
+
+/* Keep the guide controls consistent with the studio. */
+.guide .nav a, .guide .footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 8px;
+  border-radius: 12px;
+}
+.guide .chapterButton, .guide .engineCard { border-radius: 18px; }
+.guide .chapterButton:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+.guide .practice { padding-block: 22px; }

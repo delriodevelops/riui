@@ -1,4 +1,5 @@
 "use client";
+import { DropdownMenu } from "radix-ui";
 import { CinemaPlayer } from "./cinema-player";
 import { Button } from "@/components/ui/button";
 import { InputControl, TextControl } from "@/components/ui/input";
@@ -22,8 +23,7 @@ import { Copy, Disclosure, Field, Input, Issues, LinesField, Modal, NativeDisclo
 export const KIND_LABEL: Record<AssetKind, string> = { character: "Personaje", location: "Localización", prop: "Atrezo", style: "Estilo" };
 export const KIND_PLURAL: Record<AssetKind, string> = { character: "Personajes", location: "Localizaciones", prop: "Atrezo", style: "Estilo" };
 
-const ROLE: Record<RefRole, { label: string; help: string }> = {
-  face: { label: "Cara", help: "Face lock frontal sobre gris 18 %. Solo identidad." },
+const ROLE: Record<RefRole, { label: string; help: string }> = {  face: { label: "Cara", help: "Face lock frontal sobre gris 18 %. Solo identidad." },
   outfit: { label: "Vestuario", help: "Cuerpo entero con la cara de la referencia. Solo ropa." },
   sheet: { label: "Hoja", help: "Tres paneles: frente sin cabeza, espalda, cara. La que usan los planos." },
   plate: { label: "Plancha", help: "El lugar vacío, vista principal." },
@@ -31,6 +31,9 @@ const ROLE: Record<RefRole, { label: string; help: string }> = {
   object: { label: "Objeto", help: "El objeto sobre gris; la escala va en texto." },
   style: { label: "Estilo", help: "Solo color y grano. Se sube, no se genera." },
   sweep: { label: "Barrido 360°", help: "Un giro completo por el lugar vacío. De él salen las planchas de cada ángulo." },
+};
+const ROLE_ICON: Record<RefRole, string> = {
+  face: "face", outfit: "shirt", sheet: "assets", plate: "map", reverse: "rotate", object: "cube", style: "palette", sweep: "camera",
 };
 
 /**
@@ -68,7 +71,7 @@ export function AssetEditor({
   const toast = useToast();
   const [genRole, setGenRole] = useState<RefRole | null>(null);
   const [genLight, setGenLight] = useState<string | undefined>(undefined);
-  const roles = REF_ROLES_BY_KIND[asset.kind];
+  const roles: RefRole[] = asset.kind === "character" ? ["sheet", "face", "outfit"] : REF_ROLES_BY_KIND[asset.kind];
 
   const attach = async (role: RefRole, file: File) => {
     try {
@@ -81,6 +84,25 @@ export function AssetEditor({
 
   const [open, setOpen] = useState<"details" | "locks" | "voice" | "identity" | null>(null);
   const t = (k: "details" | "locks" | "voice" | "identity") => setOpen((o) => (o === k ? null : k));
+  const slot = (role: RefRole) => {
+    const ref = asset.refs.find((r) => r.role === role && !r.light);
+    const busy = pending.some((g) => g.params.role === role && !g.params.variantId);
+    return (
+      <Slot
+        key={role}
+        role={role}
+        mediaId={ref?.mediaId}
+        busy={busy}
+        canGenerate={role !== "style"}
+        onUpload={(f) => attach(role, f)}
+        onGenerate={() => {
+          setGenLight(undefined);
+          setGenRole(role);
+        }}
+        onClear={() => onPatch({ refs: asset.refs.filter((r) => r.role !== role || !!r.light) })}
+      />
+    );
+  };
   return (
     <div>
       <div className="inspector__main" style={{ paddingTop: 20 }}>
@@ -94,33 +116,31 @@ export function AssetEditor({
           )}
         </div>
         <InputControl className="title-input" defaultValue={asset.name} key={asset.name} aria-label="Nombre" onBlur={(e) => e.target.value.trim() && e.target.value !== asset.name && onPatch({ name: e.target.value })} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
-        <SlugInput value={asset.slug} onCommit={(slug) => onPatch({ slug })} />
         {asset.kind === "character" && <CharacterPreparation key={asset.id} asset={asset} projectId={projectId} preferred={defaultModel} onReload={onReload} onVoice={() => setOpen("voice")} />}
-        <div className="field">
-          <span className="label">Referencias</span>
-          <div className="slots">
-            {roles.map((role) => {
-              const ref = asset.refs.find((r) => r.role === role && !r.light);
-              const busy = pending.some((g) => g.params.role === role && !g.params.variantId);
-              return (
-                <Slot
-                  key={role}
-                  role={role}
-                  mediaId={ref?.mediaId}
-                  busy={busy}
-                  canGenerate={role !== "style"}
-                  onUpload={(f) => attach(role, f)}
-                  onGenerate={() => {
-                    setGenLight(undefined);
-                    setGenRole(role);
-                  }}
-                  onClear={() => onPatch({ refs: asset.refs.filter((r) => r.role !== role || !!r.light) })}
-                />
-              );
-            })}
+        {asset.kind === "character" ? (
+          <>
+            <div className="field">
+              <span className="label">Hoja de personaje</span>
+              <div className="slots slots--hero">{slot("sheet")}</div>
+              <span className="hint">Es la referencia que usan los planos: rostro, vestuario y proporciones en una sola imagen. Si cambia la ropa, actualiza la hoja.</span>
+            </div>
+            <div className="field">
+              <span className="label">Referencias de apoyo</span>
+              <div className="slots">
+                {(["face", "outfit"] as RefRole[]).map(slot)}
+              </div>
+              <span className="hint">La cara fija la identidad; el vestuario, solo la ropa.</span>
+            </div>
+          </>
+        ) : (
+          <div className="field">
+            <span className="label">Referencias</span>
+            <div className="slots">
+              {roles.map(slot)}
+            </div>
+            <span className="hint">{asset.kind === "location" ? "La plancha fija el lugar; el contraplano sale de editarla (mismo sitio). Si lo subes hecho aparte, verifica sus hitos." : "Sobre gris neutro; la escala va en texto."}</span>
           </div>
-          <span className="hint">{asset.kind === "character" ? "En orden: cara, vestuario y hoja. Los planos usan la hoja." : asset.kind === "location" ? "La plancha fija el lugar; el contraplano sale de editarla (mismo sitio). Si lo subes hecho aparte, verifica sus hitos." : "Sobre gris neutro; la escala va en texto."}</span>
-        </div>
+        )}
         {asset.kind === "location" && lightStates.length > 1 && (
           <div className="field">
             <span className="label">Plancha con otra luz</span>
@@ -155,11 +175,14 @@ export function AssetEditor({
         {asset.kind === "location" && projectId && sweep && (
           <SweepCard asset={asset} projectId={projectId} {...sweep} busy={pending.some((g) => (g.params as { role?: string }).role === "sweep")} onStarted={onGenerated} onPatch={onPatch} />
         )}
+      </div>
+      <NativeDisclosure title="Descripción visual" peek={asset.description || "Sin definir"} defaultOpen={!asset.description}>
         <Field label="Cómo es" hint="En inglés. Lo visible, igual en todos los planos. Sin nombres ni edades.">
           <TextArea value={asset.description} onCommit={(description) => onPatch({ description })} rows={4} />
         </Field>
-      </div>
-      <Disclosure title="Apodo y escala" peek={[asset.handle, asset.scale].filter(Boolean).join(" · ") || "Sin definir"} open={open === "details"} onToggle={() => t("details")}>
+      </NativeDisclosure>
+      <Disclosure icon="at" title="Mención, apodo y escala" peek={[asset.handle, asset.scale].filter(Boolean).join(" · ") || "Sin definir"} open={open === "details"} onToggle={() => t("details")}>
+        <SlugInput value={asset.slug} onCommit={(slug) => onPatch({ slug })} />
         <Field label="Apodo visual" hint="Cómo se le llama en los prompts. El nombre nunca entra.">
           <Input value={asset.handle} onCommit={(handle) => onPatch({ handle })} placeholder="the woman in the garnet coat" />
         </Field>
@@ -174,11 +197,11 @@ export function AssetEditor({
           </Field>
         )}
       </Disclosure>
-      <Disclosure title="Lo que nunca cambia" peek={asset.locks.length ? `${asset.locks.length} · ${asset.locks[0]}` : "Nada fijado"} open={open === "locks"} onToggle={() => t("locks")}>
+      <Disclosure icon="shield" title="Lo que nunca cambia" peek={asset.locks.length ? `${asset.locks.length} · ${asset.locks[0]}` : "Nada fijado"} open={open === "locks"} onToggle={() => t("locks")}>
         <LinesField label="Una por línea" hint="El abrigo abotonado, una sola correa…" value={asset.locks} onCommit={(locks) => onPatch({ locks })} />
       </Disclosure>
       {asset.kind === "character" && (
-        <Disclosure title="Detalles de identidad" peek={asset.dentalReference === "slightly-parted" ? "Dentadura visible" : "Labios cerrados"} open={open === "identity"} onToggle={() => t("identity")}>
+        <Disclosure icon="assets" title="Detalles de identidad" peek={asset.dentalReference === "slightly-parted" ? "Dentadura visible" : "Labios cerrados"} open={open === "identity"} onToggle={() => t("identity")}>
               <label className="row">
                 <InputControl type="checkbox" checked={asset.dentalReference === "slightly-parted"} onChange={(e) => onPatch({ dentalReference: e.target.checked ? "slightly-parted" : "closed" })} />
                 Mostrar dentadura en la referencia
@@ -187,7 +210,7 @@ export function AssetEditor({
         </Disclosure>
       )}
       {asset.kind === "character" && (
-        <Disclosure title="Voz" peek={asset.voice?.sheetVideoMediaId ? "Lista · con hoja de voz" : asset.voice?.clipMediaId ? "Lista · sin hoja de voz" : "Solo si habla"} open={open === "voice"} onToggle={() => t("voice")}>
+        <Disclosure icon="mic" title="Voz" peek={asset.voice?.sheetVideoMediaId ? "Lista · con hoja de voz" : asset.voice?.clipMediaId ? "Lista · sin hoja de voz" : "Solo si habla"} open={open === "voice"} onToggle={() => t("voice")}>
           <VoiceCard asset={asset} onPatch={onPatch} onReload={onReload} />
         </Disclosure>
       )}
@@ -221,7 +244,7 @@ function Slot({ role, label, mediaId, busy, canGenerate, onUpload, onGenerate, o
     },
   });
   return (
-    <div className="slot">
+    <div className="slot" data-role={role}>
       <Button className={`slot__img${mediaId ? " has" : ""}${drop.over ? " is-over" : ""}`} {...drop.handlers} disabled={busy} aria-label={mediaId ? `Abrir referencia: ${label ?? ROLE[role].label}` : `Subir referencia: ${label ?? ROLE[role].label}`} onClick={() => (mediaId ? window.open(mediaUrl(mediaId), "_blank") : file.current?.click())} title={ROLE[role].help + " · también puedes soltar una imagen aquí"}>
         {mediaId ? <img src={mediaUrl(mediaId)} alt={ROLE[role].label} /> : <Icon name="upload" size={16} />}
         {drop.over && <span className="slot__drop">Suelta la imagen</span>}
@@ -234,22 +257,21 @@ function Slot({ role, label, mediaId, busy, canGenerate, onUpload, onGenerate, o
         )}
       </Button>
       <div className="slot__row">
-        <span className="label">{label ?? ROLE[role].label}</span>
-        <div className="row" style={{ gap: 0 }}>
-          {canGenerate && (
-            <Button variant="ghost" size="sm" className="btn--icon" onClick={onGenerate} title="Generar con la skill" disabled={busy}>
-              <Icon name="sparkle" size={13} />
+        <span className="label"><Icon name={ROLE_ICON[role]} size={12} /> {label ?? ROLE[role].label}</span>
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger asChild>
+            <Button variant="ghost" size="sm" disabled={busy} aria-label={`Opciones de ${label ?? ROLE[role].label}`}>
+              {mediaId ? "Editar" : "Añadir"}
             </Button>
-          )}
-          <Button variant="ghost" size="sm" className="btn--icon" onClick={() => file.current?.click()} title="Subir imagen">
-            <Icon name="upload" size={13} />
-          </Button>
-          {mediaId && (
-            <Button variant="ghost" size="sm" className="btn--icon" onClick={onClear} title="Quitar">
-              <Icon name="trash" size={13} />
-            </Button>
-          )}
-        </div>
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content className="studio-tools" align="end" sideOffset={4}>
+              <DropdownMenu.Item onSelect={() => file.current?.click()}>{mediaId ? "Cambiar imagen" : "Subir imagen"}</DropdownMenu.Item>
+              {canGenerate && <DropdownMenu.Item onSelect={onGenerate}>Preparar generación</DropdownMenu.Item>}
+              {mediaId && <DropdownMenu.Item onSelect={onClear}>Quitar referencia</DropdownMenu.Item>}
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
       </div>
       <InputControl ref={file} type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && onUpload(e.target.files[0])} />
     </div>
@@ -769,10 +791,10 @@ export function SlugInput({ value, onCommit }: { value: string; onCommit: (slug:
 
 /** Card used in asset grids (project and library). */
 export function AssetCard({ asset, selected, onClick }: { asset: Asset; selected?: boolean; onClick: () => void }) {
-  const cover = asset.refs.find((r) => r.role === "sheet" || r.role === "plate" || r.role === "object") ?? asset.refs[0];
+  const cover = asset.refs.find((r) => r.role === "sheet") ?? asset.refs.find((r) => r.role === "face" || r.role === "plate" || r.role === "object") ?? asset.refs[0];
   return (
     <Button className="asset-card" aria-pressed={selected} onClick={onClick}>
-      <div className="asset-card__img">
+      <div className="asset-card__img" data-face={cover?.role === "face"}>
         <Thumb id={cover?.mediaId} fallback={<Icon name="image" size={20} />} />
       </div>
       <div className="asset-card__meta">

@@ -298,11 +298,10 @@ const DraftCtx = createContext<{ draft: string | null; clear: () => void; text: 
   draft: null, clear: () => {}, text: "", setText: () => {},
 });
 
-const SUGGESTIONS = [
-  "¿Qué falta para terminar? Ve por orden",
-  "Analiza el guion y crea personajes, lugar y objetos",
-  "Propón entre 4 y 6 planos con acción y cámara",
-  "Revisa la continuidad entre planos",
+const SUGGESTION_GROUPS: { id: string; title: string; icon: string; items: string[] }[] = [
+  { id: "review", title: "Revisar", icon: "shield", items: ["Revisa la continuidad entre planos", "¿Qué falta para terminar? Ve por orden"] },
+  { id: "create", title: "Crear", icon: "sparkle", items: ["Analiza el guion y crea personajes, lugar y objetos", "Propón entre 4 y 6 planos con acción y cámara"] },
+  { id: "learn", title: "Entender", icon: "info", items: ["¿Qué puedes hacer en este proyecto?", "Explícame cómo se prepara y genera un plano"] },
 ];
 
 const STATUS: Record<AssistantActionStatus, { label: string; cls: string; icon: "edit" | "refresh" | "check" | "close" | "trash" }> = {
@@ -1109,7 +1108,30 @@ async function attachmentImage(file: File): Promise<{ mime: string; data: string
 export function AssistantPanel() {
   const a = useAssistant();
   const { project, mentionables, reload, selectedShotId } = useProject();
-  const activeShot = usePathname().endsWith("/storyboard") ? project.shots.find(shot => shot.id === selectedShotId) : undefined;
+  const pathname = usePathname();
+  const activeShot = pathname.endsWith("/storyboard") ? project.shots.find(shot => shot.id === selectedShotId) : undefined;
+  const activeIndex = activeShot ? project.shots.findIndex(shot => shot.id === activeShot.id) + 1 : 0;
+  const section = pathname.endsWith("/storyboard") ? "Planos"
+    : pathname.endsWith("/assets") ? "Recursos"
+    : pathname.endsWith("/guion") ? "Guion"
+    : pathname.endsWith("/montaje") ? "Montaje"
+    : pathname.includes("/ajustes") ? "Ajustes"
+    : pathname.endsWith("/biblioteca") ? "Biblioteca"
+    : "Inicio";
+  const suggestionGroups = project.shots.length ? [
+    { id: "review", title: "Revisar", icon: "shield", items: [
+      activeShot ? `Revisa la continuidad de @${activeShot.slug} con los planos contiguos` : "Revisa la continuidad entre planos",
+      "¿Qué falta para terminar? Ve por orden",
+    ] },
+    { id: "create", title: "Crear", icon: "sparkle", items: [
+      "Propón el siguiente plano con acción y cámara",
+      "Saca ideas nuevas del guion y la biblia visual",
+    ] },
+    { id: "learn", title: "Entender", icon: "info", items: [
+      "¿Qué puedes hacer en este proyecto?",
+      "Explícame qué cambia si edito la biblia visual",
+    ] },
+  ] : SUGGESTION_GROUPS;
   const toast = useToast();
   const { draft, clear, text, setText } = useContext(DraftCtx);
   const [tab, setTab] = useState<"chat" | "activity" | "turns">("chat");
@@ -1228,6 +1250,13 @@ export function AssistantPanel() {
         <Turns />
       ) : (
         <>
+          <div className="chat__context" role="note">
+            <Icon name="pin" size={12} />
+            <span>{section}{activeShot ? " · " : ""}</span>
+            {activeShot && <b>Plano {String(activeIndex).padStart(2, "0")} · {activeShot.title}</b>}
+            <span className="spacer" />
+            <span className="chat__context-hint">Contexto del proyecto</span>
+          </div>
           <div className="chat__log" ref={log}>
             {a.entries.length === 0 && (
               <div className="chat__welcome">
@@ -1240,6 +1269,10 @@ export function AssistantPanel() {
                     <p className="muted">{project.name}{project.shots.length ? ` · ${project.shots.length} planos` : ""}</p>
                   </div>
                 </div>
+                <p className="chat__welcome-note">
+                  Puedo leer el proyecto, proponer cambios en los datos y preparar prompts.
+                  <b> Nunca genero ni gasto sin que lo confirmes.</b>
+                </p>
                 {noLlm && (
                   <div className="issue" role="status">
                     <span className="dot dot--warn" />
@@ -1249,18 +1282,19 @@ export function AssistantPanel() {
                   </div>
                 )}
                 <div className="suggest" aria-label="Ejemplos">
-                  {(project.shots.length ? [
-                    activeShot ? `Revisa la continuidad de @${activeShot.slug} con los planos contiguos` : "Revisa la continuidad entre planos",
-                    "Comprueba las posiciones y distancias entre personajes",
-                    "¿Qué falta para terminar?",
-                  ] : SUGGESTIONS).map((s) => (
-                    <Button variant="custom" key={s} onClick={() => {
-                      setText(text.trim() ? `${text}\n${s}` : s);
-                      input.current?.focus();
-                    }} disabled={locked}>
-                      <span>{s}</span>
-                      <Icon name="chevron" size={13} />
-                    </Button>
+                  {suggestionGroups.map((group) => (
+                    <div className="suggest__group" key={group.id}>
+                      <span className="suggest__title"><Icon name={group.icon} size={12} /> {group.title}</span>
+                      {group.items.map((s) => (
+                        <Button variant="custom" key={s} onClick={() => {
+                          setText(text.trim() ? `${text}\n${s}` : s);
+                          input.current?.focus();
+                        }} disabled={locked}>
+                          <span>{s}</span>
+                          <Icon name="chevron" size={13} />
+                        </Button>
+                      ))}
+                    </div>
                   ))}
                 </div>
               </div>
@@ -1270,12 +1304,24 @@ export function AssistantPanel() {
                 {e.role === "assistant" ? (
                   <>
                     <span className="msg__avatar" aria-hidden="true">
-                      <Icon name="sparkle" size={12} />
+                      <Icon name={e.text.startsWith("⚠") ? "alert" : "sparkle"} size={12} />
                     </span>
                     <div className="msg__body">
-                      <div className="msg__text">
-                        <Markdown text={(e.runId && a.runs.find(run => run.id === e.runId)?.reply) || e.text} />
-                      </div>
+                      {e.text.startsWith("⚠") ? (
+                        <>
+                          <p className="msg__error" role="alert">{e.text.replace(/^⚠\s*/, "")}</p>
+                          <Button variant="default" size="sm" disabled={locked} onClick={() => {
+                            const last = [...a.entries].reverse().find((entry) => entry.role === "user");
+                            if (last) void a.send(last.text);
+                          }}>
+                            <Icon name="refresh" size={13} /> Reintentar
+                          </Button>
+                        </>
+                      ) : (
+                        <div className="msg__text">
+                          <Markdown text={(e.runId && a.runs.find(run => run.id === e.runId)?.reply) || e.text} />
+                        </div>
+                      )}
                       {e.guardApplied && (
                         <p className="msg__note">
                           <Icon name="shield" size={12} />
@@ -1300,6 +1346,18 @@ export function AssistantPanel() {
             )}
           </div>
           <div className="chat__compose">
+            {a.entries.length > 0 && !locked && (
+              <div className="chat__quick" aria-label="Tareas frecuentes">
+                {(activeShot
+                  ? [`Revisa @${activeShot.slug}`, "¿Qué falta para terminar?", "Propón el siguiente paso"]
+                  : ["Revisa la continuidad", "¿Qué falta para terminar?", "Propón el siguiente paso"]).map((task) => (
+                  <Button variant="custom" key={task} onClick={() => {
+                    setText(text.trim() ? `${text}\n${task}` : task);
+                    input.current?.focus();
+                  }}>{task}</Button>
+                ))}
+              </div>
+            )}
             {locked ? (
               <p className="composer__locked hint" role="status">
                 El asistente está trabajando. Puedes escribir, pero espera a que termine para enviar.

@@ -423,10 +423,10 @@ export default function SettingsPage() {
   return (
     <GlobalShell title="Ajustes">
       <div className="page">
-        <div className="page__inner stack" style={{ maxWidth: 760 }}>
+        <div className="page__inner stack settings-page" style={{ maxWidth: 760 }}>
           <div className="page__head">
             <div>
-              <h2>Claves y modelos</h2>
+              <h2>Preferencias y conexiones</h2>
               <p>Trae tus propias claves, del proveedor que quieras, y elige el modelo. Se guardan solo en este ordenador y nunca salen del servidor. También valen las de <code className="mono">.env</code>.</p>
             </div>
           </div>
@@ -449,7 +449,7 @@ export default function SettingsPage() {
               <div className="card">
                 <div className="card__head"><h3>Modelo de lenguaje</h3></div>
                 <div className="card__body stack-s" style={{ paddingTop: 0 }}>
-                  <p className="hint" style={{ margin: 0 }}>Lo usan el asistente y la ingesta (repartir lo que sueltas). Cualquiera que sepa usar herramientas sirve; para leer fotos, que además vea imágenes.</p>
+                  <p className="hint" style={{ margin: 0 }}>El asistente usa este modelo para organizar tu material. Para analizar fotos, elige uno con visión.</p>
                   {connected.length === 0 && <div className="issue"><span className="dot dot--warn" /><div>Ninguno conectado. El más fácil: Claude, OpenAI o Gemini con su clave; gratis y local: Ollama.</div></div>}
                   <div className="llm-list">
                     {connected.map(llmRow)}
@@ -469,8 +469,8 @@ export default function SettingsPage() {
                   <span className="hint">Sin claves funciona el proveedor de prueba (imágenes de muestra, gratis) para enseñar el flujo.</span>
                 </div>
               </div>
-              <div className="card">
-                <div className="card__head"><h3>Conectar por MCP</h3></div>
+              <details className="card settings-extra">
+                <summary>Conectar por MCP</summary>
                 <div className="card__body stack-s">
                   <p className="muted" style={{ margin: 0, fontSize: "var(--fs-s)" }}>
                     Claude Code, Claude Desktop, ChatGPT, Cursor o cualquier cliente MCP trabaja con tus proyectos usando su propio modelo: guion, biblia, assets, planos, menciones con @, lo que falta, soltar archivos y leer las skills y la biblia de producción. También puede generar, siempre en dos pasos: primero enseña el prompt y el coste (<code className="mono">quote_generation</code>) y solo genera cuando tú lo confirmas.
@@ -478,13 +478,13 @@ export default function SettingsPage() {
                   <div className="row"><code className="mono" style={{ flex: 1, overflow: "auto", whiteSpace: "nowrap" }}>{MCP_CMD}</code><Copy text={MCP_CMD} /></div>
                   <span className="hint">En este repositorio ya está en <code className="mono">.mcp.json</code>: Claude Code lo detecta al abrirlo. Otros clientes: añade un servidor HTTP con la URL <code className="mono">{MCP_URL}</code>. La app tiene que estar arrancada.</span>
                 </div>
-              </div>
-              <div className="card">
-                <div className="card__head"><h3>Catálogo de imagen y vídeo</h3></div>
+              </details>
+              <details className="card settings-extra">
+                <summary>Catálogo de imagen y vídeo</summary>
                 <div className="card__body stack-s">
                   <span className="hint">El modelo de cada proyecto se elige en sus ajustes.</span>
                   {[...s.models.image.map((m) => ({ ...m, kind: "imagen" })), ...s.models.video.map((m) => ({ ...m, kind: `vídeo · ${m.skill}` }))].map((m) => (
-                    <div key={m.id} style={{ display: "grid", gridTemplateColumns: "180px 1fr", gap: 12, fontSize: "var(--fs-s)", padding: "6px 0", borderBottom: "1px solid var(--line)" }}>
+                    <div key={m.id} className="settings-model" style={{ fontSize: "var(--fs-s)", padding: "6px 0", borderBottom: "1px solid var(--line)" }}>
                       <span>
                         <span className="row" style={{ gap: 7 }}>
                           <ProviderIcon id={m.provider} size={15} />
@@ -497,7 +497,7 @@ export default function SettingsPage() {
                     </div>
                   ))}
                 </div>
-              </div>
+              </details>
             </>
           )}
         </div>

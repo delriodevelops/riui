@@ -104,7 +104,9 @@ export function CharacterPreparation({ asset, projectId, preferred, onReload, on
     const options = imageAspectOptions(candidate);
     if (aspect && options.length && !options.includes(aspect)) setAspect("");
   };
-  if (!active) return <Button variant="primary" onClick={refresh}>Preparar personaje</Button>;
+  if (!active) return <Button variant={next ? "primary" : "default"} onClick={refresh}>
+    {next ? "Preparar personaje" : "Revisar referencias"}
+  </Button>;
   const needsVoice = state?.needsVoice ?? live.needsVoice;
   const selectableModels = next
     ? IMAGE_MODELS.filter((entry) => entry.provider === "mock" || entry.refsField === "image_urls" || (next === "outfit" && entry.refsField === "style_images"))

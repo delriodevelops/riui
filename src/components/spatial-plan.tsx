@@ -109,7 +109,7 @@ function AhaReconstruction({ assetId, projectId }: { assetId: string; projectId:
   };
   return (
     <NativeDisclosure
-      title="Reconstrucción 3D del lugar (AHA-3D)"
+      title="Reconstrucción 3D del lugar"
       peek={latest ? `${latest.providerId === "aha-3d-mock" ? "Simulación" : "Reconstrucción"} · ${latest.mode} · ${latest.model ?? latest.providerId}` : real?.available ? "AHA-3D conectado · listo" : "Proveedor externo no configurado · simulación disponible"}
     >
       <div className="stack-s">
@@ -268,7 +268,7 @@ export function SpatialSceneEditor({ asset }: { asset: Asset }) {
     });
   };
   return <>
-  <NativeDisclosure title="Planta y geometría espacial (opcional)" peek={anchors.length ? `${anchors.length} anclas · ${geometry.length} primitivas · ${reliability === "declared" ? "definida" : reliability === "estimated" ? "estimada" : "sin geometría"}` : "Sin plano espacial guardado"}>
+  <NativeDisclosure title="Geometría del lugar (opcional)" peek={anchors.length ? `${anchors.length} anclas · ${geometry.length} primitivas · ${reliability === "declared" ? "definida" : reliability === "estimated" ? "estimada" : "sin geometría"}` : "Sin plano espacial guardado"}>
     <div className="stack-s">
       {error && <p role="alert" className="hint">{error}</p>}
       <div className="row">
@@ -404,7 +404,7 @@ export function SpatialPlanPanel({ shot, assets }: { shot: Shot; assets: Record<
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
   return <NativeDisclosure
-    title="Puesta en escena espacial"
+    title="Planta del lugar"
     peek={warnings.length ? `${warnings.length} aviso${warnings.length === 1 ? "" : "s"} · ${saved ? (reliability === "declared" ? "geometría definida" : "geometría estimada") : "proxy estimado"}` : resolved.camera ? `Cámara y capas · ${guidance.fresh ? "guía al día" : "sin guía"}` : "Anclas del lugar"}
   >
     <div className="stack-s">

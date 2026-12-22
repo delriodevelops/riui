@@ -4,6 +4,7 @@ import { InputControl } from "@/components/ui/input";
 import { useState } from "react";
 import { useProject } from "@/components/project-context";
 import { useAssistant } from "@/components/assistant";
+import { ProjectStrip } from "@/components/project-strip";
 import { Topbar } from "@/components/topbar";
 import { Icon } from "@/components/icons";
 import { Disclosure, Field, Input, LinesField, TextArea } from "@/components/ui";
@@ -11,13 +12,14 @@ import { Disclosure, Field, Input, LinesField, TextArea } from "@/components/ui"
 type Key = "logline" | "light" | "geography" | "look" | "rules" | "forbidden";
 
 /**
- * The script, written like a document, and below it the visual bible: the
+ * The script and visual bible share the workspace. The bible holds the
  * text repeated in every prompt. Each bible entry is folded and shows a
  * one-line peek, so the page reads as the script first.
  */
 export default function ScriptPage() {
   const { project, patchProject } = useProject();
   const a = useAssistant();
+  const [writing, setWriting] = useState(true);
   const b = project.bible;
   const bible = (patch: Partial<typeof b>) => patchProject({ bible: patch });
   const [open, setOpen] = useState<Key | null>(null);
@@ -32,19 +34,24 @@ export default function ScriptPage() {
         </Button>
       </Topbar>
       <div className="page">
-        <div className="page__inner page__inner--narrow stack" style={{ gap: 32 }}>
-          <section>
+        <div className="page__inner writing-room">
+          <div className="seg" role="group" aria-label="Vista del guion">
+            <Button variant="custom" aria-pressed={writing} onClick={() => setWriting(true)}>Guion</Button>
+            <Button variant="custom" aria-pressed={!writing} onClick={() => setWriting(false)}>Biblia visual</Button>
+          </div>
+          <section hidden={!writing} className="script-paper">
+            <h2>{project.name}</h2>
             <TextArea value={project.script} onCommit={(script) => patchProject({ script })} rows={14} maxHeight={4000} placeholder="Escribe o pega el guion…" bare />
           </section>
 
-          <section className="card" style={{ overflow: "hidden" }}>
+          <section hidden={writing} className="card" style={{ overflow: "hidden" }}>
             <div className="card__head" style={{ paddingBottom: 6 }}>
               <h3>Biblia visual</h3>
             </div>
             <p className="hint" style={{ margin: "0 20px 14px" }}>
-              En inglés. Se repite igual en cada prompt; es lo que mantiene el mundo igual entre planos.
+              Escribe en inglés los detalles que deben mantenerse entre planos.
             </p>
-            <Disclosure title="Logline" peek={peek(b.logline)} open={open === "logline"} onToggle={() => t("logline")}>
+            <Disclosure title="Premisa" peek={peek(b.logline)} open={open === "logline"} onToggle={() => t("logline")}>
               <TextArea value={b.logline} onCommit={(logline) => bible({ logline })} />
             </Disclosure>
             <Disclosure
@@ -73,6 +80,7 @@ export default function ScriptPage() {
               <LinesField label="Una por línea, como hecho" value={b.forbidden} onCommit={(forbidden) => bible({ forbidden })} placeholder="a second suitcase appears" />
             </Disclosure>
           </section>
+          <ProjectStrip />
         </div>
       </div>
     </>

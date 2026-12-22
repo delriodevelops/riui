@@ -52,7 +52,7 @@ export function Rail({ project }: { project?: { id: string; name: string } }) {
     : [{ href: "/ajustes", icon: "settings", label: "Ajustes" }];
   const link = (it: Item) => (
     <Link key={it.href} href={it.href} className="rail__item" aria-label={it.label} aria-current={path === it.href ? "page" : undefined}>
-      <Icon name={it.icon} size={17} />
+      <Icon name={it.icon} size={19} />
       <span>{it.label}</span>
     </Link>
   );
@@ -63,14 +63,14 @@ export function Rail({ project }: { project?: { id: string; name: string } }) {
         <span className="rail__logo">R</span>
         <span className="rail__project">
           <b>{project ? project.name : "RIUI"}</b>
-          <span>{project ? "← Proyectos" : "Del guion al plano"}</span>
+          <span>{project ? "← Proyectos" : "Estudio de cine"}</span>
         </span>
       </Link>
       <Button variant="ghost" size="sm" className="btn--icon" type="button" aria-expanded={!collapsed} title={toggleLabel} aria-label={toggleLabel} onClick={() => {
         setCollapsed(!collapsed);
         try { localStorage.setItem("riui.rail.collapsed", String(!collapsed)); } catch {}
       }}>
-        <Icon name="sidebar" size={17} />
+        <Icon name="sidebar" size={19} />
       </Button>
       </div>
       <div className="rail__nav">{main.map(link)}</div>
