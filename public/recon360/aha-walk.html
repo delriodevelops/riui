@@ -88,12 +88,26 @@ try {
   fail('Este navegador no ha podido iniciar WebGL: ' + err.message);
   throw err;
 }
+// Albedo atlas baked in Cycles (4096 px, real surface colours) + real-time lighting in Three.js.
+const MODEL_URL = './aha-demo/aha-albedo.glb';
+
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.NoToneMapping;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xa8b4ba, 34, 92);
+scene.fog = new THREE.Fog(0xb9c6cd, 36, 96);
+
+// Dawn light: cool sky fill, warm low sun from the sea end and a touch of ambient bounce.
+scene.add(new THREE.HemisphereLight(0xcfe0f0, 0x4b4139, 2.0));
+const sunLight = new THREE.DirectionalLight(0xffd3a6, 2.8);
+sunLight.position.set(-20, 11, -34);
+scene.add(sunLight);
+const rim = new THREE.DirectionalLight(0x9fbde0, 0.85);
+rim.position.set(18, 14, 26);
+scene.add(rim);
+scene.add(new THREE.AmbientLight(0x8fa6bd, 0.45));
 
 // Dawn sky backdrop: soft gradient dome + low warm horizon.
 const sky = new THREE.Mesh(
@@ -103,9 +117,9 @@ const sky = new THREE.Mesh(
     depthWrite: false,
     fog: false,
     uniforms: {
-      top: { value: new THREE.Color(0x435a70) },
-      mid: { value: new THREE.Color(0x9aa9b3) },
-      low: { value: new THREE.Color(0xd9c2ad) },
+      top: { value: new THREE.Color(0x4f6f8c) },
+      mid: { value: new THREE.Color(0xb6c4cd) },
+      low: { value: new THREE.Color(0xf3cbaa) },
     },
     vertexShader: 'varying vec3 vPos; void main(){ vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
@@ -139,22 +153,19 @@ camera.rotation.order = 'YXZ';
 let world = null;
 const solids = [];
 let spawn = { x: 0.9, y: 1.64, z: 11, yaw: 0.15 };
-const EXPOSURE = 3.1; // matches the Cycles renders' AgX midtones closely enough for the unlit atlas
 
 const loader = new GLTFLoader();
 loader.load(
-  './aha-demo/aha-baked.glb',
+  MODEL_URL,
   (gltf) => {
     world = gltf.scene;
-    const textureLoader = new THREE.TextureLoader();
     world.traverse((o) => {
       if (!o.isMesh) return;
       o.frustumCulled = true;
       const src = o.material;
       const map = src.map || src.emissiveMap || null;
-      // The atlas already contains the Cycles-baked lighting: render it unlit and exactly as baked.
-      const mat = new THREE.MeshBasicMaterial({ map, toneMapped: false, fog: true, side: THREE.FrontSide });
-      mat.color.setScalar(EXPOSURE);
+      // Albedo atlas: let Three.js light it with the real-time scene lights.
+      const mat = new THREE.MeshStandardMaterial({ map, roughness: 0.9, metalness: 0.0, fog: true, side: THREE.FrontSide });
       if (map) {
         map.colorSpace = THREE.SRGBColorSpace;
         map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -176,7 +187,7 @@ loader.load(
       statusEl.textContent = 'Cargando escena AHA-3D · ' + (ev.loaded / 1048576).toFixed(0) + ' MB';
     }
   },
-  (err) => fail('No se ha podido cargar la escena (aha-baked.glb): ' + (err?.message || err))
+  (err) => fail('No se ha podido cargar la escena (' + MODEL_URL + '): ' + (err?.message || err))
 );
 
 let gridLoaded = false, worldLoaded = false;
