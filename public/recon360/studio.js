@@ -1167,6 +1167,9 @@ function directionPayload() {
   return {
     shotId: state.shotId,
     duration: state.duration,
+    // This studio previews the detailed AHA station: export the same set, not
+    // whatever proxy environment the shot had before.
+    environment: "station",
     cameraPath: exportCameraKeys(),
     tracks,
     action: [state.shotAction, ...state.beats].filter(Boolean).join(" ").slice(0, 4000),

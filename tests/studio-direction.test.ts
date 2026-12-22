@@ -47,6 +47,7 @@ test("the studio direction route saves the new staging and drops stale tracks", 
       ],
       tracks: [{ assetId: elena.id, shape: "capsule", keys: [{ atS: 0, positionM: [1, 0, 0] }, { atS: 12, positionM: [1.4, 0, -7] }] }],
       action: "She waits under the clock.",
+      environment: "station",
     });
     assert.equal(payload.duration, 12);
     assert.deepEqual(payload.tracks.map((track: { assetId: string }) => track.assetId), [elena.id]);
@@ -57,6 +58,7 @@ test("the studio direction route saves the new staging and drops stale tracks", 
     assert.equal(edited.duration, 12);
     assert.equal(edited.motion?.tracks.length, 1, "Tomás's stale track is removed");
     assert.equal(edited.motion?.tracks[0].assetId, elena.id);
+    assert.equal(edited.motion?.environment, "station", "the exported reference uses the set previewed in the studio");
     assert.equal(edited.action, "She waits under the clock.");
     assert.ok(!edited.assetIds.includes(tomas.id), "the stale track leaves the shot cast");
 

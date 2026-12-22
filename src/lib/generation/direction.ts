@@ -25,6 +25,8 @@ export const StudioDirectionInput = z.object({
   tracks: z.array(Track).max(32).optional(),
   remove: z.array(z.string()).max(32).optional(),
   action: z.string().max(4000).optional(),
+  /** The set the studio previewed: the detailed AHA station by default. */
+  environment: z.enum(["scene", "station", "panorama", "sweep", "plate"]).optional(),
 });
 export type StudioDirectionInput = z.infer<typeof StudioDirectionInput>;
 
@@ -51,6 +53,7 @@ export async function saveStudioDirection(projectId: string, body: StudioDirecti
     ...(body.tracks ? { tracks: body.tracks } : {}),
     ...(body.remove?.length || stale.length ? { remove: [...new Set([...(body.remove ?? []), ...stale])] } : {}),
     ...(body.action !== undefined ? { action: body.action } : {}),
+    ...(body.environment ? { environment: body.environment } : {}),
   });
   await saveProject(state.project);
   const shot = state.project.shots.find((entry) => entry.id === body.shotId)!;
