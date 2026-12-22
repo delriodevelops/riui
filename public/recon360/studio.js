@@ -185,6 +185,17 @@ const heldKeys = new Set();
 window.addEventListener("keydown", (event) => {
   const target = event.target;
   if (target instanceof Element && target.closest("input, textarea, select")) return;
+  if ((event.ctrlKey || event.metaKey) && event.code === "KeyZ") {
+    event.preventDefault();
+    if (event.shiftKey) redo();
+    else undo();
+    return;
+  }
+  if ((event.ctrlKey || event.metaKey) && event.code === "KeyY") {
+    event.preventDefault();
+    redo();
+    return;
+  }
   if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)) {
     event.preventDefault();
     heldKeys.add(event.code);
@@ -231,7 +242,9 @@ function defaultActorSize(asset) {
   return [0.45, 0.42, 0.3];
 }
 
-function hydrateFromShot(shot, project, assets) {
+function hydrateFromShot(shot, project, assets, options = {}) {
+  const previousAsset = options.preserve ? selected()?.assetId : undefined;
+  const previousTime = options.preserve ? state.time : 0;
   state.duration = shot.duration || 10;
   state.shotAction = shot.action || "";
   const location = assets.find((asset) => shot.assetIds.includes(asset.id) && asset.kind === "location");
@@ -263,17 +276,20 @@ function hydrateFromShot(shot, project, assets) {
       keys,
     };
   });
-  state.selectedId = state.actors[0]?.id ?? null;
+  state.selectedId = (state.actors.find((actor) => actor.assetId === previousAsset) ?? state.actors[0])?.id ?? null;
   state.landmarks = buildLandmarks(scene);
   const camera = shot.blocking?.camera;
   const path = camera?.path?.length ? camera.path : camera?.positionM && camera?.targetM
     ? [{ atS: 0, positionM: camera.positionM, targetM: camera.targetM, focalLengthMm: camera.focalLengthMm },
        { atS: state.duration, positionM: camera.positionM, targetM: camera.targetM, focalLengthMm: camera.focalLengthMm }]
     : [];
+  const previousCamera = JSON.stringify(state.cameraKeys);
+  const previousMode = state.cameraMode;
   state.cameraKeys = path.map((key) => ({ ...key }));
-  state.cameraMode = path.length ? "shot" : "orbit";
+  const sameCamera = JSON.stringify(state.cameraKeys) === previousCamera;
+  state.cameraMode = options.preserve && sameCamera ? previousMode : path.length ? "shot" : "orbit";
   scrubEl.max = String(state.duration);
-  state.time = 0;
+  state.time = clamp(previousTime, 0, state.duration);
 }
 
 function seedDemo() {
@@ -612,6 +628,8 @@ function dispatch(raw) {
 
   if (/(ayuda|que puedo|comandos|help)/.test(text)) return HELP;
 
+  if (/(descarta|borra|tira|olvida).*(borrador)/.test(text)) return resetToShot();
+
   if (/(reproduce|play|dale|continua|sigue la toma)/.test(text) && !/sigue a/.test(text)) {
     state.playing = true;
     return "Reproduciendo la toma.";
@@ -749,21 +767,209 @@ function dispatch(raw) {
   return "No te he entendido. Prueba «Elena espera 2 segundos», «Tomás camina a la puerta», «cámara sigue a Elena» o «haz la animación».";
 }
 
+/* ------------------------------------------------------------------ */
+/* Historial, borrador y fallback al asistente                          */
+/* ------------------------------------------------------------------ */
+
+const history = { past: [], future: [] };
+
+function snapshot() {
+  return JSON.stringify({
+    duration: state.duration,
+    time: state.time,
+    actors: Object.fromEntries(state.actors.map((actor) => [actor.id, actor.keys])),
+    cameraKeys: state.cameraKeys,
+    cameraMode: state.cameraMode,
+    orbit: state.orbit,
+    followDistance: state.followDistance,
+    followHeight: state.followHeight,
+    selectedId: state.selectedId,
+    beats: state.beats,
+    shotAction: state.shotAction,
+  });
+}
+
+function restore(raw) {
+  const saved = JSON.parse(raw);
+  state.duration = saved.duration ?? state.duration;
+  state.time = clamp(saved.time ?? 0, 0, state.duration);
+  for (const actor of state.actors) {
+    const keys = saved.actors?.[actor.id];
+    if (keys) actor.keys = keys;
+  }
+  state.cameraKeys = saved.cameraKeys ?? [];
+  state.cameraMode = saved.cameraMode ?? "orbit";
+  if (saved.orbit) state.orbit = saved.orbit;
+  state.followDistance = saved.followDistance ?? 3;
+  state.followHeight = saved.followHeight ?? 1.55;
+  if (state.actors.some((actor) => actor.id === saved.selectedId)) state.selectedId = saved.selectedId;
+  state.beats = saved.beats ?? [];
+  state.shotAction = saved.shotAction ?? "";
+  scrubEl.max = String(state.duration);
+  renderCast();
+  rebuildLanes();
+  updateClock();
+}
+
+function commit(before) {
+  const after = snapshot();
+  if (after === before) return false;
+  history.past.push(before);
+  if (history.past.length > 40) history.past.shift();
+  history.future.length = 0;
+  autosave();
+  return true;
+}
+
+function undo() {
+  const previous = history.past.pop();
+  if (!previous) return toast("Nada que deshacer.");
+  history.future.push(snapshot());
+  restore(previous);
+  autosave();
+}
+
+function redo() {
+  const next = history.future.pop();
+  if (!next) return toast("Nada que rehacer.");
+  history.past.push(snapshot());
+  restore(next);
+  autosave();
+}
+
+const draftKey = () => `riui.studio.${state.projectId || "demo"}.${state.shotId || "shot"}`;
+
+function autosave() {
+  if (!state.projectId) return;
+  try {
+    localStorage.setItem(draftKey(), JSON.stringify({ at: Date.now(), data: snapshot() }));
+  } catch {
+    /* Sin almacenamiento: el estudio sigue funcionando en memoria. */
+  }
+}
+
+function restoreDraft() {
+  try {
+    const raw = localStorage.getItem(draftKey());
+    if (!raw) return false;
+    const draft = JSON.parse(raw);
+    if (!draft?.data) return false;
+    restore(draft.data);
+    const time = new Date(draft.at).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+    addMsg("system", `Borrador restaurado (${time}). Di «descarta el borrador» para volver al plano.`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Drop the local draft and read the direction back from the saved shot. */
+function resetToShot() {
+  if (!state.project) return "Abre el estudio desde un proyecto.";
+  const shot = state.project.shots.find((entry) => entry.id === state.shotId);
+  if (!shot) return "No encuentro el plano.";
+  try {
+    localStorage.removeItem(draftKey());
+  } catch {}
+  hydrateFromShot(shot, state.project, state.assets);
+  syncActorMeshes();
+  renderCast();
+  rebuildLanes();
+  updateClock();
+  return "Dirección restaurada desde el plano.";
+}
+
+async function refreshFromProject() {
+  const response = await fetch(`/api/projects/${state.projectId}`);
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload.error ?? "No se pudo releer el proyecto.");
+  state.project = payload.project;
+  state.assets = payload.assets ?? [];
+  const shot = payload.project.shots.find((entry) => entry.id === state.shotId);
+  if (!shot) return false;
+  hydrateFromShot(shot, payload.project, state.assets, { preserve: true });
+  syncActorMeshes();
+  renderCast();
+  rebuildLanes();
+  updateClock();
+  return true;
+}
+
+/**
+ * Open-ended orders the local grammar cannot parse go to the RIUI assistant,
+ * which knows the project and the directing rules. Direction edits are routine
+ * and apply in the same turn; afterwards the studio re-reads the shot.
+ */
+async function assistantFallback(raw, fallbackReply) {
+  if (!state.projectId || state.thinking) {
+    if (fallbackReply) addMsg("studio", fallbackReply);
+    return;
+  }
+  state.thinking = true;
+  commandEl.disabled = true;
+  const before = snapshot();
+  addMsg("system", "No lo he pillado. Se lo pido al asistente…");
+  try {
+    const response = await fetch("/api/assistant", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        projectId: state.projectId,
+        messages: [{
+          role: "user",
+          content: `Estudio 3D en directo, plano ${state.shotId}. Usa direct_motion sobre este plano (no crees otro plano) para: ${raw}`,
+        }],
+      }),
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error ?? "El asistente no está disponible.");
+    if (payload.reply) addMsg("studio", escapeHtml(payload.reply));
+    if (payload.changes?.length) addMsg("system", `Cambios: ${escapeHtml(payload.changes.join(" · "))}`);
+    if (payload.actionIds?.length && !payload.changes?.length) addMsg("system", "Hay una propuesta pendiente de confirmar en el panel del asistente del proyecto.");
+    await refreshFromProject();
+    commit(before);
+  } catch (error) {
+    addMsg("error", error.message);
+    if (fallbackReply) addMsg("studio", fallbackReply);
+  } finally {
+    state.thinking = false;
+    commandEl.disabled = false;
+    commandEl.focus();
+  }
+}
+
 function runCommand(raw) {
   const value = String(raw ?? "").trim();
   if (!value) return;
+  const normalized = normalize(value);
+  if (/^(deshaz|deshacer|undo)( eso| esto)?$/.test(normalized)) {
+    addMsg("user", value);
+    undo();
+    commandEl.value = "";
+    return;
+  }
+  if (/^(rehaz|rehacer|redo)( eso| esto)?$/.test(normalized)) {
+    addMsg("user", value);
+    redo();
+    commandEl.value = "";
+    return;
+  }
   addMsg("user", value);
+  const before = snapshot();
   let reply = "";
   try {
     reply = dispatch(value);
   } catch (error) {
     addMsg("error", error.message);
   }
-  if (reply) addMsg("studio", reply);
+  const fallback = /^No te he entendido/.test(reply);
+  if (reply && !fallback) addMsg("studio", reply);
+  commit(before);
   commandEl.value = "";
   renderCast();
   rebuildLanes();
   updateClock();
+  if (fallback) void assistantFallback(value, reply);
 }
 
 /* ------------------------------------------------------------------ */
@@ -860,8 +1066,9 @@ canvas.addEventListener("pointerup", (event) => {
   const ground = new T.Vector3();
   if (!raycaster.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), ground)) return;
   const position = unplace(ground);
+  const before = snapshot();
   setKey(actor, state.time, [position[0], sample(actor.keys, state.time).positionM[1], position[2]]);
-  addMsg("studio", `${actor.name} colocado donde has tocado.`);
+  if (commit(before)) addMsg("studio", `${actor.name} colocado donde has tocado.`);
   rebuildLanes();
 });
 canvas.addEventListener("wheel", (event) => {
@@ -968,6 +1175,8 @@ $("help-toggle").addEventListener("click", () => {
   const open = helpEl.classList.toggle("show");
   $("help-toggle").setAttribute("aria-expanded", String(open));
 });
+$("undo").addEventListener("click", undo);
+$("redo").addEventListener("click", redo);
 
 function resize() {
   if (!renderer) return;
@@ -998,6 +1207,7 @@ async function boot() {
   addMsg("system", "Preparando el andén en 3D…");
   try {
     await loadProject();
+    if (state.projectId) restoreDraft();
     renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: true });
     world = await station(renderer, () => {});
     world.setDay(0.14);
@@ -1018,6 +1228,6 @@ async function boot() {
 }
 
 // Pequeña API para pruebas automatizadas y para depurar desde la consola.
-window.studio = { state, runCommand, exportReference, renderScene, get world() { return world; } };
+window.studio = { state, runCommand, exportReference, renderScene, undo, redo, restoreDraft, assistantFallback, get world() { return world; } };
 
 boot();
