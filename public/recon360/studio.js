@@ -83,6 +83,7 @@ const state = {
   playing: true,
   actors: [],
   selectedId: null,
+  cameraSelected: false,
   landmarks: [],
   cameraKeys: [],
   cameraMode: "orbit",
@@ -130,7 +131,8 @@ function fovFor(lens, aspect) {
   return (360 / Math.PI) * Math.atan(36 / (2 * aspect * (lens || 32)));
 }
 
-function cameraPose(t) {
+/** Camera position and target in shot metres (before the AHA miniature mapping). */
+function cameraPoseM(t) {
   if (state.cameraMode === "shot" && state.cameraKeys.length) {
     const keys = state.cameraKeys;
     let i = 0;
@@ -157,6 +159,25 @@ function cameraPose(t) {
     targetM: [...pivot],
     lens: 32,
   };
+}
+
+/** The same pose in AHA world coordinates, for rendering. */
+function cameraPose(t) {
+  const pose = cameraPoseM(t);
+  return { positionM: place(pose.positionM), targetM: place(pose.targetM), lens: pose.lens };
+}
+
+/** Write the current view as a camera key, so Toma can replay it. */
+function setCameraKey(atS, pose) {
+  const t = clamp(atS, 0, state.duration);
+  const entry = { atS: t, positionM: [...pose.positionM], targetM: [...pose.targetM], focalLengthMm: Math.round(pose.lens) };
+  const found = state.cameraKeys.find((key) => Math.abs(key.atS - t) < 0.04);
+  if (found) Object.assign(found, entry);
+  else {
+    state.cameraKeys.push(entry);
+    state.cameraKeys.sort((a, b) => a.atS - b.atS);
+  }
+  state.cameraMode = "shot";
 }
 
 function renderScene() {
@@ -514,15 +535,63 @@ function renderCast() {
     button.innerHTML = `<i style="background:${actor.color};color:${actor.color}"></i><span>${escapeHtml(actor.name)}</span><small>${escapeHtml(detail)}</small>`;
     button.onclick = () => {
       state.selectedId = actor.id;
+      state.cameraSelected = false;
       renderCast();
     };
     castEl.append(button);
   }
+  const cameraChip = document.createElement("button");
+  cameraChip.type = "button";
+  cameraChip.className = "actor";
+  cameraChip.setAttribute("aria-pressed", String(state.cameraSelected));
+  cameraChip.innerHTML = `<i style="background:#121212;color:#121212"></i><span>Cámara</span><small>${cameraModeLabel()}${state.cameraMode === "shot" ? ` · ${state.cameraKeys.length}` : ""}</small>`;
+  cameraChip.onclick = () => {
+    state.cameraSelected = true;
+    renderCast();
+  };
+  castEl.append(cameraChip);
   renderActorStrip();
+}
+
+const cameraModeLabel = () => state.cameraMode === "shot" ? "Toma" : state.cameraMode === "follow" ? "Seguir" : "Libre";
+
+function renderCameraStrip() {
+  const strip = $("actor-strip");
+  strip.hidden = false;
+  $("strip-dot").style.background = "#121212";
+  $("strip-name").textContent = "Cámara";
+  $("strip-count").textContent = state.cameraMode === "shot" ? `${state.cameraKeys.length} momentos · ${cameraModeLabel()}` : cameraModeLabel();
+  $("strip-delete").disabled = state.cameraMode !== "shot" || state.cameraKeys.length <= 1;
+  commandEl.placeholder = "Cámara: fija la cámara aquí, mira a Elena, plano general…";
+  const box = $("strip-keys");
+  box.innerHTML = "";
+  if (state.cameraMode !== "shot") {
+    const chip = document.createElement("span");
+    chip.className = "key-chip";
+    chip.textContent = state.cameraMode === "follow" ? `Sigue a ${selected()?.name ?? "nadie"}` : "Tú miras: arrastra y rueda";
+    box.append(chip);
+    return;
+  }
+  state.cameraKeys.forEach((key, index) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "key-chip";
+    chip.textContent = `${key.atS.toFixed(1)}s · ${index === 0 ? "encuadre" : "movimiento"} · ${Math.round(key.focalLengthMm ?? 32)}mm`;
+    chip.title = "Ir a este momento de cámara";
+    chip.onclick = () => {
+      state.time = clamp(key.atS, 0, state.duration);
+      updateClock();
+    };
+    box.append(chip);
+  });
 }
 
 /** Plain-language view of the selected character's keyframes. */
 function renderActorStrip() {
+  if (state.cameraSelected) {
+    renderCameraStrip();
+    return;
+  }
   const actor = selected();
   const strip = $("actor-strip");
   if (!actor) {
@@ -620,6 +689,17 @@ function showOnboarding() {
 
 function rebuildLanes() {
   lanesEl.innerHTML = "";
+  const cameraRow = document.createElement("div");
+  cameraRow.className = "lane";
+  cameraRow.innerHTML = `<b>Cámara</b><div class="lane-track"></div>`;
+  const cameraTrack = cameraRow.querySelector(".lane-track");
+  for (const key of state.cameraMode === "shot" ? state.cameraKeys : []) {
+    const mark = document.createElement("i");
+    mark.style.left = `${clamp(key.atS / Math.max(0.1, state.duration), 0, 1) * 100}%`;
+    mark.style.background = "#121212";
+    cameraTrack.append(mark);
+  }
+  lanesEl.append(cameraRow);
   for (const actor of state.actors) {
     const row = document.createElement("div");
     row.className = "lane";
@@ -636,6 +716,24 @@ function rebuildLanes() {
   const playhead = document.createElement("i");
   playhead.id = "playhead";
   lanesEl.append(playhead);
+  updateCameraHelper();
+}
+
+let cameraHelper = null;
+
+/** In Libre/Seguir, draw the Toma camera path so it can be seen from outside. */
+function updateCameraHelper() {
+  if (!world) return;
+  if (cameraHelper) {
+    world.scene.remove(cameraHelper);
+    cameraHelper.geometry.dispose();
+    cameraHelper.material.dispose();
+    cameraHelper = null;
+  }
+  if (state.cameraMode === "shot" || state.cameraKeys.length < 2) return;
+  const geometry = new T.BufferGeometry().setFromPoints(state.cameraKeys.map((key) => place(key.positionM)));
+  cameraHelper = new T.Line(geometry, new T.LineBasicMaterial({ color: 0xdb2777, transparent: true, opacity: 0.85 }));
+  world.scene.add(cameraHelper);
 }
 
 function updateClock() {
@@ -733,17 +831,17 @@ function pickLandmark(text) {
   return sorted.find((landmark) => landmark.aliases.some((alias) => hasWord(text, alias))) ?? null;
 }
 
-function frameAll(theta = Math.PI) {
+function frameAll(theta = Math.PI - 0.18) {
   const positions = state.actors.map((actor) => sample(actor.keys, state.time).positionM);
   if (!positions.length) return;
   const xs = positions.map((p) => p[0]);
   const zs = positions.map((p) => p[2]);
   const extent = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs), 2);
-  state.orbit.pivot = [clamp((Math.min(...xs) + Math.max(...xs)) / 2, -1, 2), 1.1, clamp((Math.min(...zs) + Math.max(...zs)) / 2, -12, -3)];
-  state.orbit.radius = clamp(extent + 7, 8, 18);
+  state.orbit.pivot = [(Math.min(...xs) + Math.max(...xs)) / 2, 1.2, (Math.min(...zs) + Math.max(...zs)) / 2];
+  // The bright, readable side of the AHA set is the far end: frame from there.
+  state.orbit.radius = clamp(extent * 0.7 + 5, 7, 16);
   state.orbit.theta = theta;
-  // Casi a la altura de los ojos: por encima se ve el techo de la marquesina.
-  state.orbit.phi = 0.08;
+  state.orbit.phi = 0.06;
   state.cameraMode = "orbit";
 }
 
@@ -868,7 +966,7 @@ function exportCameraKeys() {
   const count = Math.min(47, Math.max(2, Math.ceil(state.duration)));
   return Array.from({ length: count + 1 }, (_, index) => {
     const atS = (index / count) * state.duration;
-    const pose = cameraPose(atS);
+    const pose = cameraPoseM(atS);
     return { atS, positionM: pose.positionM, targetM: pose.targetM, focalLengthMm: Math.round(pose.lens) };
   });
 }
@@ -919,6 +1017,32 @@ function dispatch(raw) {
 
   if (/camara|encuadre|plano general|primer plano|lateral|mira a/.test(text)) {
     const actor = pickActor(text);
+    if (/(fija|fijar|ancla|guarda|congela).*camara|camara (aqui|en este momento)/.test(text)) {
+      setCameraKey(state.time, cameraPoseM(state.time));
+      return `Cámara fijada en el segundo ${state.time.toFixed(1)}.`;
+    }
+    if (/(borra|quita).*camara/.test(text)) {
+      if (state.cameraMode === "shot" && state.cameraKeys.length > 1) state.cameraKeys.pop();
+      return "He quitado el último momento de cámara.";
+    }
+    if (/\blibre\b/.test(text)) {
+      state.cameraMode = "orbit";
+      return "Cámara libre: arrastra para mirar.";
+    }
+    if (/\b(toma|plano guardado)\b/.test(text)) {
+      state.cameraMode = "shot";
+      return "Cámara de la toma.";
+    }
+    if (/(mira|apunta|enfoca) a/.test(text) && actor) {
+      if (state.cameraMode === "shot" && state.cameraKeys.length) {
+        const entry = [...state.cameraKeys].reverse().find((key) => key.atS <= state.time + 0.04) ?? state.cameraKeys[0];
+        const p = actorPose(actor, state.time).positionM;
+        entry.targetM = [p[0], p[1] + 1.1, p[2]];
+        return `La cámara mira a ${actor.name}.`;
+      }
+      state.cameraMode = "follow";
+      return `La cámara sigue a ${actor.name}.`;
+    }
     if (/sigue|seguir/.test(text) && actor) {
       state.cameraMode = "follow";
       return `La cámara sigue a ${actor.name}.`;
@@ -1672,11 +1796,17 @@ for (const button of document.querySelectorAll("#camera-bar button")) {
   });
 }
 $("strip-delete").addEventListener("click", () => {
-  const actor = selected();
-  if (!actor || actor.keys.length <= 1) return;
   const before = snapshot();
-  actor.keys.pop();
-  if (commit(before)) addMsg("studio", `He quitado el último momento de ${actor.name}.`);
+  if (state.cameraSelected) {
+    if (state.cameraMode !== "shot" || state.cameraKeys.length <= 1) return;
+    state.cameraKeys.pop();
+    if (commit(before)) addMsg("studio", "He quitado el último momento de cámara.");
+  } else {
+    const actor = selected();
+    if (!actor || actor.keys.length <= 1) return;
+    actor.keys.pop();
+    if (commit(before)) addMsg("studio", `He quitado el último momento de ${actor.name}.`);
+  }
   renderCast();
   rebuildLanes();
   updateClock();
@@ -1734,6 +1864,6 @@ async function boot() {
 }
 
 // Pequeña API para pruebas automatizadas y para depurar desde la consola.
-window.studio = { state, runCommand, exportReference, renderScene, undo, redo, restoreDraft, assistantFallback, downloadPackage, requestFinalQuote, confirmQuote, holderAt, actorPose, get world() { return world; } };
+window.studio = { state, runCommand, exportReference, renderScene, undo, redo, restoreDraft, assistantFallback, downloadPackage, requestFinalQuote, confirmQuote, holderAt, actorPose, cameraPoseM, get world() { return world; } };
 
 boot();
