@@ -464,9 +464,9 @@ export async function station(renderer, invalidate) {
       void main(){
         float phase = fract(time*.21+position.z);
         bool vent = position.z>=1.;
-        vec4 center = viewMatrix*vec4(-1.96-phase*.92,1.78+phase*2.7,-13.42+phase*.85,1.);
+        vec4 center = modelViewMatrix*vec4(-1.96-phase*.92,1.78+phase*2.7,-13.42+phase*.85,1.);
         if(vent){
-          center=viewMatrix*vec4(-1.43+phase*.47,.12+phase*.72,-12.92+phase*3.1,1.);
+          center=modelViewMatrix*vec4(-1.43+phase*.47,.12+phase*.72,-12.92+phase*3.1,1.);
         }
         center.xy += position.xy*(vent?.34+phase*1.38:.55+phase*2.6);
         gl_Position = projectionMatrix*center;
@@ -531,7 +531,7 @@ export async function station(renderer, invalidate) {
     uniforms.nextEnvironment.value = captures.get(after);
     uniforms.blend.value = before === after ? 0 : T.MathUtils.smoothstep(y, stops[before], stops[after]);
   }
-  function draw(renderer, camera) {
+  function draw(renderer, camera, time = performance.now() / 1000) {
     updateGlass(-camera.position.z);
     if (shadowDirty) {
       lightCamera.position.copy(uniforms.sun.value).multiplyScalar(44);
@@ -544,7 +544,7 @@ export async function station(renderer, invalidate) {
       );
       shadowDirty = false;
     }
-    steam.uniforms.time.value = performance.now() / 1000;
+    steam.uniforms.time.value = time;
     renderer.getDrawingBufferSize(uniforms.size.value);
     reflectedCamera.copy(camera);
     reflectedCamera.position.y *= -1;
@@ -561,7 +561,8 @@ export async function station(renderer, invalidate) {
     uniforms.reflection.value = mirror.texture;
     renderFinished(scene, camera, uniforms.size.value);
   }
-  return { draw, setDay, lamps: uniforms.lamps.value };
+  return { draw, setDay, lamps: uniforms.lamps.value, scene, geometry, plume, sky,
+    invalidateShadow() { shadowDirty = true; } };
 }
 
 function stationNoise() {

@@ -26,6 +26,22 @@ test("the sweep turns 360° from the master plate and preserves stationary landm
   assert.ok(!c.issues.some((i) => i.severity === "error"), JSON.stringify(c.issues));
 });
 
+test("a plate sweep keeps static geography and light without importing the film's action", () => {
+  const { prompt, issues } = compileSweep(anden, seedance, {
+    ...project.bible,
+    geography: "A wall runs along the tracks. When it departs, the train moves north.",
+    light: "Cool dawn. Light falls on her face.",
+    look: "A low tracking shot and a still two-shot.",
+  });
+  assert.match(prompt, /PANNING ONLY/);
+  assert.match(issues.find(i => i.rule === "safe-camera")?.message ?? "", /Comprueba los hitos/);
+  assert.match(prompt, /No tilt, no roll, no push, no pull/);
+  assert.match(prompt, /1\.25 s.*2\.5 s.*3\.75 s/);
+  assert.match(prompt, /wall runs along the tracks/);
+  assert.match(prompt, /Cool dawn/);
+  assert.doesNotMatch(prompt, /departs|her face|tracking shot|two-shot|160 cm/);
+});
+
 test("HappyWan gets its closing block; a location without plate is warned", () => {
   assert.match(compileSweep(anden, happywan, project.bible).prompt, /IF ANY OF THE BELOW HAPPENS, THE SCENE IS WRONG:/);
   const bare = compileSweep({ ...anden, refs: [] }, seedance, project.bible);

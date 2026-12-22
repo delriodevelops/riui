@@ -43,30 +43,46 @@ export function sweepDuration(model: Pick<VideoModel, "minDuration" | "maxDurati
 /** Second of the clip that faces a given angle (constant-speed pan). */
 export const secondForAngle = (angle: number, duration: number) => +(((angle % 360) / 360) * duration).toFixed(2);
 
+// A production bible may mix fixed landmarks and light with story or camera cues.
+function staticDetails(text: string): string {
+  return text.split(/(?<=[.!?])\s+/).filter(line =>
+    !/\b(she|he|his|her|departs?|hurries|tracking shot|two[- ]shot|dolly|push in|pull back|orbit|travelling|ella|ellos|ellas|tren (?:parte|sale|arranca))\b/i.test(line)
+  ).join(" ").trim();
+}
+
 export function compileSweep(asset: Asset, model: VideoModel, bible: Bible = EMPTY_BIBLE): SweepCompiled {
   const duration = sweepDuration(model);
   const plate = baseRef(asset, "plate")?.mediaId;
   const perSecond = Math.round(360 / duration);
   const place = asset.handle || "the location";
   const happy = model.skill === "happydirector";
+  const geography = staticDetails(bible.geography);
+  const light = staticDetails(lightFor(bible));
+  const look = !plate && staticDetails(stripRosterFromLook(bible.look));
+  const pivot = plate ? "the exact optical centre of the opening image" : `one fixed point in the middle of ${place}, lens at 160 cm`;
 
   const prompt = joinParas(
-    `One continuous ${duration}-second shot, no cuts. The camera stands still at one fixed point in the middle of ${place}, lens at 160 cm, horizon level, and pans one full 360° turn clockwise at a perfectly constant speed — ${perSecond}° every second — from the opening view all the way round until it lands exactly back on the opening view at ${duration} s. No zoom, no tilt, no dolly, no handheld shake; only the pan.`,
+    `One continuous ${duration}-second shot, no cuts. PANNING ONLY. Pivot in place at ${pivot}. Pan right through one full 360° clockwise turn at constant speed — ${perSecond}° every second — from the first frame to the last. Face right at ${duration / 4} s, directly behind the opening view at ${duration / 2} s, left at ${3 * duration / 4} s, then match the opening composition exactly at ${duration} s. Keep the horizon level and focal length fixed. No tilt, no roll, no push, no pull, no orbit or zoom.`,
     happy ? NO_TEXT_SHORT : NO_TEXT_VIDEO,
     plate
       ? "FIRST FRAME: the attached image is the opening view, the master plate of this place. The first frame reproduces it exactly — same architecture, materials, colours and light direction — and every direction revealed by the turn belongs to that same place."
       : "FIRST FRAME: the master view of this place, as described below.",
     `THE PLACE: ${plate ? "the exact place in the attached opening view — keep its architecture, materials, colours and fixed landmarks unchanged; do not redesign or add to them." : sentence(asset.description)}${asset.scale ? ` Size: ${asset.scale.trim().replace(/\.?$/, ".")}` : ""}${asset.locks.length ? ` ${asset.locks.map(sentence).join(" ")}` : ""}`,
-    bible.geography && `GEOGRAPHY, fixed as the camera turns: ${sentence(bible.geography)}`,
-    "No people, animals or moving traffic enter the place. Any parked vehicle already in the opening plate stays exactly where it is throughout the turn. Only what the air moves may move — leaves, petals, water — slowly. Every object keeps its place; nothing appears or disappears during the turn.",
-    lightFor(bible) && `LIGHT: ${sentence(lightFor(bible))} The light direction stays fixed in the world, so it swings across the frame as the camera turns.`,
-    stripRosterFromLook(bible.look) && sentence(stripRosterFromLook(bible.look)),
+    geography && `GEOGRAPHY, fixed as the camera turns: ${sentence(geography)}`,
+    "No people, animals or moving traffic enter the place. Any parked vehicle already in the opening plate stays exactly where it is throughout the turn. Only the camera rotates. Landmarks enter and leave the frame naturally as the lens turns past them. Keep each one unique and fixed in world space.",
+    light && `LIGHT: ${sentence(light)} The light direction stays fixed in the world, so it swings across the frame as the camera turns.`,
+    look && sentence(look),
     `AUDIO: only the room tone of the place. Nobody speaks. ${MUSIC_TAIL}`,
     happy &&
       `${IF_ANY}\n- A cut, a zoom or a camera that moves off its fixed point.\n- A person, an animal, moving traffic or a new vehicle appears.\n- The turn stops short of 360° or does not land back on the opening view.\n- Any text, letters or logos anywhere.`,
   );
 
   const issues = lintPrompt({ prompt, kind: "video", skill: model.skill, names: [asset.name], refCount: plate ? 1 : 0, videoModel: model, duration });
+  const pan = issues.find(issue => issue.rule === "safe-camera");
+  if (pan) {
+    pan.message = "El giro revela zonas fuera de la plancha. Comprueba los hitos en cada ángulo y que el final coincide con el inicio. La velocidad puede variar.";
+    pan.source = "Biblia §9 · barrido 360° y prueba HANAMI";
+  }
   if (!plate)
     issues.unshift({
       rule: "sweep-needs-plate",

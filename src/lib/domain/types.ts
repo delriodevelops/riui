@@ -621,6 +621,7 @@ export interface SpatialReconstructionRef {
 
 /** A free schematic clip rendered along the shot camera path: depth map or colour blocking guide. */
 export interface SpatialMotionReferenceMeta {
+  markers?: { label: string; assetId: string }[];
   shotId: string;
   locationId: string;
   kind: "depth" | "rgb";

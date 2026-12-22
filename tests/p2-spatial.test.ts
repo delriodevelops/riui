@@ -127,3 +127,18 @@ test("performance direction and motion transfer attach only when the video model
   assert.ok(kling.issues.some((i) => i.rule === "performance-ref-budget"));
   assert.match(kling.prompt, /not attached/);
 });
+
+test("one continuous RGB take follows camera and cast blocking without locking screen sides", () => {
+  const s = shot({ performance: { transfer: {mediaId:"rgb", govern:"motion", preserveIdentity:true} } });
+  const p = project([s]);
+  p.resources.push({id:"res_rgb", name:"Blocking", slug:"blocking", note:"", type:"video",mediaId:"rgb",createdAt:"",spatialMotionReference:{
+    kind:"rgb",shotId:s.id,locationId:anden.id,format:"mp4",durationS:s.duration,fps:24,width:1280,height:720,
+    sceneHash:"s",cameraHash:"c",blockingHash:"b",aspect:"16:9",provenance:"manual",providerId:"local"
+  }});
+  const v=compileShotVideo(buildContext(p, ASSETS,s),"bytedance/seedance-2-5");
+  assert.deepEqual(v.refVideos,["rgb"]);
+  assert.match(v.prompt, /^Follow @video1.*camera path/);
+  assert.doesNotMatch(v.prompt, /No object moves before/);
+  assert.ok(!v.issues.some(i => i.rule === 'ref-governance'));
+  assert.doesNotMatch(v.prompt,/SCREEN POSITIONS:|body motion and timing only/);
+});

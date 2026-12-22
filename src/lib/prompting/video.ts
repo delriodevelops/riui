@@ -281,10 +281,28 @@ export function compileShotcaller(ctx: PromptContext, model: VideoModel): string
       : [placeBlock(ctx, refs), setLayout(ctx), setMotion(ctx)].filter(Boolean).join(" "),
   ];
   const talk = speech(ctx, model, refs);
-  const perf = performanceLines(ctx, refs);
+  const transfer = shot.performance?.transfer;
+  const blockingVideo = ctx.performanceVideoTag && !shot.cuts?.length && transfer?.govern === "motion" &&
+    (project.resources ?? []).some(r => r.mediaId === transfer.mediaId && r.spatialMotionReference?.shotId === shot.id &&
+      r.spatialMotionReference.kind === "rgb");
+  const capsules = blockingVideo && project.resources.find(r => r.mediaId === transfer?.mediaId &&
+    r.spatialMotionReference?.providerId === "local-aha-capsules")?.spatialMotionReference;
+  const mapping = capsules && capsules.markers?.map(({ label, assetId }) => {
+    const image = tag(refs, assetId);
+    const handle = ctx.assets[assetId]?.handle;
+    return image ? `${label} = ${image} (${handle || "match this reference"}).` : handle ? `${label} = ${handle}.` : "";
+  }).filter(Boolean).join("\n");
+  const perf = blockingVideo ? joinParas(
+    mapping && `MARKERS IN ${ctx.performanceVideoTag} — keep these assignments throughout, including after occlusions:\n${mapping}`,
+    capsules ?
+    `Follow ${ctx.performanceVideoTag} for the continuous camera path, framing, ground positions, travel direction and timing of story events. Preserve the same physical set throughout the turn. Use the location image for architecture, materials and light, and the video for how landmarks pass through the frame. Continue the same platform, roof, columns and track into the reverse angle. Objects outside the frame stay in world space and reappear as the camera reveals them. Each capsule marks one person's position and height. Replace them completely with live actors from frame one. Invent anatomically natural poses and gait independently of the markers. Match stride length and cadence to distance, with alternating weight transfer, planted feet during stance, heel-to-toe roll and relaxed counter-swing. Turn the body before moving off.` :
+    `Follow ${ctx.performanceVideoTag} from first to last frame for the continuous camera path, framing, pacing, trajectories, occlusions and prop handoffs. Keep the same timing and screen crossings throughout. Use the images for appearance, materials and light. Replace each coloured figure with its live-action counterpart from frame one. Preserve identity through turns and occlusions. Reconstruct natural anatomy, planted footsteps, weight shifts, fabric motion and facial acting. Proxy colours identify roles only.`,
+    performanceLines({...ctx, shot:{...shot, performance:{...shot.performance, transfer:undefined}}}, refs),
+  ) : performanceLines(ctx, refs);
+  const spatial = spatialPromptLine(ctx.spatial, ctx.assets, !!blockingVideo);
   const placements = castStateLines(ctx);
   const placementLine = placements.length
-    ? `WHERE THEY ARE — CRITICAL: ${placements.join(" ")} ${shot.cuts?.length
+    ? `WHERE THEY ARE — CRITICAL: ${placements.join(" ")} ${blockingVideo || shot.cuts?.length
       ? "These are opening positions and eyelines in the location. Follow the movements timed below."
       : "Their positions, body directions and eyelines stay exactly as written, anchored to the place and independent of the camera; nobody turns to face the camera."}`
     : "";
@@ -309,6 +327,9 @@ export function compileShotcaller(ctx: PromptContext, model: VideoModel): string
         ? undefined : shot.propStates[a.id];
       const reference = governs(refs, a.id).replace(/^ This reference governs: /, "").replace(/\.$/, "");
       const size = a.kind === "prop" && a.scale ? ` Size: ${a.scale.trim().replace(/\.?$/, ".")}` : "";
+      if (blockingVideo && reference) {
+        return `${assetTag} = ${a.handle || `the ${a.kind}`}.${size} ${a.kind === "character" ? `Governs face, hair and wardrobe only. ${hairstyleLock(a) || ""}` : "Governs object appearance only."}`.trim();
+      }
       return reference
         ? `${assetTag} = ${a.handle || `the ${a.kind}`}.${size} ${assetTag} governs this asset's visual appearance only — copy it unchanged, never redesign or recolour it. Use the shot description for its placement, state and action.${a.kind === "character" && hairstyleLock(a) ? ` ${hairstyleLock(a)}` : ""}`
         : `${assetTag} = ${assetLine(a, state)}`;
@@ -324,35 +345,41 @@ export function compileShotcaller(ctx: PromptContext, model: VideoModel): string
   const lens = !cuts && shot.lens && `LENS LOCK = ${sentence(shot.lens)} No focal drift.`;
   const camera = !cuts && `CAMERA: ${cameraLine(ctx)}`;
   const full = (drop: Set<string>) => joinParas(
+    blockingVideo && perf,
     header,
-    STYLE_ONCE,
+    blockingVideo ? "Photoreal live action, 24 fps, natural motion blur, grounded contact shadows." : STYLE_ONCE,
     // HANAMI: without this the bible's look (handheld, the film rendition) never reached the clip.
     bible.look && `LOOK: ${sentence(bible.look)}`,
-    NO_TEXT_VIDEO,
+    blockingVideo ? NO_TEXT_SHORT : NO_TEXT_VIDEO,
+    blockingVideo && timing,
+    blockingVideo && camera,
     critical.slice(0, 4).join("\n\n"),
     assets && `ASSETS:\n${assets}`,
     clocks,
     // The map goes once: among the critical blocks when it fits in the first four, here otherwise.
     bible.geography && !critical.slice(0, 4).some((c) => c.startsWith("THE GEOGRAPHY")) && `GEOGRAPHY MAP: ${sentence(bible.geography)}`,
-    screenLock(ctx),
-    gazeLock(ctx),
+    !blockingVideo && screenLock(ctx),
+    !blockingVideo && gazeLock(ctx),
     hasStart(ctx) ? "FIRST FRAME: open on the attached start frame exactly, already in motion. No empty establishing hold." : "FIRST FRAME: already in motion. No empty establishing hold.",
     hasEnd(ctx) && "THE END FRAME — CRITICAL: the take lands exactly on the attached end frame; the action ends in its pose, position and framing, with no further action after it.",
     lens,
-    camera,
-    spatialPromptLine(ctx.spatial, ctx.assets) && sentence(spatialPromptLine(ctx.spatial, ctx.assets)),
+    !blockingVideo && camera,
+    spatial && sentence(spatial),
     refs.some((ref) => ref.role === "spatial-guide") && SPATIAL_GUIDE_BLOCK,
     lightFor(project.bible, ctx.shot) && `LIGHT: ${sentence(lightFor(project.bible, ctx.shot))} ${lightIsFixed(project.bible, ctx.shot) ? "Light direction and temperature never change during the take." : "The light changes only as described, nothing else about it."}`,
-    !drop.has("atmosphere") && ATMOSPHERE,
-    timing,
+    !blockingVideo && !drop.has("atmosphere") && ATMOSPHERE,
+    !blockingVideo && timing,
     cuts && cuts.length > 1 && `${total} s, ${cuts.length} shots, ${cuts.length - 1} hard cuts. Carry the last visible state across each cut.`,
-    perf,
+    !blockingVideo && perf,
     endLine(ctx),
-    !drop.has("physics") && `${PHYSICS} ${CAUSALITY}`,
+    !blockingVideo && !drop.has("physics") && `${PHYSICS} ${CAUSALITY}`,
+    blockingVideo && !talk.silent && "Match lip movement precisely to each assigned line at its scripted time. Keep the listener silent and responsive.",
     `ACTING: uneven blinks, subtle expressions, alert eyes. No frozen faces or looks into the lens.${chars.length >= 2 && !drop.has("ensemble") ? ` ${ENSEMBLE}` : ""}`,
     !talk.silent && `DIALOGUE:\n${talk.lines.filter((l) => !(drop.has("eyelines") && l === EYELINES)).join("\n")}`,
     `AUDIO: fully diegetic — only the sounds of this place and of the action${talk.silent ? ". No words are spoken by anyone." : ", and the dialogue above."} ${MUSIC_TAIL}`,
-    cuts
+    blockingVideo
+      ? `Maintain identity, wardrobe, scale and light throughout. Change object states only on the scripted beats.${forbidden ? ` Never: ${forbidden}.` : ""}`
+      : cuts
       ? `LOCKS: preserve identities and carry positions, wardrobe, objects and light across cuts. Apply changes only at their scripted beats.${forbidden ? ` Never: ${forbidden}.` : ""} ${TAIL_ONCE}`
       : `LOCKS: the action runs in order as timed. Same identities, wardrobe, positions and light ${hasStart(ctx) ? "as the start frame " : ""}for the whole take; every lock in ASSETS holds.${forbidden ? ` Never: ${forbidden}.` : ""} ${TAIL_ONCE}`,
     cuts && motionLock(cuts[cuts.length - 1]).replace("MOTION — CRITICAL", "FINAL MOTION LOCK — LAST SHOT ONLY"),

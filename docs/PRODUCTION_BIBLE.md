@@ -67,7 +67,7 @@ Reforzar el texto arregló unas cosas y estropeó otras. Con un fotograma por pl
 | `sheet` (hoja de 3 paneles) | Cara + vestuario juntos: frente sin cabeza, espalda y cara | Panel ni fondo gris (no se copian a la escena) | **Nano Banana 3** (16:9 horizontal) [skill] |
 | `plate` (plancha maestra) | Arquitectura, materiales, paleta, dirección de la luz | Personas | **Seedream** (admite colores HEX) o Nano Banana Pro [skill] |
 | `reverse` (contraplano) | El mismo lugar desde el otro lado | — | Edición de la plancha maestra adjuntándola [skill], o un ángulo del barrido |
-| `sweep` (barrido 360°) | El lugar entero: qué hay a cada lado del eje | Su encuadre y su vacío (cada ángulo solo aporta geografía, materiales y luz) | **Seedance 2.5** desde la plancha como primer fotograma: un solo giro de 360° en **5 s** a velocidad constante (72° por segundo), cámara fija a 160 cm, sin personas [vídeo]. RIUI saca 8 fotogramas (cada 45°) y cada uno queda como recurso con su @ (`@lugar-180`) |
+| `sweep` (barrido 360°) | El lugar entero: qué hay a cada lado del eje | Su encuadre y su vacío (cada ángulo solo aporta geografía, materiales y luz) | **Seedance 2.5** desde la plancha como primer fotograma: un solo giro de 360° en **5 s** a velocidad constante (72° por segundo), cámara fija en el punto de vista de la plancha (160 cm si falta), sin personas [vídeo]. RIUI saca 8 fotogramas (cada 45°) y cada uno queda como recurso con su @ (`@lugar-180`) |
 | `object` (atrezo) | Diseño del objeto | **Tamaño**: va en texto, con medidas | Seedream sobre gris [skill] |
 
 **Reglas de las referencias:**
@@ -321,7 +321,7 @@ Son cinco vídeos: tres del muestreo de prompts (Voicesheet, guía de flujo cine
 - **Generar fuera sin API** (por ejemplo, con créditos de la web de ElevenLabs): RIUI sigue compilando el prompt. Se copia, se adjuntan las referencias en el orden que marca RIUI (se descargan con un clic: @image1, @audio1…) y el resultado se sube a su sitio: referencia, fotograma, vídeo, barrido, clip de voz o audio de la frase. Lo que se sube pasa por el mismo camino que lo generado (el clip de voz también se convierte en vídeo de voz).
 
 **Geometría y continuidad:**
-- Se puede sacar un contraplano con un barrido de 360° de la localización en Seedance. **En RIUI:** ficha del lugar → «Barrido 360°» (`src/lib/prompting/sweep.ts`). El giro a velocidad constante permite saber en qué segundo está cada ángulo: t = ángulo / 360 × duración.
+- Se puede sacar un contraplano con un barrido de 360° de la localización en Seedance. **En RIUI:** ficha del lugar → «Barrido 360°» (`src/lib/prompting/sweep.ts`). Siguiendo ZARA #8 del muestreo, pedir solo paneo sobre el eje, sin desplazamiento ni inclinación. Con plancha se omite la dirección narrativa del look y se filtran indicaciones de acción en la geografía y la luz. Los cuartos de vuelta marcan tiempos objetivo. La fórmula t = ángulo / 360 × duración da una estimación que se verifica por hitos.
 - Para continuar un plano: captura del último fotograma + extend.
 
 **Voz** (solo si hay diálogo, skill voicesheet):
@@ -388,3 +388,9 @@ Ver la [síntesis](research/integration/docs/RESEARCH_SYNTHESIS.md), el [protoco
 - **[R3]** El decorado, el fotograma y el clip guardan sus insumos por versión. Cuando cambia un insumo se marca el resultado desactualizado y se conserva la toma. Comparar y elegir versión son operaciones separadas. Un retoque parte del fotograma seleccionado, protege el resto y recibe una nueva cotización.
 - **[R4/R5 + HANAMI]** Registrar una vista no la verifica. Se comprueban hitos y luz a partir de la imagen, y la selección respeta el lugar y el estado de luz. Un plano que cambia de lado sin motivo recibe un aviso. Un ángulo estimado de barrido no se convierte en geometría calibrada.
 - **[R1/R3 + BENCHMARKS]** Un modelo de visión puede proponer comprobaciones y un retoque localizado sobre imágenes concretas. Se conservan evidencia, discrepancias frente a la revisión humana, incertidumbre y fuera de cuadro. Revisar la propuesta no modifica el estado narrativo ni inicia una generación. Es necesaria una confirmación específica del coste de la revisión y otra para generar el retoque.
+
+### Plano secuencia con guía 3D de movimiento
+
+Para una toma continua con desplazamiento de cámara y reparto, usar un vídeo RGB de geometría sencilla que muestre la acción completa, el contacto con los objetos y las oclusiones. Identificar cada figura por color y asignarle su imagen de vestuario e identidad. El lugar y el atrezo tienen sus propias imágenes. Las posiciones y capas iniciales sirven de arranque. Durante el recorrido pueden cambiar los lados de pantalla.
+
+En Seedance 2.5 la [guía de dirección](https://docs.volcengine.com/docs/ark/seedance-2-5-prompt-guide?lang=en) describe el uso de maquetas animadas. La [API de Krea](https://www.krea.ai/docs/api-reference/video/seedance-25) recibe referencias de vídeo sin un canal específico de profundidad. Con una guía de 30 s ya se cubre el [presupuesto acumulado de vídeo de referencia](https://docs.byteplus.com/id/docs/modelark/seedance-2-5). Guardar el pase de profundidad sincronizado y la leyenda de colores para revisar la puesta en escena. La transferencia guía el resultado sin garantizar precisión fotograma a fotograma.

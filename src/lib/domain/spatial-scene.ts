@@ -479,7 +479,7 @@ export function resolveEffectiveSpatial(
 const frameSide = (x: number) => (x < -0.33 ? "frame-left" : x > 0.33 ? "frame-right" : "center");
 
 /** Prompt-ready staging paragraph. Empty until a spatial scene exists for the location. */
-export function spatialPromptLine(resolved: ResolvedSpatial | undefined, assets: Record<string, Asset>): string {
+export function spatialPromptLine(resolved: ResolvedSpatial | undefined, assets: Record<string, Asset>, moving = false): string {
   if (!resolved) return "";
   if (!resolved.projected.length) {
     return resolved.scene.anchors.length
@@ -505,7 +505,8 @@ export function spatialPromptLine(resolved: ResolvedSpatial | undefined, assets:
   const camera = resolved.camera
     ? ` Camera at (${resolved.camera.positionM[0].toFixed(1)}, ${resolved.camera.positionM[1].toFixed(1)}, ${resolved.camera.positionM[2].toFixed(1)}) m looking at (${resolved.camera.targetM[0].toFixed(1)}, ${resolved.camera.targetM[2].toFixed(1)}) m, ${horizontalFovDeg(resolved.camera.focalLengthMm, resolved.camera.sensorWidthMm)}° horizontal field of view.`
     : "";
-  return `BLOCKING AND LAYERS — keep these world positions and depth layers consistent: ${parts.join("; ")}.${ends}${camera}`;
+  const direction = moving ? "opening positions and depth layers before movement" : "keep these world positions and depth layers consistent";
+  return `BLOCKING AND LAYERS — ${direction}: ${parts.join("; ")}.${ends}${camera}`;
 }
 
 /** Top-down SVG plan of the location with optional shot camera, frustum and blocking. */

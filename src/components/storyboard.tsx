@@ -745,7 +745,7 @@ function Inspector({ shot, view }: { shot: Shot; view: View }) {
         <Disclosure
           title="Prompt"
           badge={issues.length > 0 ? <span className={`badge ${blocking.length ? "badge--err" : "badge--warn"}`}>{issues.length}</span> : undefined}
-          peek={"error" in compiled ? compiled.error : `${compiled.skill} · ${compiled.refs.length} referencias`}
+          peek={"error" in compiled ? compiled.error : `${compiled.skill} · ${compiled.refs.length + compiled.refVideos.length + compiled.refAudios.length} referencias`}
           open={open === "prompt"}
           onToggle={() => toggle("prompt")}
         >
@@ -969,6 +969,34 @@ function Dialogue({ shot, speakers, set }: { shot: Shot; speakers: Asset[]; set:
   );
 }
 
+function VideoReference({ id, tag, role }: { id: string; tag: string; role: string }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const [failed, setFailed] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const play = () => { void video.current?.play().catch(() => {}); };
+  const stop = () => {
+    const el = video.current;
+    if (!el) return;
+    el.pause();
+    if (el.readyState) el.currentTime = 0.1;
+  };
+  return (
+    <a className="ref ref--video" href={mediaUrl(id)} download
+      aria-label={`Descargar ${tag} · ${role}`}
+      onMouseEnter={play} onMouseLeave={stop} onFocus={play} onBlur={stop}>
+      <div className={`ref__img${playing ? " is-playing" : ""}`}>
+        {failed ? "Vista previa no disponible" : (
+          <video ref={video} src={mediaUrl(id)} muted loop playsInline preload="metadata"
+            aria-hidden="true" onLoadedMetadata={({ currentTarget }) => { if (currentTarget.paused) currentTarget.currentTime = 0.1; }}
+            onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => setFailed(true)} />
+        )}
+        {!playing && !failed && <span className="ref-video__play" aria-hidden="true">▶</span>}
+      </div>
+      <span>{tag} · {role}</span>
+    </a>
+  );
+}
+
 function PromptDetail({ compiled, shot, view, model, override, setOverride, readOnly }: { compiled: Compiled; shot: Shot; view: View; model: string; override: string | null; setOverride: (v: string | null) => void; readOnly?: boolean }) {
   const { project, assetMap } = useProject();
   const a = useAssistant();
@@ -988,11 +1016,12 @@ function PromptDetail({ compiled, shot, view, model, override, setOverride, read
   return (
     <>
       <Issues issues={compiled.issues} />
-      <div className="refs" title="Clic para descargar: sirve para generar fuera (ElevenLabs…) con el prompt copiado">
-        {view === "video" && (
-          <a className="ref" title="Fotograma de inicio" href={mediaUrl(shot.keyframe?.mediaId)} download>
+      {!!compiled.refVideos.length && <p className="hint">Referencias en el orden de @image y @video. Pasa el ratón o enfoca un vídeo para reproducirlo. Haz clic para descargar.</p>}
+      <div className="refs">
+        {view === "video" && compiled.startFrame && (
+          <a className="ref" title="Fotograma de inicio" href={mediaUrl(compiled.startFrame)} download>
             <div className="ref__img">
-              <Thumb id={shot.keyframe?.mediaId} fallback="—" />
+              <Thumb id={compiled.startFrame} />
             </div>
             <span>inicio</span>
           </a>
@@ -1010,6 +1039,7 @@ function PromptDetail({ compiled, shot, view, model, override, setOverride, read
             <div className="ref__img">
               <Thumb id={r.mediaId} />
             </div>
+            {!!compiled.refVideos.length && <span>@image{i + 1}</span>}
             <span>{r.assetId ? assetMap[r.assetId]?.name : r.label ?? "base"}</span>
           </a>
         ))}
@@ -1021,14 +1051,12 @@ function PromptDetail({ compiled, shot, view, model, override, setOverride, read
             <span>@audio{i + 1}</span>
           </a>
         ))}
-        {compiled.refVideos.map((id, i) => (
-          <a className="ref" key={id} href={mediaUrl(id)} download title={`@video${i + 1}: vídeo de voz`}>
-            <div className="ref__img">
-              <Icon name="video" />
-            </div>
-            <span>@video{i + 1}</span>
-          </a>
-        ))}
+        {compiled.refVideos.map((id, i) => {
+          const kind = project.resources.find(r => r.mediaId === id)?.spatialMotionReference?.kind;
+          const role = kind === "rgb" ? "Movimiento 3D en color" : kind === "depth" ? "Profundidad"
+            : shot.performance?.transfer?.mediaId === id ? "Interpretación" : "Voz";
+          return <VideoReference key={id} id={id} tag={`@video${i + 1}`} role={role} />;
+        })}
       </div>
       <div className="stack-s">
         <InputControl className="input" value={failed} onChange={(e) => setFailed(e.target.value)} placeholder="¿Qué salió mal? (opcional)" onKeyDown={(e) => e.key === "Enter" && improve()} />
