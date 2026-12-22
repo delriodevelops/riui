@@ -1,6 +1,6 @@
 # Handoff · El Andén AHA-3D en recorrido 360° (Cycles)
 
-Fecha: 22/12/2026. Estado: **funcionando en local; pendiente de revisión final, commit y push**.
+Fecha: 22/12/2026. Estado: **funcionando en local y subido a `main` (commit `eb598ff`); pendiente revisión visual del usuario y pulido opcional**.
 
 ## 1. Qué se decidió y por qué
 
@@ -79,26 +79,20 @@ Convención crítica: cámara `type='PANO'`, `panorama_type='EQUIRECTANGULAR'`, 
 3. **Móvil/táctil y viewport bajo:** la barra inferior ocupa ~95 px; en pantallas de poca altura (432 px) tapa bastante panorama. Opcional: media query `@media (max-height: 560px)` compactando la barra (ocultar etiquetas de puntos, reducir padding) y probar swipe táctil.
 4. **Opcional (valor añadido):** hotspots clicables dentro de la panorámica (flecha “Siguiente” proyectada en la dirección de la siguiente parada) o miniatura/plano del andén. No es imprescindible: la barra de paradas ya funciona.
 5. **`npm run typecheck`** (los últimos cambios de TS son `src/app/explorar-aha/page.tsx` y la etiqueta de `src/app/page.tsx`) y `npm test` si se toca algo más.
-6. **Commit y push** de lo pendiente (ver §5). Los 8 JPG (~8,2 MB) sí se versionan; no hay GLB grande que subir.
-7. **Cerrar el handoff**: actualizar este archivo con el estado final y borrar la carpeta de capturas temporales si se creó alguna.
+6. **Si haces cambios, commit y push** (ver §5). Los 8 JPG (~8,2 MB) ya están versionados; no hay GLB grande que subir.
+7. **Cerrar el handoff**: actualizar este archivo con el estado final y borrar capturas temporales si se creó alguna.
 
-## 5. Git pendiente (al escribir esto)
+## 5. Git (estado al escribir esto)
 
-Último commit en `main`: `98ea9e7 light AHA viewer with baked albedo and real-time lights` (ya en GitHub `delriodevelops/riui`).
+Último commit en `main`: `eb598ff replace AHA walk viewer with Cycles 360 tour` (ya en GitHub `delriodevelops/riui`). Working tree limpio.
 
-Cambios sin commitear en el working tree:
+Ese commit contiene:
 
-- `M  README.md` (descripción del recorrido 360°)
-- `M  src/app/explorar-aha/page.tsx` (iframe a `aha-tour.html`)
-- `M  src/app/page.tsx` (botón «AHA-3D 360°»)
-- `D  public/recon360/aha-walk.html` (visor anterior, eliminado)
-- `M  .gitignore` (se quitó la regla de `aha-demo/`, ya no existe)
-- `?? public/recon360/aha-tour.html`
-- `?? public/recon360/aha-tour/pano-*.jpg` (8 archivos)
-- `?? scripts/render_aha_panoramas.py`
-- `?? docs/HANDOFF_AHA_360.md` (este archivo)
+- `public/recon360/aha-tour.html`, `public/recon360/aha-tour/pano-*.jpg` (8), `scripts/render_aha_panoramas.py`, `docs/HANDOFF_AHA_360.md`.
+- `src/app/explorar-aha/page.tsx` (iframe a `aha-tour.html`), `src/app/page.tsx` (botón «AHA-3D 360°»), `README.md`, `.gitignore`.
+- Borrado de `public/recon360/aha-walk.html` (visor WebGL anterior) y de la regla `aha-demo/` del `.gitignore`.
 
-Mensaje de commit sugerido: `replace AHA walk viewer with Cycles 360 tour`.
+Si Astra añade pulido, mensaje sugerido: `polish AHA 360 tour hotspots and mobile layout`.
 
 ## 6. Límites que hay que decir con claridad
 
