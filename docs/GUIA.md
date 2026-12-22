@@ -76,6 +76,8 @@ El asistente crea y edita la puesta en escena 3D sin pedir coordenadas. Se le pu
 - **Un plano continuo o varios:** se dirige una toma por plano; para una secuencia se encadenan las posiciones finales de la anterior.
 - **«Sácame el MP4»** renderiza en local el bloqueo en color y el mapa de profundidad, los guarda en **Recursos** y deja el color adjunto como `@video1` del plano. No gasta créditos.
 
+**Estudio en directo.** En Planos → Puesta en escena espacial → Vídeo de referencia 3D, «Abrir estudio en directo» abre `/estudio?project=…&shot=…`: el andén en 3D con las cápsulas del reparto, una timeline y una consola de texto o voz. Arrastra para mirar, toca una cápsula para seleccionarla y haz clic en el suelo para colocarla. «Haz la animación» guarda la dirección en el plano y renderiza el MP4, que queda en Recursos y se adjunta como `@video1`.
+
 El render es honesto: una panorámica o una placa son fondos sin paralaje real; la profundidad cubre solo la geometría modelada; y una reconstrucción geométrica de verdad requiere AHA-3D conectado ([`docs/AHA3D_INTEGRATION.md`](AHA3D_INTEGRATION.md)). El andén de EL ANDÉN sí usa la malla detallada de AHA.
 
 ### El motor de prompts

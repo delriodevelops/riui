@@ -1,0 +1,1023 @@
+import * as T from "./three.module.js";
+import { station } from "./aha-station.js";
+
+/**
+ * Estudio 3D en vivo sobre el andén de AHA.
+ *
+ * - Renderiza el decorado detallado y cápsulas de posición por personaje/objeto.
+ * - La dirección se da por texto o voz y se ve al instante.
+ * - «Haz la animación» guarda la dirección en el plano y renderiza el MP4 con
+ *   los mismos datos que has visto (API local de RIUI, sin gastar créditos).
+ *
+ * Las coordenadas de dirección son metros del plano (las mismas que usa
+ * `direct_motion`); la escena AHA es una miniatura y se convierte con `place`.
+ */
+
+const $ = (id) => document.getElementById(id);
+const canvas = $("view");
+const logEl = $("log");
+const interimEl = $("interim");
+const commandEl = $("command");
+const lanesEl = $("lanes");
+const scrubEl = $("scrub");
+const clockEl = $("clock");
+const playBtn = $("play");
+const exportBtn = $("export");
+const castEl = $("cast");
+const toastEl = $("toast");
+const busyEl = $("busy");
+const helpEl = $("help");
+
+const params = new URLSearchParams(location.search);
+const S = 1 / 1.65;
+const clamp = T.MathUtils.clamp;
+const PALETTE = [
+  ["Rojo", "#ef233c"], ["Azul", "#186bff"], ["Verde", "#16bf65"], ["Amarillo", "#ffdb24"],
+  ["Violeta", "#893bfc"], ["Naranja", "#ff7814"], ["Cian", "#19dce8"], ["Rosa", "#ff68b2"],
+  ["Marrón", "#844323"], ["Crema", "#ffe8b0"], ["Verde azulado", "#027772"], ["Lima", "#bcfd45"],
+];
+
+/** Metros del plano a coordenadas de la escena AHA (calibrado en el motor). */
+const place = ([x, y, z]) => {
+  const d = 7.65 + z * S;
+  return new T.Vector3(x * S - 1.595 - d * 0.0702, y * S, d);
+};
+/** Vuelta: coordenadas de la escena AHA a metros del plano. */
+const unplace = (v) => {
+  const d = v.z;
+  return [(v.x + 1.595 + d * 0.0702) / S, v.y / S, (d - 7.65) / S];
+};
+
+function normalize(value) {
+  return String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+function hasWord(text, word) {
+  return new RegExp(`\\b${escapeRegExp(normalize(word))}\\b`).test(text);
+}
+
+const NUMBER_WORDS = {
+  cero: 0, un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6,
+  siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, trece: 13, catorce: 14,
+  quince: 15, veinte: 20, treinta: 30, medio: 0.5, "y medio": 0.5,
+};
+function parseNumber(text) {
+  const digits = text.match(/(\d+(?:[.,]\d+)?)/);
+  if (digits) return parseFloat(digits[1].replace(",", "."));
+  for (const [word, value] of Object.entries(NUMBER_WORDS)) if (hasWord(text, word)) return value;
+  return null;
+}
+
+const state = {
+  projectId: params.get("project") ?? "",
+  shotId: params.get("shot") ?? "",
+  project: null,
+  assets: [],
+  duration: 10,
+  time: 0,
+  playing: true,
+  actors: [],
+  selectedId: null,
+  landmarks: [],
+  cameraKeys: [],
+  cameraMode: "orbit",
+  orbit: { theta: Math.PI, phi: 0.14, radius: 9, pivot: [0, 1, -4] },
+  followDistance: 3,
+  followHeight: 1.55,
+  placing: true,
+  beats: [],
+  shotAction: "",
+  exportWidth: 1280,
+  exportFps: 24,
+  busy: false,
+  ready: false,
+};
+
+const selected = () => state.actors.find((actor) => actor.id === state.selectedId) ?? null;
+
+/* ------------------------------------------------------------------ */
+/* Escena y render                                                     */
+/* ------------------------------------------------------------------ */
+
+let renderer, world, camera;
+const groups = new Map();
+let lastFrame = 0;
+let lastRender = 0;
+let lastClock = 0;
+
+function sample(keys, t) {
+  if (!keys.length) return { positionM: [0, 0, 0], yawDeg: 0 };
+  let i = 0;
+  while (i + 1 < keys.length && keys[i + 1].atS <= t) i++;
+  const a = keys[i];
+  const b = keys[i + 1] ?? a;
+  const u = a === b ? 0 : clamp((t - a.atS) / (b.atS - a.atS), 0, 1);
+  const vec = (key) => key.map((value, j) => value + ((b.positionM?.[j] ?? value) - value) * u);
+  return { positionM: vec(a.positionM), yawDeg: (a.yawDeg ?? 0) + ((b.yawDeg ?? 0) - (a.yawDeg ?? 0)) * u };
+}
+
+function fovFor(lens, aspect) {
+  return (360 / Math.PI) * Math.atan(36 / (2 * aspect * (lens || 32)));
+}
+
+function cameraPose(t) {
+  if (state.cameraMode === "shot" && state.cameraKeys.length) {
+    const keys = state.cameraKeys;
+    let i = 0;
+    while (i + 1 < keys.length && keys[i + 1].atS <= t) i++;
+    const a = keys[i];
+    const b = keys[i + 1] ?? a;
+    const u = a === b ? 0 : clamp((t - a.atS) / (b.atS - a.atS), 0, 1);
+    const lerp = (from, to) => from.map((value, j) => value + ((to?.[j] ?? value) - value) * u);
+    return { positionM: lerp(a.positionM, b.positionM), targetM: lerp(a.targetM, b.targetM), lens: (a.focalLengthMm ?? 32) + ((b.focalLengthMm ?? a.focalLengthMm ?? 32) - (a.focalLengthMm ?? 32)) * u };
+  }
+  const actor = selected();
+  if (state.cameraMode === "follow" && actor) {
+    const p = sample(actor.keys, t).positionM;
+    const yaw = state.orbit.theta;
+    return {
+      positionM: [p[0] + Math.sin(yaw) * state.followDistance, p[1] + state.followHeight, p[2] + Math.cos(yaw) * state.followDistance],
+      targetM: [p[0], p[1] + 1.1, p[2]],
+      lens: 35,
+    };
+  }
+  const { theta, phi, radius, pivot } = state.orbit;
+  return {
+    positionM: [pivot[0] + Math.sin(theta) * Math.cos(phi) * radius, pivot[1] + Math.sin(phi) * radius, pivot[2] + Math.cos(theta) * Math.cos(phi) * radius],
+    targetM: [...pivot],
+    lens: 32,
+  };
+}
+
+function renderScene() {
+  if (!world) return;
+  const pose = cameraPose(state.time);
+  camera.position.copy(place(pose.positionM));
+  camera.lookAt(place(pose.targetM));
+  camera.fov = fovFor(pose.lens, camera.aspect);
+  camera.updateProjectionMatrix();
+  for (const actor of state.actors) {
+    const group = groups.get(actor.id);
+    if (!group) continue;
+    const p = sample(actor.keys, state.time);
+    group.position.copy(place(p.positionM));
+    group.rotation.y = (p.yawDeg * Math.PI) / 180;
+    const ring = group.userData.ring;
+    if (ring) ring.visible = actor.id === state.selectedId;
+    const label = group.userData.label;
+    if (label) {
+      label.visible = actor.id === state.selectedId;
+      // Keep the name readable at any distance: ~8% of the frame height.
+      const distance = camera.position.distanceTo(group.position);
+      const worldHeight = clamp(distance * 0.04, 0.05, 0.4);
+      label.scale.set((worldHeight / S) * (label.userData.aspect ?? 3), worldHeight / S, 1);
+    }
+  }
+  world.draw(renderer, camera);
+}
+
+const heldKeys = new Set();
+window.addEventListener("keydown", (event) => {
+  const target = event.target;
+  if (target instanceof Element && target.closest("input, textarea, select")) return;
+  if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)) {
+    event.preventDefault();
+    heldKeys.add(event.code);
+  }
+});
+window.addEventListener("keyup", (event) => heldKeys.delete(event.code));
+window.addEventListener("blur", () => heldKeys.clear());
+
+function walk(dt) {
+  if (state.cameraMode !== "orbit" || !heldKeys.size) return;
+  const { theta } = state.orbit;
+  const forward = [-Math.sin(theta), 0, -Math.cos(theta)];
+  const right = [Math.cos(theta), 0, -Math.sin(theta)];
+  const f = (heldKeys.has("KeyW") || heldKeys.has("ArrowUp") ? 1 : 0) - (heldKeys.has("KeyS") || heldKeys.has("ArrowDown") ? 1 : 0);
+  const r = (heldKeys.has("KeyD") || heldKeys.has("ArrowRight") ? 1 : 0) - (heldKeys.has("KeyA") || heldKeys.has("ArrowLeft") ? 1 : 0);
+  if (!f && !r) return;
+  const speed = 4 * dt;
+  state.orbit.pivot[0] = clamp(state.orbit.pivot[0] + (forward[0] * f + right[0] * r) * speed, -3, 3);
+  state.orbit.pivot[2] = clamp(state.orbit.pivot[2] + (forward[2] * f + right[2] * r) * speed, -18, 18);
+}
+
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastFrame) / 1000 || 0);
+  lastFrame = now;
+  walk(dt);
+  if (state.playing) state.time = (state.time + dt) % Math.max(0.1, state.duration);
+  if (now - lastRender >= 1000 / 24) {
+    renderScene();
+    lastRender = now;
+  }
+  if (now - lastClock >= 100) {
+    updateClock();
+    lastClock = now;
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ------------------------------------------------------------------ */
+/* Construcción de la escena desde el proyecto                          */
+/* ------------------------------------------------------------------ */
+
+function defaultActorSize(asset) {
+  if (asset.kind === "character") return [0.48, 1.75, 0.48];
+  return [0.45, 0.42, 0.3];
+}
+
+function hydrateFromShot(shot, project, assets) {
+  state.duration = shot.duration || 10;
+  state.shotAction = shot.action || "";
+  const location = assets.find((asset) => shot.assetIds.includes(asset.id) && asset.kind === "location");
+  const scene = project.spatialScenes?.find((entry) => entry.assetId === location?.id);
+  const subjects = new Map((scene?.subjects ?? []).map((subject) => [subject.assetId, subject.dimensionsM]));
+  const cast = shot.assetIds
+    .map((id) => assets.find((asset) => asset.id === id))
+    .filter((asset) => asset && (asset.kind === "character" || asset.kind === "prop"));
+  state.actors = cast.map((asset, index) => {
+    const track = shot.motion?.tracks.find((entry) => entry.assetId === asset.id);
+    const before = shot.blocking?.before?.find((pose) => pose.assetId === asset.id)?.positionM;
+    const after = shot.blocking?.after?.find((pose) => pose.assetId === asset.id)?.positionM;
+    const start = track?.keys[0]?.positionM ?? before ?? [1.1 - index * 0.8, 0, -index * 1.4];
+    const keys = track?.keys?.length
+      ? track.keys.map((key) => ({ ...key, auto: true }))
+      : after && JSON.stringify(after) !== JSON.stringify(start)
+        ? [{ atS: 0, positionM: start, auto: true }, { atS: state.duration, positionM: after, auto: true }]
+        : [{ atS: 0, positionM: start, auto: true }];
+    return {
+      id: asset.id,
+      assetId: asset.id,
+      name: asset.name,
+      handle: asset.handle,
+      aliases: [asset.name, asset.slug, asset.name.split(/\s+/)[0]].filter(Boolean),
+      color: PALETTE[index % PALETTE.length][1],
+      colorName: PALETTE[index % PALETTE.length][0],
+      shape: track?.shape ?? (asset.kind === "character" ? "capsule" : "box"),
+      sizeM: track?.sizeM ?? subjects.get(asset.id) ?? defaultActorSize(asset),
+      keys,
+    };
+  });
+  state.selectedId = state.actors[0]?.id ?? null;
+  state.landmarks = buildLandmarks(scene);
+  const camera = shot.blocking?.camera;
+  const path = camera?.path?.length ? camera.path : camera?.positionM && camera?.targetM
+    ? [{ atS: 0, positionM: camera.positionM, targetM: camera.targetM, focalLengthMm: camera.focalLengthMm },
+       { atS: state.duration, positionM: camera.positionM, targetM: camera.targetM, focalLengthMm: camera.focalLengthMm }]
+    : [];
+  state.cameraKeys = path.map((key) => ({ ...key }));
+  state.cameraMode = path.length ? "shot" : "orbit";
+  scrubEl.max = String(state.duration);
+  state.time = 0;
+}
+
+function seedDemo() {
+  state.duration = 10;
+  state.actors = [
+    { id: "elena", assetId: "", name: "Elena", handle: "the woman in the garnet coat", aliases: ["elena", "la mujer"], color: "#ef233c", colorName: "Rojo", shape: "capsule", sizeM: [0.48, 1.75, 0.48], keys: [{ atS: 0, positionM: [1.09, 0, 0] }, { atS: 4, positionM: [1.09, 0, -3] }, { atS: 10, positionM: [1.1, 0, -8] }] },
+    { id: "tomas", assetId: "", name: "Tomás", handle: "the man in the grey overcoat", aliases: ["tomas", "el hombre"], color: "#186bff", colorName: "Azul", shape: "capsule", sizeM: [0.52, 1.82, 0.52], keys: [{ atS: 0, positionM: [-0.54, 0.25, -12] }, { atS: 6, positionM: [0.68, 0, -8.3] }, { atS: 10, positionM: [0.8, 0, -6] }] },
+    { id: "maleta", assetId: "", name: "Maleta", handle: "the brown leather suitcase", aliases: ["maleta", "la maleta"], color: "#844323", colorName: "Marrón", shape: "box", sizeM: [0.47, 0.58, 0.24], keys: [{ atS: 0, positionM: [0.52, 0, 0] }, { atS: 10, positionM: [0.52, 0, 0] }] },
+  ];
+  state.actors.forEach((actor) => actor.keys.forEach((key) => { key.auto = true; }));
+  state.selectedId = state.actors[0].id;
+  state.landmarks = [
+    { id: "clock", label: "reloj", aliases: ["reloj", "clock"], positionM: [1.12, 0, 0] },
+    { id: "door", label: "puerta", aliases: ["puerta", "tren", "door"], positionM: [-0.54, 0, -12] },
+    { id: "column", label: "columna", aliases: ["columna", "column"], positionM: [1.17, 0, -11.39] },
+    { id: "centre", label: "centro", aliases: ["centro", "medio"], positionM: [0, 0, -5] },
+    { id: "platform", label: "andén", aliases: ["anden", "plataforma"], positionM: [0, 0, 0] },
+  ];
+  state.cameraKeys = [
+    { atS: 0, positionM: [2.85, 1.48, 5], targetM: [1.04, 1.47, -1.14], focalLengthMm: 27 },
+    { atS: 10, positionM: [2.8, 1.5, -8], targetM: [1, 1.2, -10], focalLengthMm: 27 },
+  ];
+  state.cameraMode = "shot";
+  scrubEl.max = "10";
+}
+
+function spanishLabel(id, label) {
+  const value = normalize(`${id} ${label}`);
+  if (/clock|reloj/.test(value)) return "el reloj";
+  if (/door|puerta/.test(value)) return "la puerta del tren";
+  if (/train|tren/.test(value)) return "el tren";
+  if (/column|columna/.test(value)) return "la columna";
+  if (/platform|anden/.test(value)) return "el andén";
+  if (/bench|banco/.test(value)) return "el banco";
+  if (/lamp|farol/.test(value)) return "el farol";
+  return label;
+}
+
+function buildLandmarks(scene) {
+  const aliases = (id, label) => {
+    const value = normalize(`${id} ${label}`);
+    const list = [id, label].filter(Boolean);
+    if (/clock|reloj/.test(value)) list.push("reloj", "clock");
+    if (/door|puerta|train|tren/.test(value)) list.push("puerta", "tren", "door");
+    if (/column|columna/.test(value)) list.push("columna", "column");
+    if (/platform|anden|andén/.test(value)) list.push("anden", "plataforma", "platform");
+    return list;
+  };
+  const list = (scene?.anchors ?? []).map((anchor) => ({
+    id: anchor.id,
+    label: spanishLabel(anchor.id, anchor.label),
+    aliases: aliases(anchor.id, anchor.label),
+    positionM: [anchor.positionM[0], 0, anchor.positionM[2]],
+  }));
+  list.push({ id: "centre", label: "el centro", aliases: ["centro", "medio"], positionM: [0, 0, -5] });
+  list.push({ id: "platform", label: "el andén", aliases: ["anden", "plataforma"], positionM: [0, 0, 0] });
+  list.push({ id: "far", label: "el fondo", aliases: ["fondo", "final"], positionM: [0, 0, -16] });
+  return list;
+}
+
+/* ------------------------------------------------------------------ */
+/* Malla de cápsulas y etiquetas                                        */
+/* ------------------------------------------------------------------ */
+
+function labelSprite(text, color) {
+  const canvas = document.createElement("canvas");
+  const font = "600 26px system-ui, sans-serif";
+  const measure = canvas.getContext("2d");
+  measure.font = font;
+  const pad = 14;
+  canvas.width = Math.ceil(measure.measureText(text).width) + pad * 2;
+  canvas.height = 44;
+  const ctx = canvas.getContext("2d");
+  ctx.font = font;
+  ctx.fillStyle = "rgba(10,13,17,.78)";
+  ctx.beginPath();
+  ctx.roundRect(0, 0, canvas.width, canvas.height, 12);
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = "#f7f7f5";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, pad, canvas.height / 2 + 1);
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  const sprite = new T.Sprite(new T.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
+  const ratio = canvas.width / canvas.height;
+  sprite.scale.set(0.7 * ratio, 0.7, 1);
+  sprite.renderOrder = 20;
+  return sprite;
+}
+
+function actorGroup(actor) {
+  const group = new T.Group();
+  group.userData.actorId = actor.id;
+  // The AHA set is a miniature (1 unit = 1.65 m): sizes are authored in metres.
+  group.scale.setScalar(S);
+  const [w, h, d] = actor.sizeM;
+  // The station is drawn with its own baked look; an unlit material keeps the
+  // blocking colour readable and independent of the set lighting.
+  const material = new T.MeshBasicMaterial({ color: actor.color });
+  if (actor.shape === "capsule") {
+    const radius = Math.min(w, h) / 2;
+    const mesh = new T.Mesh(new T.CapsuleGeometry(radius, Math.max(0.01, h - radius * 2), 8, 20), material);
+    mesh.position.y = h / 2;
+    group.add(mesh);
+  } else {
+    const mesh = new T.Mesh(new T.BoxGeometry(w, h, d), material);
+    mesh.position.y = h / 2;
+    group.add(mesh);
+  }
+  const ring = new T.Mesh(
+    new T.RingGeometry(Math.max(0.2, w * 0.8), Math.max(0.23, w * 0.8 + 0.04), 32),
+    new T.MeshBasicMaterial({ color: actor.color, side: T.DoubleSide, transparent: true, opacity: 0.9 }),
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.01;
+  ring.visible = false;
+  group.add(ring);
+  group.userData.ring = ring;
+  const label = labelSprite(actor.name, actor.color);
+  label.position.y = h + 0.15;
+  label.visible = false;
+  label.userData.aspect = label.scale.x / label.scale.y;
+  group.userData.label = label;
+  group.add(label);
+  return group;
+}
+
+function syncActorMeshes() {
+  if (!world) return;
+  for (const [id, group] of groups) {
+    if (state.actors.some((actor) => actor.id === id)) continue;
+    world.scene.remove(group);
+    groups.delete(id);
+  }
+  for (const actor of state.actors) {
+    if (!groups.has(actor.id)) {
+      const group = actorGroup(actor);
+      world.scene.add(group);
+      groups.set(actor.id, group);
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Interfaz: reparto, consola, timeline                                 */
+/* ------------------------------------------------------------------ */
+
+function addMsg(role, text) {
+  const div = document.createElement("div");
+  div.className = `msg ${role}`;
+  div.innerHTML = role === "studio" ? text : escapeHtml(text);
+  logEl.append(div);
+  while (logEl.children.length > 60) logEl.firstElementChild.remove();
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function renderCast() {
+  castEl.querySelectorAll(".actor").forEach((element) => element.remove());
+  for (const actor of state.actors) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "actor";
+    button.setAttribute("aria-pressed", String(actor.id === state.selectedId));
+    button.innerHTML = `<i style="background:${actor.color};color:${actor.color}"></i><span>${escapeHtml(actor.name)}</span><small>${actor.keys.length} marcas</small>`;
+    button.onclick = () => {
+      state.selectedId = actor.id;
+      renderCast();
+      addMsg("system", `Seleccionado: ${actor.name}.`);
+    };
+    castEl.append(button);
+  }
+}
+
+function rebuildLanes() {
+  lanesEl.innerHTML = "";
+  for (const actor of state.actors) {
+    const row = document.createElement("div");
+    row.className = "lane";
+    row.innerHTML = `<b>${escapeHtml(actor.name)}</b><div class="lane-track"></div>`;
+    const track = row.querySelector(".lane-track");
+    for (const key of actor.keys) {
+      const mark = document.createElement("i");
+      mark.style.left = `${clamp(key.atS / Math.max(0.1, state.duration), 0, 1) * 100}%`;
+      mark.style.background = actor.color;
+      track.append(mark);
+    }
+    lanesEl.append(row);
+  }
+}
+
+function updateClock() {
+  clockEl.innerHTML = `${state.time.toFixed(1).padStart(4, "0")} <span>/ ${state.duration.toFixed(1)} s</span>`;
+  scrubEl.value = String(state.time);
+  playBtn.textContent = state.playing ? "❚❚" : "▶";
+  playBtn.setAttribute("aria-label", state.playing ? "Pausar" : "Reproducir");
+}
+
+function toast(text) {
+  toastEl.textContent = text;
+  toastEl.classList.add("show");
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+}
+
+function showBusy(on, title) {
+  state.busy = on;
+  busyEl.hidden = !on;
+  exportBtn.disabled = on;
+  if (title) $("busy-title").textContent = title;
+}
+
+/* ------------------------------------------------------------------ */
+/* Edición de la dirección                                             */
+/* ------------------------------------------------------------------ */
+
+function setKey(actor, atS, positionM, yawDeg) {
+  const t = clamp(atS, 0, state.duration);
+  const found = actor.keys.find((key) => Math.abs(key.atS - t) < 0.04);
+  if (found) {
+    found.positionM = [...positionM];
+    found.auto = false;
+    if (yawDeg !== undefined) found.yawDeg = yawDeg;
+  } else {
+    actor.keys.push({ atS: t, positionM: [...positionM], auto: false, ...(yawDeg !== undefined ? { yawDeg } : {}) });
+    actor.keys.sort((a, b) => a.atS - b.atS);
+  }
+}
+
+function moveTo(actor, target, speed = 1.2) {
+  const from = sample(actor.keys, state.time).positionM;
+  setKey(actor, state.time, from);
+  const distance = Math.hypot(target[0] - from[0], target[2] - from[2]);
+  const travel = Math.max(0.6, distance / speed);
+  const end = Math.min(state.duration, state.time + travel);
+  setKey(actor, end, [target[0], from[1], target[2]]);
+  // Old automatic marks after the arrival would drag the actor back to where
+  // the shot used to end. Keep only the marks the user has directed.
+  actor.keys = actor.keys.filter((key) => !key.auto || key.atS <= end + 0.04);
+  return `${actor.name} llega en ${(end - state.time).toFixed(1)} s (${distance.toFixed(1)} m).`;
+}
+
+function hold(actor, seconds) {
+  const position = sample(actor.keys, state.time).positionM;
+  setKey(actor, state.time, position);
+  setKey(actor, Math.min(state.duration, state.time + seconds), position);
+  return `${actor.name}: ${seconds.toFixed(1)} s sin moverse.`;
+}
+
+function mentionActor(text) {
+  return state.actors.find((actor) => actor.aliases.some((alias) => hasWord(text, alias))) ?? null;
+}
+
+function pickActor(text) {
+  const found = mentionActor(text);
+  if (found) state.selectedId = found.id;
+  return found ?? selected();
+}
+
+function pickLandmark(text) {
+  const sorted = [...state.landmarks].sort((a, b) => (b.aliases.join(" ").length) - (a.aliases.join(" ").length));
+  return sorted.find((landmark) => landmark.aliases.some((alias) => hasWord(text, alias))) ?? null;
+}
+
+function frameAll(theta = Math.PI) {
+  const positions = state.actors.map((actor) => sample(actor.keys, state.time).positionM);
+  if (!positions.length) return;
+  const xs = positions.map((p) => p[0]);
+  const zs = positions.map((p) => p[2]);
+  const extent = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs), 2);
+  state.orbit.pivot = [clamp((Math.min(...xs) + Math.max(...xs)) / 2, -1, 2), 1.1, clamp((Math.min(...zs) + Math.max(...zs)) / 2, -12, -3)];
+  state.orbit.radius = clamp(extent + 7, 8, 18);
+  state.orbit.theta = theta;
+  // Casi a la altura de los ojos: por encima se ve el techo de la marquesina.
+  state.orbit.phi = 0.08;
+  state.cameraMode = "orbit";
+}
+
+function screenGroundPosition() {
+  const raycaster = new T.Raycaster();
+  raycaster.setFromCamera(new T.Vector2(0, -0.15), camera);
+  const hit = new T.Vector3();
+  const plane = new T.Plane(new T.Vector3(0, 1, 0), 0);
+  if (!raycaster.ray.intersectPlane(plane, hit)) return null;
+  return unplace(hit);
+}
+
+function scaleActor(actor, factor) {
+  const first = actor.keys[0]?.atS ?? 0;
+  actor.keys = actor.keys.map((key, index) => index === 0 ? key : { ...key, atS: clamp(first + (key.atS - first) * factor, 0, state.duration) });
+  return `${actor.name}: tiempos ×${factor.toFixed(2)}.`;
+}
+
+function dedupe(keys) {
+  const out = [];
+  for (const key of keys) {
+    const last = out[out.length - 1];
+    if (last && Math.abs(last.atS - key.atS) < 0.04) out[out.length - 1] = key;
+    else out.push(key);
+  }
+  return out;
+}
+
+function normalisedKeys(keys) {
+  const sorted = dedupe([...keys].sort((a, b) => a.atS - b.atS).map((key) => ({ ...key, atS: clamp(key.atS, 0, state.duration) })));
+  if (!sorted.length) return [];
+  if (sorted[0].atS > 0.001) sorted.unshift({ ...sorted[0], atS: 0 });
+  return sorted;
+}
+
+function exportCameraKeys() {
+  if (state.cameraMode === "shot" && state.cameraKeys.length) {
+    const keys = dedupe([...state.cameraKeys].sort((a, b) => a.atS - b.atS).map((key) => ({ ...key, atS: clamp(key.atS, 0, state.duration) })));
+    if (keys[0].atS > 0.001) keys.unshift({ ...keys[0], atS: 0 });
+    return keys.slice(0, 48);
+  }
+  const count = Math.min(47, Math.max(2, Math.ceil(state.duration)));
+  return Array.from({ length: count + 1 }, (_, index) => {
+    const atS = (index / count) * state.duration;
+    const pose = cameraPose(atS);
+    return { atS, positionM: pose.positionM, targetM: pose.targetM, focalLengthMm: Math.round(pose.lens) };
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Órdenes en lenguaje natural                                         */
+/* ------------------------------------------------------------------ */
+
+const HELP = "Puedo mover personajes y objetos, cambiar tiempos y cámara, y renderizar la referencia. Ejemplos: «Elena espera 2 segundos», «Tomás camina a la puerta», «cámara sigue a Elena», «primer plano de Tomás», «cámara general», «a los 8 segundos», «haz la animación».";
+
+function dispatch(raw) {
+  const text = normalize(raw);
+  if (!text) return "";
+
+  if (/(ayuda|que puedo|comandos|help)/.test(text)) return HELP;
+
+  if (/(reproduce|play|dale|continua|sigue la toma)/.test(text) && !/sigue a/.test(text)) {
+    state.playing = true;
+    return "Reproduciendo la toma.";
+  }
+  if (/(pausa|deten|para la toma|stop)/.test(text)) {
+    state.playing = false;
+    return "Toma en pausa.";
+  }
+  if (/(reinicia|desde cero|vuelve al principio)/.test(text)) {
+    state.time = 0;
+    return "De vuelta al inicio.";
+  }
+  const duration = text.match(/(?:dura|duracion|que dure)\s+([\w.,]+)/);
+  if (duration) {
+    const value = clamp(parseNumber(duration[1]) ?? state.duration, 1, 30);
+    state.duration = value;
+    scrubEl.max = String(value);
+    state.time = Math.min(state.time, value);
+    for (const actor of state.actors) actor.keys = actor.keys.filter((key) => key.atS <= value + 0.001);
+    return `La toma dura ${value.toFixed(1)} s.`;
+  }
+  const seek = text.match(/(?:a los|al segundo|en el segundo|salta a)\s+([\w.,]+)/);
+  if (seek && !mentionActor(text)) {
+    const value = parseNumber(seek[1]);
+    if (value !== null) {
+      state.time = clamp(value, 0, state.duration);
+      return `En el segundo ${state.time.toFixed(1)}.`;
+    }
+  }
+
+  if (/camara|encuadre|plano general|primer plano|lateral|mira a/.test(text)) {
+    const actor = pickActor(text);
+    if (/sigue|seguir/.test(text) && actor) {
+      state.cameraMode = "follow";
+      return `La cámara sigue a ${actor.name}.`;
+    }
+    if (/(primer plano|detalle|close)/.test(text) && actor) {
+      state.cameraMode = "follow";
+      state.followDistance = 2;
+      state.followHeight = 1.5;
+      return `Primer plano de ${actor.name}.`;
+    }
+    if (/(general|amplio|wide|abierto)/.test(text)) {
+      frameAll();
+      return "Plano general de la escena.";
+    }
+    if (/(lateral|perfil)/.test(text)) {
+      frameAll(Math.PI / 2);
+      return "Cámara lateral.";
+    }
+    if (/(gira|roda|alrededor|orbita)/.test(text)) {
+      state.cameraMode = "orbit";
+      state.orbit.theta += 0.7;
+      return "La cámara gira alrededor de la escena.";
+    }
+    const landmark = pickLandmark(text);
+    if (landmark && /(desde|en|pon|coloca)/.test(text)) {
+      state.cameraMode = "shot";
+      const target = actor ? sample(actor.keys, state.time).positionM : [0, 0, -5];
+      state.cameraKeys = [
+        { atS: Math.max(0, state.time - 0.01), positionM: [landmark.positionM[0], 1.6, landmark.positionM[2]], targetM: target, focalLengthMm: 32 },
+        { atS: state.duration, positionM: [landmark.positionM[0], 1.6, landmark.positionM[2]], targetM: target, focalLengthMm: 32 },
+      ];
+      return `Cámara en ${landmark.label}.`;
+    }
+  }
+
+  const actor = pickActor(text);
+  if (actor && /(mas rapido|acelera)/.test(text)) return scaleActor(actor, 0.75);
+  if (actor && /(mas lento|frena)/.test(text)) return scaleActor(actor, 1.33);
+
+  if (actor && /(borra|quita|elimina)/.test(text)) {
+    if (actor.keys.length > 1) actor.keys.pop();
+    return `He quitado la última marca de ${actor.name}.`;
+  }
+  if (actor && /(espera|quieto|se queda|se detiene)/.test(text)) {
+    const seconds = parseNumber(text) ?? 2;
+    return hold(actor, seconds);
+  }
+  if (actor && /(empieza|arranca)/.test(text) && /(en|a los)/.test(text)) {
+    const value = parseNumber(text);
+    if (value !== null) {
+      const delta = value - (actor.keys[0]?.atS ?? 0);
+      actor.keys = actor.keys.map((key) => ({ ...key, atS: clamp(key.atS + delta, 0, state.duration) }));
+      if (actor.keys[0].atS > 0.001) actor.keys.unshift({ ...actor.keys[0], atS: 0 });
+      return `${actor.name} empieza en el segundo ${value.toFixed(1)}.`;
+    }
+  }
+
+  const landmark = pickLandmark(text);
+  const moving = /(ve|vaya|camina|corre|mueve|muévete|coloca|entra|sube|baja|lleva|acerca|hasta)/.test(text);
+  if (actor && (moving || landmark || /\baqui\b/.test(text))) {
+    if (landmark) return moveTo(actor, landmark.positionM);
+    if (/\baqui\b/.test(text)) {
+      const position = screenGroundPosition();
+      if (!position) return "No encuentro el suelo en ese punto del encuadre.";
+      return moveTo(actor, position);
+    }
+    const other = state.actors.find((entry) => entry.id !== actor.id && entry.aliases.some((alias) => hasWord(text, alias)));
+    if (other) {
+      const target = sample(other.keys, state.time).positionM;
+      return moveTo(actor, [target[0] + 0.6, target[1], target[2]]);
+    }
+  }
+
+  if (actor && /(punetazo|golpea|empuja|abraza|saluda|da la mano|besa|entrega)/.test(text)) {
+    const other = state.actors.find((entry) => entry.id !== actor.id && entry.aliases.some((alias) => hasWord(text, alias)));
+    const from = sample(actor.keys, state.time).positionM;
+    const target = other ? sample(other.keys, state.time).positionM : [from[0] + 1, from[1], from[2] - 1];
+    const direction = [target[0] - from[0], target[2] - from[2]];
+    const length = Math.hypot(...direction) || 1;
+    const lunge = [from[0] + (direction[0] / length) * 0.55, from[1], from[2] + (direction[1] / length) * 0.55];
+    setKey(actor, state.time, from);
+    setKey(actor, Math.min(state.duration, state.time + 0.35), lunge);
+    setKey(actor, Math.min(state.duration, state.time + 0.9), from);
+    const verb = /(abraza)/.test(text) ? "embraces" : /(besa)/.test(text) ? "kisses" : /(entrega|da la mano)/.test(text) ? "hands something to" : /(empuja)/.test(text) ? "pushes" : /(saluda)/.test(text) ? "waves at" : "lunges toward";
+    state.beats.push(`At ${state.time.toFixed(1)} s ${actor.handle || actor.name} ${verb} ${other?.handle || "the other person"}.`);
+    return `${actor.name} ${verb === "lunges toward" ? "va hacia" : verb} ${other?.name ?? "el otro"}.`;
+  }
+
+  if (/(mas rapido)/.test(text)) {
+    state.actors.forEach((entry) => scaleActor(entry, 0.8));
+    return "Toda la toma un poco más rápida.";
+  }
+  if (/(mas lento)/.test(text)) {
+    state.actors.forEach((entry) => scaleActor(entry, 1.25));
+    return "Toda la toma un poco más lenta.";
+  }
+  if (/(haz|genera|saca|exporta|renderiza).*(animacion|video|mp4|referencia)/.test(text)) {
+    void exportReference();
+    return "Preparando la referencia…";
+  }
+  if (actor && /(selecciona|elige)/.test(text)) return `Seleccionado: ${actor.name}.`;
+
+  return "No te he entendido. Prueba «Elena espera 2 segundos», «Tomás camina a la puerta», «cámara sigue a Elena» o «haz la animación».";
+}
+
+function runCommand(raw) {
+  const value = String(raw ?? "").trim();
+  if (!value) return;
+  addMsg("user", value);
+  let reply = "";
+  try {
+    reply = dispatch(value);
+  } catch (error) {
+    addMsg("error", error.message);
+  }
+  if (reply) addMsg("studio", reply);
+  commandEl.value = "";
+  renderCast();
+  rebuildLanes();
+  updateClock();
+}
+
+/* ------------------------------------------------------------------ */
+/* Voz                                                                 */
+/* ------------------------------------------------------------------ */
+
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition = null;
+let listening = false;
+if (SpeechRecognition) {
+  recognition = new SpeechRecognition();
+  recognition.lang = "es-ES";
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.onresult = (event) => {
+    let interim = "";
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const result = event.results[i];
+      const transcript = result[0].transcript;
+      if (result.isFinal) runCommand(transcript);
+      else interim += transcript;
+    }
+    interimEl.textContent = interim;
+  };
+  recognition.onend = () => {
+    listening = false;
+    $("mic").classList.remove("on");
+    interimEl.textContent = "";
+  };
+  recognition.onerror = (event) => {
+    listening = false;
+    $("mic").classList.remove("on");
+    if (event.error !== "no-speech" && event.error !== "aborted") addMsg("error", `Voz: ${event.error}`);
+  };
+}
+$("mic").addEventListener("click", () => {
+  if (!recognition) return toast("Este navegador no dicta voz. Escribe la orden.");
+  if (listening) recognition.stop();
+  else {
+    recognition.start();
+    listening = true;
+    $("mic").classList.add("on");
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/* Puntero: seleccionar o colocar                                      */
+/* ------------------------------------------------------------------ */
+
+let pointer = null;
+canvas.addEventListener("pointerdown", (event) => {
+  canvas.setPointerCapture(event.pointerId);
+  pointer = { x: event.clientX, y: event.clientY, moved: 0 };
+});
+canvas.addEventListener("pointermove", (event) => {
+  if (!pointer) return;
+  const dx = event.clientX - pointer.x;
+  const dy = event.clientY - pointer.y;
+  pointer.moved += Math.abs(dx) + Math.abs(dy);
+  pointer.x = event.clientX;
+  pointer.y = event.clientY;
+  if (pointer.moved > 6) {
+    if (state.cameraMode !== "orbit") {
+      state.cameraMode = "orbit";
+      addMsg("system", "Cámara en órbita. Arrastra para mirar.");
+    }
+    state.orbit.theta -= dx * 0.006;
+    state.orbit.phi = clamp(state.orbit.phi - dy * 0.004, -0.2, 1.2);
+  }
+});
+canvas.addEventListener("pointerup", (event) => {
+  if (!pointer) return;
+  const click = pointer.moved <= 6;
+  pointer = null;
+  if (!click) return;
+  const rect = canvas.getBoundingClientRect();
+  const ndc = new T.Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+  const raycaster = new T.Raycaster();
+  raycaster.setFromCamera(ndc, camera);
+  const hits = raycaster.intersectObjects([...groups.values()], true);
+  const hit = hits.find((entry) => entry.object.visible);
+  if (hit) {
+    let node = hit.object;
+    while (node && !node.userData.actorId) node = node.parent;
+    if (node?.userData.actorId) {
+      state.selectedId = node.userData.actorId;
+      renderCast();
+      addMsg("system", `Seleccionado: ${selected()?.name}.`);
+      return;
+    }
+  }
+  const actor = selected();
+  if (!actor) return;
+  const ground = new T.Vector3();
+  if (!raycaster.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), ground)) return;
+  const position = unplace(ground);
+  setKey(actor, state.time, [position[0], sample(actor.keys, state.time).positionM[1], position[2]]);
+  addMsg("studio", `${actor.name} colocado donde has tocado.`);
+  rebuildLanes();
+});
+canvas.addEventListener("wheel", (event) => {
+  event.preventDefault();
+  if (state.cameraMode !== "orbit") state.cameraMode = "orbit";
+  state.orbit.radius = clamp(state.orbit.radius * (1 + Math.sign(event.deltaY) * 0.08), 2, 30);
+}, { passive: false });
+
+/* ------------------------------------------------------------------ */
+/* Exportar                                                           */
+/* ------------------------------------------------------------------ */
+
+function addVideo(mediaId, tag) {
+  const div = document.createElement("div");
+  div.className = "msg studio";
+  div.innerHTML = `<b>${escapeHtml(tag ?? "MP4")}</b> listo. Ya está en Recursos.`;
+  const video = document.createElement("video");
+  video.src = `/api/media/${mediaId}`;
+  video.controls = true;
+  video.playsInline = true;
+  video.style.cssText = "width:100%;border-radius:8px;margin-top:6px;display:block";
+  div.append(video);
+  logEl.append(div);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+async function exportReference() {
+  if (state.busy) return;
+  if (!state.projectId || !state.shotId) {
+    toast("Abre el estudio desde un plano del proyecto para renderizar.");
+    return;
+  }
+  if (state.duration < 4) {
+    toast("Seedance necesita al menos 4 segundos.");
+    return;
+  }
+  state.playing = false;
+  showBusy(true, "Renderizando la referencia…");
+  try {
+    const tracks = state.actors.map((actor) => ({
+      assetId: actor.assetId,
+      shape: actor.shape,
+      sizeM: actor.sizeM,
+      keys: normalisedKeys(actor.keys),
+    })).filter((track) => track.assetId && track.keys.length);
+    const cameraPath = exportCameraKeys();
+    const direction = await fetch(`/api/projects/${state.projectId}/spatial/direction`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        shotId: state.shotId,
+        duration: state.duration,
+        cameraPath,
+        tracks,
+        action: [state.shotAction, ...state.beats].filter(Boolean).join(" ").slice(0, 4000),
+      }),
+    });
+    const saved = await direction.json();
+    if (!direction.ok) throw new Error(saved.error ?? "No se pudo guardar la dirección.");
+    // The beats are already part of the shot action now; don't append them twice.
+    state.shotAction = [state.shotAction, ...state.beats].filter(Boolean).join(" ").slice(0, 4000);
+    state.beats = [];
+    addMsg("system", "Dirección guardada en el plano.");
+    $("busy-title").textContent = "Codificando el MP4…";
+    const motion = await fetch(`/api/projects/${state.projectId}/spatial/motion`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ shotId: state.shotId, kind: "rgb", fps: state.exportFps, width: state.exportWidth }),
+    });
+    const rendered = await motion.json();
+    if (!motion.ok) throw new Error(rendered.error ?? "No se pudo renderizar el MP4.");
+    const rgb = rendered.references?.find((entry) => entry.kind === "rgb") ?? rendered.references?.[0];
+    if (rgb) {
+      addVideo(rgb.mediaId, rendered.attached);
+      toast("MP4 listo en Recursos.");
+    }
+    return rendered;
+  } catch (error) {
+    addMsg("error", error.message);
+    toast(error.message);
+  } finally {
+    showBusy(false);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Arranque                                                           */
+/* ------------------------------------------------------------------ */
+
+$("say").addEventListener("submit", (event) => {
+  event.preventDefault();
+  runCommand(commandEl.value);
+});
+playBtn.addEventListener("click", () => {
+  state.playing = !state.playing;
+  updateClock();
+});
+scrubEl.addEventListener("input", () => {
+  state.time = clamp(Number(scrubEl.value) || 0, 0, state.duration);
+  updateClock();
+});
+exportBtn.addEventListener("click", () => void exportReference());
+$("help-toggle").addEventListener("click", () => {
+  const open = helpEl.classList.toggle("show");
+  $("help-toggle").setAttribute("aria-expanded", String(open));
+});
+
+function resize() {
+  if (!renderer) return;
+  camera.aspect = innerWidth / innerHeight;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5, Math.sqrt(2304000 / (innerWidth * innerHeight))));
+  renderer.setSize(innerWidth, innerHeight, false);
+}
+
+async function loadProject() {
+  if (!state.projectId) {
+    seedDemo();
+    addMsg("system", "Modo demo sin proyecto: el MP4 se puede previsualizar, pero no guardar.");
+    return;
+  }
+  const response = await fetch(`/api/projects/${state.projectId}`);
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload.error ?? "No se pudo leer el proyecto.");
+  state.project = payload.project;
+  state.assets = payload.assets ?? [];
+  $("project-name").textContent = payload.project.name;
+  const shot = payload.project.shots.find((entry) => entry.id === state.shotId) ?? payload.project.shots[0];
+  if (!shot) throw new Error("El proyecto no tiene planos.");
+  state.shotId = shot.id;
+  hydrateFromShot(shot, payload.project, state.assets);
+}
+
+async function boot() {
+  addMsg("system", "Preparando el andén en 3D…");
+  try {
+    await loadProject();
+    renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: true });
+    world = await station(renderer, () => {});
+    world.setDay(0.14);
+    camera = new T.PerspectiveCamera(50, innerWidth / innerHeight, 0.045, 300);
+    resize();
+    window.addEventListener("resize", resize);
+    syncActorMeshes();
+    renderCast();
+    rebuildLanes();
+    updateClock();
+    state.ready = true;
+    addMsg("studio", `Andén listo. <b>${escapeHtml(selected()?.name ?? "Reparto")}</b> seleccionado. Habla o escribe la primera orden.`);
+    requestAnimationFrame(frame);
+  } catch (error) {
+    console.error(error);
+    addMsg("error", `No se pudo abrir el estudio: ${error.message}`);
+  }
+}
+
+// Pequeña API para pruebas automatizadas y para depurar desde la consola.
+window.studio = { state, runCommand, exportReference, renderScene, get world() { return world; } };
+
+boot();

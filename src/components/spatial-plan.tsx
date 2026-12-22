@@ -458,6 +458,7 @@ export function SpatialPlanPanel({ shot, assets }: { shot: Shot; assets: Record<
             <Button variant="default" size="sm" disabled={motionBusy || !resolved.camera} onClick={() => void renderMotion()}>
               {motionBusy ? "Renderizando vídeo…" : "Generar vídeo de referencia 3D (gratis, local)"}
             </Button>
+            <a className="btn btn--sm" href={`/estudio?project=${project.id}&shot=${shot.id}`} target="_blank" rel="noreferrer">Abrir estudio en directo ↗</a>
             {depthMotion && <span className="badge badge--ok">Al día · {depthMotion.spatialMotionReference?.width}×{depthMotion.spatialMotionReference?.height} · {depthMotion.spatialMotionReference?.fps} fps</span>}
           </div>
           {motionMessage && <p className="hint" role="status">{motionMessage}</p>}

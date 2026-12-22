@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Estudio 3D · RIUI</title>
+  <style>
+    :root {
+      --ink: #f5f3f0;
+      --muted: #9aa3ad;
+      --panel: rgba(14, 17, 22, .82);
+      --line: rgba(255, 255, 255, .12);
+      --pink: #ff93b2;
+      --pink-ink: #2a0713;
+      --ok: #7ee0a8;
+      --warn: #ffd166;
+      --radius: 14px;
+      --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+      --sans: "Hanken Grotesk", "Segoe UI", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: #090c10;
+      color: var(--ink);
+      font: 14px/1.45 var(--sans);
+      overflow: hidden;
+      user-select: none;
+    }
+    canvas { display: block; width: 100vw; height: 100dvh; touch-action: none; cursor: crosshair; }
+    button, a, input { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
+    .glass {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      backdrop-filter: blur(14px) saturate(1.2);
+      -webkit-backdrop-filter: blur(14px) saturate(1.2);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, .38);
+    }
+    header {
+      position: fixed; left: 18px; top: 16px; right: 18px;
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+      pointer-events: none;
+    }
+    header > * { pointer-events: auto; }
+    .brand { display: flex; align-items: baseline; gap: 10px; }
+    .brand strong { font-size: 15px; letter-spacing: .16em; text-transform: uppercase; }
+    .brand span { color: var(--muted); font-size: 12px; }
+    .brand .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pink); box-shadow: 0 0 14px var(--pink); align-self: center; }
+    .top-actions { display: flex; gap: 8px; }
+    .chip-btn {
+      border: 1px solid var(--line); background: rgba(14,17,22,.7); color: var(--ink);
+      border-radius: 999px; padding: 8px 13px; text-decoration: none; font-size: 12px;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .chip-btn:hover { border-color: rgba(255,255,255,.3); }
+
+    #cast {
+      position: fixed; left: 18px; top: 62px; display: grid; gap: 6px; width: 178px;
+      max-height: calc(100dvh - 260px); overflow: auto; scrollbar-width: thin; padding-bottom: 4px;
+    }
+    .actor {
+      display: flex; align-items: center; gap: 9px; text-align: left;
+      padding: 8px 10px; border-radius: 11px; border: 1px solid transparent;
+      background: rgba(14,17,22,.58); color: var(--ink); font-size: 13px;
+    }
+    .actor:hover { background: rgba(26,31,38,.8); }
+    .actor[aria-pressed="true"] { border-color: var(--line); background: rgba(31,36,44,.9); }
+    .actor i { width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: 0 0 10px currentColor; }
+    .actor small { margin-left: auto; color: var(--muted); font: 10px var(--mono); }
+    .cast-title { color: var(--muted); font: 10px var(--mono); letter-spacing: .14em; text-transform: uppercase; padding-left: 4px; }
+
+    #console {
+      position: fixed; right: 18px; top: 62px; bottom: 178px; width: min(360px, calc(100vw - 36px));
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    #log { flex: 1; overflow: auto; padding: 14px 14px 4px; display: flex; flex-direction: column; gap: 9px; scrollbar-width: thin; }
+    .msg { max-width: 94%; border-radius: 11px; padding: 8px 11px; font-size: 13px; white-space: pre-wrap; }
+    .msg.user { align-self: flex-end; background: var(--pink); color: var(--pink-ink); border-bottom-right-radius: 3px; font-weight: 600; }
+    .msg.studio { align-self: flex-start; background: rgba(255,255,255,.07); border-bottom-left-radius: 3px; }
+    .msg.studio b { color: var(--pink); font-weight: 600; }
+    .msg.system { align-self: center; color: var(--muted); font-size: 11px; text-align: center; max-width: 100%; }
+    .msg.error { align-self: flex-start; background: rgba(255, 93, 108, .13); color: #ffb3ba; }
+    #interim { padding: 0 14px 6px; color: var(--pink); font-size: 12px; min-height: 16px; font-style: italic; }
+    form#say { display: grid; grid-template-columns: 1fr 38px 38px; gap: 7px; padding: 10px; border-top: 1px solid var(--line); }
+    #command {
+      border: 1px solid var(--line); background: rgba(0,0,0,.35); border-radius: 10px; padding: 10px 11px; min-width: 0;
+      user-select: text;
+    }
+    #command:focus { border-color: var(--pink); outline: none; }
+    .icon-btn { border: 1px solid var(--line); background: rgba(255,255,255,.06); border-radius: 10px; display: grid; place-items: center; }
+    .icon-btn:hover { background: rgba(255,255,255,.12); }
+    .icon-btn.on { background: var(--pink); color: var(--pink-ink); border-color: var(--pink); animation: pulse 1.4s infinite; }
+    @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(255,147,178,.14); } }
+
+    #timeline {
+      position: fixed; left: 18px; right: 18px; bottom: 16px; padding: 10px 12px 9px;
+      display: grid; grid-template-columns: auto auto 1fr auto; grid-template-rows: auto auto;
+      column-gap: 10px; row-gap: 7px; align-items: center;
+    }
+    #play { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--ink); color: #101318; display: grid; place-items: center; }
+    #clock { font: 12px var(--mono); color: var(--ink); min-width: 96px; }
+    #clock span { color: var(--muted); }
+    #scrub { grid-column: 3; width: 100%; accent-color: var(--pink); }
+    #export { grid-row: 1; grid-column: 4; align-self: center; padding: 9px 16px; border: 0; border-radius: 10px; background: var(--pink); color: var(--pink-ink); font-weight: 700; white-space: nowrap; }
+    #export:disabled { opacity: .45; cursor: not-allowed; }
+    #lanes { grid-column: 1 / 5; display: grid; gap: 3px; padding-top: 2px; max-height: 84px; overflow: auto; scrollbar-width: thin; }
+    .lane { display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 8px; height: 15px; }
+    .lane b { font: 10px var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
+    .lane-track { position: relative; height: 6px; border-radius: 3px; background: rgba(255,255,255,.07); }
+    .lane-track i { position: absolute; top: -2px; width: 3px; height: 10px; border-radius: 1px; transform: translateX(-1px); }
+    #toast {
+      position: fixed; left: 50%; bottom: 150px; transform: translate(-50%, 20px);
+      background: var(--ink); color: #101318; padding: 10px 16px; border-radius: 999px;
+      font-weight: 600; font-size: 13px; opacity: 0; pointer-events: none; transition: .22s cubic-bezier(.22,1,.36,1);
+    }
+    #toast.show { opacity: 1; transform: translate(-50%, 0); }
+    #busy {
+      position: fixed; inset: 0; display: grid; place-items: center; background: rgba(5,7,10,.6);
+      backdrop-filter: blur(3px); z-index: 9;
+    }
+    #busy[hidden] { display: none; }
+    #busy .card { width: min(420px, calc(100vw - 40px)); padding: 22px; text-align: center; }
+    #busy .bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: 14px; }
+    #busy .bar i { display: block; height: 100%; width: 36%; background: var(--pink); border-radius: 2px; animation: slide 1.2s infinite ease-in-out; }
+    @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(380%); } }
+    #help { position: fixed; left: 210px; top: 62px; width: min(360px, calc(100vw - 36px)); padding: 14px; display: none; z-index: 4; }
+    #help.show { display: block; }
+    #help h3 { margin: 0 0 8px; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }
+    #help p { margin: 0 0 8px; color: var(--muted); font-size: 12px; }
+    #help code { font-family: var(--mono); font-size: 11px; color: var(--pink); }
+    #help ul { margin: 0; padding-left: 16px; font-size: 12px; display: grid; gap: 4px; }
+    @media (max-width: 860px) {
+      #cast { display: none; }
+      #console { top: auto; bottom: 178px; height: 38dvh; width: calc(100vw - 36px); }
+      #export { padding: 9px 10px; font-size: 12px; }
+      #clock { min-width: 74px; }
+      #help { left: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="view" tabindex="0" aria-label="Vista 3D de la escena. Arrastra para mirar y haz clic para seleccionar o colocar."></canvas>
+
+  <header>
+    <div class="brand"><span class="dot"></span><strong>Estudio 3D</strong><span id="project-name">El Andén</span></div>
+    <div class="top-actions">
+      <button class="chip-btn" id="help-toggle" type="button" aria-expanded="false">¿Qué puedo decir?</button>
+      <a class="chip-btn" href="/" target="_top">Salir</a>
+    </div>
+  </header>
+
+  <div id="cast" aria-label="Reparto de la escena"><span class="cast-title">Reparto</span></div>
+
+  <div id="help" class="glass">
+    <h3>Habla o escribe</h3>
+    <p>El andén ya está en 3D. Puedes dirigir a los personajes y a la cámara como en un rodaje.</p>
+    <ul>
+      <li><code>Elena ve al reloj</code> · <code>Tomás camina a la puerta</code></li>
+      <li><code>Elena espera 2 segundos</code> · <code>maleta aquí</code></li>
+      <li><code>cámara sigue a Elena</code> · <code>primer plano de Tomás</code></li>
+      <li><code>cámara general</code> · <code>cámara lateral</code></li>
+      <li><code>Elena más rápido</code> · <code>borra lo último</code></li>
+      <li><code>reproduce</code> · <code>pausa</code> · <code>a los 8 segundos</code></li>
+      <li><code>haz la animación</code> · guarda y renderiza el MP4</li>
+    </ul>
+    <p style="margin-top:8px">También puedes tocar una cápsula y hacer clic en el suelo para colocarla. Arrastra para mirar, usa la rueda para acercarte y WASD para recorrer el andén.</p>
+  </div>
+
+  <aside id="console" class="glass" aria-label="Consola de dirección">
+    <div id="log" aria-live="polite"></div>
+    <div id="interim" aria-hidden="true"></div>
+    <form id="say" autocomplete="off">
+      <input id="command" aria-label="Orden para el estudio" placeholder="Elena espera 2 segundos y va al reloj…" />
+      <button class="icon-btn" id="mic" type="button" title="Hablar" aria-label="Dictar por voz">◉</button>
+      <button class="icon-btn" type="submit" title="Ejecutar" aria-label="Ejecutar orden">↵</button>
+    </form>
+  </aside>
+
+  <footer id="timeline" class="glass">
+    <button id="play" type="button" aria-label="Reproducir o pausar">❚❚</button>
+    <div id="clock">00.0 <span>/ 10.0 s</span></div>
+    <input id="scrub" type="range" min="0" max="10" step="0.01" value="0" aria-label="Tiempo de la toma" />
+    <div id="lanes"></div>
+    <button id="export" type="button">Haz la animación</button>
+  </footer>
+
+  <div id="toast" role="status"></div>
+  <div id="busy" hidden><div class="card glass"><strong id="busy-title">Renderizando la referencia…</strong><p id="busy-note" style="color:var(--muted);margin:8px 0 0">Preparo la escena, guardo la dirección y codifico el MP4. Es local y gratis.</p><div class="bar"><i></i></div></div></div>
+
+  <script type="module" src="studio.js"></script>
+</body>
+</html>
