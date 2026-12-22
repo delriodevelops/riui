@@ -8,3 +8,5 @@ next-env.d.ts
 data/
 !seed/
 .review/
+# Heavy local 3D assets (generated from AHA-3D; see README)
+public/recon360/aha-demo/

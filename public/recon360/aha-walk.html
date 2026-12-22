@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>El Andén · AHA-3D caminable</title>
+<style>
+  :root { color-scheme: dark; --ui: #f2f0ec; --dim: rgba(242,240,236,.66); --line: rgba(255,255,255,.16); --bg: rgba(18,24,31,.72); --accent: #ff6f91; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #8d9ba4; font-family: "Hanken Grotesk", "Segoe UI", system-ui, sans-serif; color: var(--ui); -webkit-user-select: none; user-select: none; }
+  #scene { position: fixed; inset: 0; display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  #scene.locked { cursor: none; }
+  .hud { position: fixed; z-index: 5; pointer-events: none; }
+  #brand { top: 18px; left: 20px; }
+  #brand strong { display: block; font-size: 19px; letter-spacing: .01em; text-shadow: 0 1px 12px rgba(0,0,0,.45); }
+  #brand span { display: block; margin-top: 2px; font: 11px/1.4 "IBM Plex Mono", ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+  #crosshair { left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255,255,255,.82); box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 0 10px rgba(0,0,0,.35); opacity: .8; }
+  #hint { left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; padding: 9px 14px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); backdrop-filter: blur(12px); font-size: 12.5px; color: var(--ui); white-space: nowrap; box-shadow: 0 8px 24px rgba(0,0,0,.22); transition: opacity .25s ease; }
+  #hint kbd { display: inline-block; min-width: 20px; padding: 1px 5px; border-radius: 5px; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.1); font: 11px/1.5 "IBM Plex Mono", ui-monospace, monospace; text-align: center; }
+  #hint b { font-weight: 600; }
+  #hint .sep { width: 1px; height: 14px; background: var(--line); }
+  #reset { position: fixed; z-index: 6; top: 18px; right: 18px; pointer-events: auto; padding: 8px 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--ui); font: inherit; font-size: 12.5px; cursor: pointer; backdrop-filter: blur(12px); }
+  #enter { position: fixed; z-index: 8; left: 50%; top: 61%; transform: translateX(-50%); padding: 11px 18px; border-radius: 999px; border: 1px solid var(--line); background: rgba(18,24,31,.84); color: var(--ui); font: inherit; font-size: 13.5px; cursor: pointer; backdrop-filter: blur(12px); box-shadow: 0 8px 24px rgba(0,0,0,.25); transition: opacity .25s ease, transform .25s ease; }
+  #enter:hover { background: rgba(30,38,48,.94); }
+  #enter.hidden { opacity: 0; pointer-events: none; transform: translateX(-50%) translateY(6px); }
+  #enter:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #reset:hover { background: rgba(30,38,48,.9); }
+  #reset:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #loader { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: radial-gradient(120% 90% at 50% 35%, #2a3743 0%, #141c25 70%); transition: opacity .45s ease; }
+  #loader.done { opacity: 0; pointer-events: none; }
+  #loader h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: .01em; }
+  #loader p { margin: 0; font: 12px/1.5 "IBM Plex Mono", ui-monospace, monospace; color: var(--dim); letter-spacing: .05em; text-transform: uppercase; }
+  #bar { width: min(320px, 70vw); height: 3px; border-radius: 99px; background: rgba(255,255,255,.13); overflow: hidden; }
+  #bar i { display: block; height: 100%; width: 0%; background: var(--accent); transition: width .2s ease; }
+  #error { position: fixed; z-index: 30; left: 50%; top: 50%; transform: translate(-50%,-50%); max-width: 440px; padding: 18px 20px; border-radius: 14px; background: #1b232d; border: 1px solid var(--line); font-size: 14px; line-height: 1.5; display: none; }
+  #touch { display: none; position: fixed; z-index: 7; left: 18px; bottom: 74px; grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(2, 46px); gap: 6px; }
+  #touch button { border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ui); font-size: 17px; backdrop-filter: blur(10px); touch-action: none; }
+  #touch button:active { background: rgba(255,111,145,.35); }
+  @media (hover: none) and (pointer: coarse) { #touch { display: grid; } #hint { display: none; } }
+  @media (max-width: 720px) { #brand strong { font-size: 16px; } }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Escena 3D caminable de El Andén"></canvas>
+<div id="brand" class="hud"><strong>El Andén</strong><span>AHA-3D · escena caminable</span></div>
+<div id="crosshair" class="hud"></div>
+<button id="reset" type="button">Reiniciar vista</button>
+<div id="hint" class="hud">
+  <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <b>moverse</b></span>
+  <span class="sep"></span>
+  <span><b>Clic y arrastra</b> para mirar</span>
+  <span class="sep"></span>
+  <span><kbd>Shift</kbd> correr</span>
+  <span class="sep"></span>
+  <span><kbd>Esc</kbd> soltar ratón</span>
+</div>
+<button id="enter" type="button">Haz clic para entrar y caminar →</button>
+<div id="touch" aria-label="Controles táctiles">
+  <span></span><button data-key="KeyW" aria-label="Avanzar">▲</button><span></span>
+  <button data-key="KeyA" aria-label="Izquierda">◀</button><button data-key="KeyS" aria-label="Retroceder">▼</button><button data-key="KeyD" aria-label="Derecha">▶</button>
+</div>
+<div id="loader"><h1>El Andén</h1><p id="status">Cargando escena AHA-3D…</p><div id="bar"><i></i></div></div>
+<div id="error" role="alert"></div>
+
+<script type="importmap">
+{ "imports": { "three": "./three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './jsm/loaders/GLTFLoader.js';
+
+const canvas = document.getElementById('scene');
+const loaderEl = document.getElementById('loader');
+const statusEl = document.getElementById('status');
+const barEl = document.querySelector('#bar i');
+const errorEl = document.getElementById('error');
+
+function fail(message) {
+  errorEl.style.display = 'block';
+  errorEl.textContent = message;
+  statusEl.textContent = 'No se ha podido cargar';
+}
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+} catch (err) {
+  fail('Este navegador no ha podido iniciar WebGL: ' + err.message);
+  throw err;
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NoToneMapping;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xa8b4ba, 34, 92);
+
+// Dawn sky backdrop: soft gradient dome + low warm horizon.
+const sky = new THREE.Mesh(
+  new THREE.SphereGeometry(180, 32, 16),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      top: { value: new THREE.Color(0x435a70) },
+      mid: { value: new THREE.Color(0x9aa9b3) },
+      low: { value: new THREE.Color(0xd9c2ad) },
+    },
+    vertexShader: 'varying vec3 vPos; void main(){ vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      varying vec3 vPos; uniform vec3 top; uniform vec3 mid; uniform vec3 low;
+      void main(){
+        float h = normalize(vPos).y;
+        vec3 c = mix(low, mid, smoothstep(-0.05, 0.22, h));
+        c = mix(c, top, smoothstep(0.16, 0.75, h));
+        gl_FragColor = vec4(c, 1.0);
+      }`,
+  })
+);
+sky.frustumCulled = false;
+scene.add(sky);
+
+// A low, hazy sun glow behind the sea end of the platform.
+const sun = new THREE.Mesh(
+  new THREE.CircleGeometry(6, 32),
+  new THREE.MeshBasicMaterial({ color: 0xffe2c4, transparent: true, opacity: 0.55, fog: false, depthWrite: false })
+);
+sun.position.set(-42, 13, -70);
+sun.lookAt(8, 2, 0);
+scene.add(sun);
+
+const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.08, 240);
+camera.rotation.order = 'YXZ';
+
+// ---------------------------------------------------------------------------
+// Scene
+// ---------------------------------------------------------------------------
+let world = null;
+const solids = [];
+let spawn = { x: 0.9, y: 1.64, z: 11, yaw: 0.15 };
+const EXPOSURE = 3.1; // matches the Cycles renders' AgX midtones closely enough for the unlit atlas
+
+const loader = new GLTFLoader();
+loader.load(
+  './aha-demo/aha-baked.glb',
+  (gltf) => {
+    world = gltf.scene;
+    const textureLoader = new THREE.TextureLoader();
+    world.traverse((o) => {
+      if (!o.isMesh) return;
+      o.frustumCulled = true;
+      const src = o.material;
+      const map = src.map || src.emissiveMap || null;
+      // The atlas already contains the Cycles-baked lighting: render it unlit and exactly as baked.
+      const mat = new THREE.MeshBasicMaterial({ map, toneMapped: false, fog: true, side: THREE.FrontSide });
+      mat.color.setScalar(EXPOSURE);
+      if (map) {
+        map.colorSpace = THREE.SRGBColorSpace;
+        map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+        map.needsUpdate = true;
+      }
+      o.material = mat;
+      solids.push(o);
+    });
+    scene.add(world);
+    worldLoaded = true;
+    finishLoading();
+  },
+  (ev) => {
+    if (ev.total) {
+      const pct = Math.min(99, Math.round((ev.loaded / ev.total) * 100));
+      barEl.style.width = pct + '%';
+      statusEl.textContent = 'Cargando escena AHA-3D · ' + pct + '%';
+    } else if (ev.loaded) {
+      statusEl.textContent = 'Cargando escena AHA-3D · ' + (ev.loaded / 1048576).toFixed(0) + ' MB';
+    }
+  },
+  (err) => fail('No se ha podido cargar la escena (aha-baked.glb): ' + (err?.message || err))
+);
+
+let gridLoaded = false, worldLoaded = false;
+function finishLoading() {
+  if (!gridLoaded || !worldLoaded) return;
+  const p = nearestFree(spawn.x, spawn.z);
+  spawn.x = p.x; spawn.z = p.z;
+  resetPlayer();
+  loaderEl.classList.add('done');
+  statusEl.textContent = 'Lista';
+  barEl.style.width = '100%';
+}
+fetch('./aha-demo/walk-grid.json')
+  .then((r) => r.json())
+  .then((data) => { grid = data; gridLoaded = true; finishLoading(); })
+  .catch((err) => fail('No se ha podido cargar la rejilla de colisión: ' + (err?.message || err)));
+
+// ---------------------------------------------------------------------------
+// First-person controls
+// ---------------------------------------------------------------------------
+const keys = new Set();
+const player = { x: spawn.x, z: spawn.z, eyeY: spawn.y, yaw: spawn.yaw, pitch: -0.02, bob: 0, vx: 0, vz: 0 };
+let dragging = false;
+let lastX = 0, lastY = 0;
+let locked = false;
+
+function resetPlayer() {
+  player.x = spawn.x; player.z = spawn.z; player.eyeY = spawn.y;
+  player.yaw = spawn.yaw; player.pitch = -0.02; player.vx = 0; player.vz = 0;
+}
+document.getElementById('reset').addEventListener('click', resetPlayer);
+
+const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+window.addEventListener('keydown', (e) => {
+  if (MOVE_KEYS.has(e.code)) { keys.add(e.code); e.preventDefault(); }
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.add('Shift');
+});
+window.addEventListener('keyup', (e) => {
+  keys.delete(e.code);
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.delete('Shift');
+});
+window.addEventListener('blur', () => keys.clear());
+
+const enterBtn = document.getElementById('enter');
+function enterWalk() {
+  enterBtn.classList.add('hidden');
+  window.focus();
+  if (!locked && canvas.requestPointerLock) {
+    try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch {}
+  }
+}
+enterBtn.addEventListener('click', enterWalk);
+
+canvas.addEventListener('pointerdown', (e) => {
+  dragging = true; lastX = e.clientX; lastY = e.clientY;
+  enterBtn.classList.add('hidden');
+  if (!locked && e.pointerType === 'mouse' && canvas.requestPointerLock) {
+    try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch {}
+  }
+  try { canvas.setPointerCapture?.(e.pointerId); } catch {}
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (locked) {
+    look(e.movementX, e.movementY);
+  } else if (dragging) {
+    look(e.clientX - lastX, e.clientY - lastY);
+    lastX = e.clientX; lastY = e.clientY;
+  }
+});
+function endDrag() { dragging = false; }
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+document.addEventListener('pointerlockchange', () => {
+  locked = document.pointerLockElement === canvas;
+  canvas.classList.toggle('locked', locked);
+});
+function look(dx, dy) {
+  const s = 0.0024;
+  player.yaw -= dx * s;
+  player.pitch = Math.max(-1.15, Math.min(1.15, player.pitch - dy * s));
+}
+
+// Touch buttons mirror keyboard state.
+for (const btn of document.querySelectorAll('#touch button')) {
+  const code = btn.dataset.key;
+  const on = (e) => { e.preventDefault(); keys.add(code); };
+  const off = (e) => { e.preventDefault(); keys.delete(code); };
+  btn.addEventListener('pointerdown', on);
+  btn.addEventListener('pointerup', off);
+  btn.addEventListener('pointercancel', off);
+  btn.addEventListener('pointerleave', off);
+}
+
+// ---------------------------------------------------------------------------
+// Collision: precomputed walk grid (platform deck minus benches, columns, walls).
+// Generated offline from the AHA scene; rows are Blender +Y, glTF z = -Blender y.
+// ---------------------------------------------------------------------------
+let grid = null;
+
+function cellFree(i, j) {
+  if (i < 0 || j < 0 || i >= grid.nx || j >= grid.ny) return false;
+  return grid.rows[j].charCodeAt(i) === 49;
+}
+
+// A spot is walkable only if the cell and its 8 neighbours are free, so the
+// player keeps a ~0.15 m clearance and can never slip into a one-cell pocket.
+function freeAt(x, z) {
+  if (!grid) return false;
+  const i = Math.floor((x - grid.x0) / grid.cellX);
+  const j = Math.floor((-z - grid.y0) / grid.cellY);
+  for (let dj = -1; dj <= 1; dj++) {
+    for (let di = -1; di <= 1; di++) {
+      if (!cellFree(i + di, j + dj)) return false;
+    }
+  }
+  return true;
+}
+
+function nearestFree(x, z) {
+  if (!grid || freeAt(x, z)) return { x, z };
+  let best = null, bestD = Infinity;
+  for (let j = 1; j < grid.ny - 1; j++) {
+    for (let i = 1; i < grid.nx - 1; i++) {
+      if (!cellFree(i, j)) continue;
+      const cx = grid.x0 + (i + 0.5) * grid.cellX;
+      const cz = -(grid.y0 + (j + 0.5) * grid.cellY);
+      if (!freeAt(cx, cz)) continue;
+      const d = (cx - x) * (cx - x) + (cz - z) * (cz - z);
+      if (d < bestD) { bestD = d; best = { x: cx, z: cz }; }
+    }
+  }
+  return best || { x, z };
+}
+
+function tryMove(dx, dz) {
+  if (freeAt(player.x + dx, player.z + dz)) { player.x += dx; player.z += dz; return; }
+  if (freeAt(player.x + dx, player.z)) { player.x += dx; return; }
+  if (freeAt(player.x, player.z + dz)) { player.z += dz; }
+}
+
+// ---------------------------------------------------------------------------
+// Loop
+// ---------------------------------------------------------------------------
+const clock = new THREE.Clock();
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  let fwd = 0, right = 0;
+  if (keys.has('KeyW') || keys.has('ArrowUp')) fwd += 1;
+  if (keys.has('KeyS') || keys.has('ArrowDown')) fwd -= 1;
+  if (keys.has('KeyD') || keys.has('ArrowRight')) right += 1;
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) right -= 1;
+
+  const speed = keys.has('Shift') ? 4.6 : 2.35;
+  const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+  let wx = (-sin * fwd + cos * right);
+  let wz = (-cos * fwd - sin * right);
+  const wl = Math.hypot(wx, wz);
+  if (wl > 0) { wx = wx / wl * speed; wz = wz / wl * speed; }
+  // Smooth acceleration / braking.
+  const k = 1 - Math.exp(-dt * 11);
+  player.vx += (wx - player.vx) * k;
+  player.vz += (wz - player.vz) * k;
+
+  if (grid && (Math.abs(player.vx) > 0.005 || Math.abs(player.vz) > 0.005)) {
+    tryMove(player.vx * dt, player.vz * dt);
+  }
+
+  // Subtle head bob while walking.
+  const moving = Math.hypot(player.vx, player.vz);
+  player.bob += dt * (moving > 0.2 ? 8.5 : 0);
+  const bobY = Math.sin(player.bob) * 0.026 * Math.min(1, moving / 2.3);
+
+  camera.position.set(player.x, player.eyeY + bobY, player.z);
+  camera.rotation.set(player.pitch, player.yaw, 0);
+  sky.position.set(player.x, 0, player.z);
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false);
+}
+window.addEventListener('resize', resize);
+resize();
+frame();
+
+// Small hook for automated checks (read-only).
+window.__aha = { player, get ready() { return !!world; } };
+</script>
+</body>
+</html>
