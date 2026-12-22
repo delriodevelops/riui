@@ -8,6 +8,16 @@ Actualización del 22/12/2026. La ruta /explorar-aha abre el paseo en primera pe
 - El botón 360° Cycles abre la parada más próxima por longitud. Las panorámicas originales conservan la altura de cámara anterior. Pasear vuelve al mismo tramo. El cambio de modo reinicia los faroles y la orientación.
 - Comprobado en Chrome a 1280 × 720, con controles de escritorio y emulación táctil. Verificados los bancos, los faroles, la activación del silbato, el cambio de modo y las ocho paradas. Pendiente probar en teléfono físico.
 
+## Iluminación del paseo
+
+El control Luz mueve el sol del amanecer al mediodía. El visor recalcula el mapa de sombras al mover el sol. Los cristales interpolan vistas JPEG del recorrido, con orientación de reflejo aproximada. No son capturas HDR. El vapor y las piezas adicionales de la locomotora solo se muestran en el paseo.
+
+La captura de origen es `seed/showcase/refs/video360.mp4`, un barrido horizontal de 120 fotogramas. Ejecutar `python scripts/bake_aha_radiance.py /home/del_rio/aha-data/video360/pi3x64/cameras.json` con numpy y opencv-python para regenerar `sweep.bin.gz`. Se integran 64 vistas calibradas en una banda direccional SDR para los reflejos. El cielo y la niebla usan los tonos del percentil 95 hacia ambos extremos. Las superficies ocultas mantienen materiales aproximados.
+
+Tras exportar la malla, ejecutar `python scripts/bake_aha_light.py` con numpy y embreex para actualizar `visibility.bin.gz`. El volumen de visibilidad usa 48 rayos por muestra. Aproxima la oclusión ambiental sin calcular el rebote de color de cada luz.
+
+Texturas locales 1K de Poly Haven bajo [CC0](https://polyhaven.com/license) — [Concrete Floor 02](https://polyhaven.com/a/concrete_floor_02), [Fine Grained Wood](https://polyhaven.com/a/fine_grained_wood) y [Green Metal Rust](https://polyhaven.com/a/green_metal_rust).
+
 ## Archivo histórico del recorrido 360°
 
 # Handoff · El Andén AHA-3D en recorrido 360° (Cycles)

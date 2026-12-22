@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="es">
   <link rel="icon" href="data:," /><meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -149,6 +149,31 @@
         display: none;
       }
     }
+    #lighting {
+      position: fixed;
+      right: 16px;
+      top: 66px;
+      padding: 8px 13px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 12px;
+      border: 1px solid #ffffff40;
+      background: #101721df;
+      border-radius: 22px;
+    }
+    #day {
+      width: 102px;
+      cursor: pointer;
+      accent-color: #ff93b2;
+    }
+    @media (max-width: 700px) {
+      #lighting {
+        right: 10px;
+        top: 54px;
+        padding: 5px 10px;
+      }
+    }
   </style>
   <canvas
     tabindex="0"
@@ -159,6 +184,15 @@
     <button id="reset">Reiniciar</button><a id="tour" href="aha-tour.html">360° Cycles</a
     ><a href="/" target="_top">Salir</a>
   </div>
+  <label id="lighting"
+    >Luz<input
+      type="range"
+      id="day"
+      min="0"
+      max="100"
+      value="0"
+      aria-label="Luz desde el amanecer hasta el mediodía"
+  /></label>
   <footer>
     <span>WASD · Caminar</span><span>Mayús · Correr</span><span>Arrastrar · Mirar</span
     ><span>E · Interactuar</span>

@@ -1,11 +1,10 @@
 import * as T from "./three.module.js";
-import { station } from "./aha-station.js";
+import { station, stops } from "./aha-station.js";
 
 const $ = (id) => document.getElementById(id);
 const canvas = document.querySelector("canvas");
 const message = $("message");
 const action = $("action");
-const stops = [-18, -12.5, -7.5, -2.5, 2.5, 7.5, 12.5, 17.5];
 const clamp = T.MathUtils.clamp;
 const camera = new T.PerspectiveCamera(72, 1, 0.045, 150);
 camera.rotation.order = "YXZ";
@@ -132,6 +131,7 @@ function interact() {
 action.onclick = interact;
 $("reset").onclick = () => reset();
 window.onkeydown = (e) => {
+  if (e.target === $("day") && e.code.startsWith("Arrow")) return;
   if (e.ctrlKey || e.altKey || e.metaKey) return;
   if (e.code.startsWith("Arrow")) e.preventDefault();
   keys.add(e.code);
@@ -218,7 +218,15 @@ function frame(now) {
 
 try {
   renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  world = await station();
+  world = await station(renderer, () => {
+    dirty = true;
+  });
+  const day = $("day");
+  day.oninput = () => {
+    world.setDay(day.valueAsNumber / 100);
+    dirty = true;
+  };
+  day.oninput();
   reset(location.hash ? clamp(parseInt(location.hash.slice(1)) || 0, 0, 7) : undefined);
   window.onresize = resize;
   resize();
