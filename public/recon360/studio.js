@@ -31,6 +31,13 @@ const helpEl = $("help");
 const params = new URLSearchParams(location.search);
 const S = 1 / 1.65;
 const clamp = T.MathUtils.clamp;
+const CAMERA_TYPES = [
+  ["pov", "POV"], ["follow", "Seguir"], ["close", "Primer plano"], ["two", "Dos"],
+  ["wide", "General"], ["low", "Contrapicado"], ["high", "Picado"], ["orbit", "Órbita"], ["free", "Libre"],
+];
+const CAMERA_TYPE_LABEL = Object.fromEntries(CAMERA_TYPES);
+const CAMERA_NEEDS_ACTOR = new Set(["pov", "follow", "close", "low", "high", "orbit", "two"]);
+const CAMERA_NEEDS_TWO = new Set(["two"]);
 const PALETTE = [
   ["Rojo", "#ef233c"], ["Azul", "#186bff"], ["Verde", "#16bf65"], ["Amarillo", "#ffdb24"],
   ["Violeta", "#893bfc"], ["Naranja", "#ff7814"], ["Cian", "#19dce8"], ["Rosa", "#ff68b2"],
@@ -84,6 +91,7 @@ const state = {
   actors: [],
   selectedId: null,
   cameraSelected: false,
+  cameraKeyId: null,
   landmarks: [],
   cameraKeys: [],
   cameraMode: "orbit",
@@ -131,6 +139,74 @@ function fovFor(lens, aspect) {
   return (360 / Math.PI) * Math.atan(36 / (2 * aspect * (lens || 32)));
 }
 
+/** Forward direction of an actor at t, toward another actor when given. */
+function actorFacing(actor, t, other) {
+  const p = actorPose(actor, t).positionM;
+  // Prefer the other actor of the shot, then the nearest character that is not
+  // held by this one: facing a carried suitcase would point sideways.
+  const target = other ?? state.actors
+    .filter((entry) => entry.id !== actor.id && entry.kind === "character" && holderAt(entry, t)?.id !== actor.id)
+    .map((entry) => ({ entry, distance: Math.hypot(...[0, 2].map((axis) => actorPose(entry, t).positionM[axis] - p[axis])) }))
+    .sort((a, b) => a.distance - b.distance)[0]?.entry;
+  if (target) {
+    const q = actorPose(target, t).positionM;
+    const length = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1;
+    return [(q[0] - p[0]) / length, (q[2] - p[2]) / length];
+  }
+  const yaw = ((sample(actor.keys, t).yawDeg ?? 0) * Math.PI) / 180;
+  return [Math.sin(yaw), Math.cos(yaw)];
+}
+
+/** Resolve one typed camera key at time t (it may track an actor). */
+function cameraKeyPose(key, t) {
+  const actor = state.actors.find((entry) => entry.id === key.actorId);
+  const other = state.actors.find((entry) => entry.id === key.actor2Id);
+  const p = actor ? actorPose(actor, t).positionM : [0, 0, 0];
+  const height = actor?.sizeM[1] ?? 1.7;
+  const [fx, fz] = actor ? actorFacing(actor, t, other) : [0, -1];
+  const lens = key.focalLengthMm ?? 32;
+  switch (key.type) {
+    case "pov": {
+      // Clear the actor's own capsule: at 0.12 m the camera sits inside it.
+      const radius = (actor?.sizeM[0] ?? 0.48) / 2 + 0.1;
+      const eye = [p[0] + fx * radius, p[1] + height * 0.93, p[2] + fz * radius];
+      return { positionM: eye, targetM: [eye[0] + fx * 8, eye[1] - 0.2, eye[2] + fz * 8], lens: lens === 32 ? 24 : lens };
+    }
+    case "follow":
+      return { positionM: [p[0] + 1.8, p[1] + 1.65, p[2] + 2.2], targetM: [p[0], p[1] + 1.1, p[2]], lens: lens === 32 ? 35 : lens };
+    case "close":
+      return { positionM: [p[0] + 1.9, p[1] + height * 0.78, p[2] + 0.2], targetM: [p[0], p[1] + height * 0.62, p[2]], lens: lens === 32 ? 50 : lens };
+    case "two": {
+      const q = other ? actorPose(other, t).positionM : [p[0] + 1, p[1], p[2] - 2];
+      const mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2];
+      const dx = q[0] - p[0], dz = q[2] - p[2];
+      const length = Math.hypot(dx, dz) || 1;
+      const distance = clamp(length * 0.9 + 2, 2.5, 6);
+      const side = -dz / length >= 0 ? 1 : -1;
+      return { positionM: [mid[0] + side * (-dz / length) * distance, mid[1] + 1.5, mid[2] + side * (dx / length) * distance], targetM: [mid[0], mid[1] + 1.1, mid[2]], lens: lens === 32 ? 35 : lens };
+    }
+    case "low":
+      return { positionM: [p[0] + 2.2, p[1] + 0.45, p[2] + 0.4], targetM: [p[0], p[1] + height * 0.7, p[2]], lens: lens === 32 ? 24 : lens };
+    case "high":
+      return { positionM: [p[0] + 1.4, p[1] + 3.1, p[2] + 0.2], targetM: [p[0], p[1] + 1, p[2]], lens: lens === 32 ? 28 : lens };
+    case "orbit": {
+      const angle = key.atS * 0.35;
+      return { positionM: [p[0] + 3 + Math.sin(angle), p[1] + 1.8, p[2] + 2.5 + Math.cos(angle)], targetM: [p[0], p[1] + 1.1, p[2]], lens };
+    }
+    case "wide": {
+      const positions = state.actors.map((entry) => actorPose(entry, t).positionM);
+      const xs = positions.map((value) => value[0]);
+      const zs = positions.map((value) => value[2]);
+      const extent = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs), 2);
+      const pivot = [(Math.min(...xs) + Math.max(...xs)) / 2, 1.2, (Math.min(...zs) + Math.max(...zs)) / 2];
+      const radius = clamp(extent * 0.7 + 5, 7, 16);
+      return { positionM: [pivot[0] + Math.sin(Math.PI - 0.18) * radius, pivot[1], pivot[2] + Math.cos(Math.PI - 0.18) * radius], targetM: pivot, lens: lens === 32 ? 24 : lens };
+    }
+    default:
+      return { positionM: [...(key.positionM ?? [0, 1.5, 5])], targetM: [...(key.targetM ?? [0, 1, -1])], lens };
+  }
+}
+
 /** Camera position and target in shot metres (before the AHA miniature mapping). */
 function cameraPoseM(t) {
   if (state.cameraMode === "shot" && state.cameraKeys.length) {
@@ -139,9 +215,12 @@ function cameraPoseM(t) {
     while (i + 1 < keys.length && keys[i + 1].atS <= t) i++;
     const a = keys[i];
     const b = keys[i + 1] ?? a;
+    const pa = cameraKeyPose(a, t);
+    const pb = cameraKeyPose(b, t);
     const u = a === b ? 0 : clamp((t - a.atS) / (b.atS - a.atS), 0, 1);
-    const lerp = (from, to) => from.map((value, j) => value + ((to?.[j] ?? value) - value) * u);
-    return { positionM: lerp(a.positionM, b.positionM), targetM: lerp(a.targetM, b.targetM), lens: (a.focalLengthMm ?? 32) + ((b.focalLengthMm ?? a.focalLengthMm ?? 32) - (a.focalLengthMm ?? 32)) * u };
+    const eased = u * u * (3 - 2 * u);
+    const mix = (from, to) => from.map((value, j) => value + (to[j] - value) * eased);
+    return { positionM: mix(pa.positionM, pb.positionM), targetM: mix(pa.targetM, pb.targetM), lens: pa.lens + (pb.lens - pa.lens) * eased };
   }
   const actor = selected();
   if (state.cameraMode === "follow" && actor) {
@@ -167,17 +246,47 @@ function cameraPose(t) {
   return { positionM: place(pose.positionM), targetM: place(pose.targetM), lens: pose.lens };
 }
 
-/** Write the current view as a camera key, so Toma can replay it. */
-function setCameraKey(atS, pose) {
+let cameraKeySeq = 0;
+const newCameraKeyId = () => `cam${Date.now().toString(36)}${cameraKeySeq++}`;
+
+/** Write a camera key at t (type, actor and lens included) and select it. */
+function setCameraKey(atS, pose, meta = {}) {
+  const { lens, ...rest } = meta;
   const t = clamp(atS, 0, state.duration);
-  const entry = { atS: t, positionM: [...pose.positionM], targetM: [...pose.targetM], focalLengthMm: Math.round(pose.lens) };
   const found = state.cameraKeys.find((key) => Math.abs(key.atS - t) < 0.04);
-  if (found) Object.assign(found, entry);
-  else {
-    state.cameraKeys.push(entry);
-    state.cameraKeys.sort((a, b) => a.atS - b.atS);
+  if (found) {
+    Object.assign(found, { positionM: [...pose.positionM], targetM: [...pose.targetM], focalLengthMm: Math.round(lens ?? pose.lens) }, rest);
+    state.cameraKeyId = found.id;
+    state.cameraMode = "shot";
+    return found;
   }
+  const entry = {
+    id: newCameraKeyId(), atS: t, type: "free",
+    positionM: [...pose.positionM], targetM: [...pose.targetM], focalLengthMm: Math.round(lens ?? pose.lens),
+    ...rest,
+  };
+  state.cameraKeys.push(entry);
+  state.cameraKeys.sort((a, b) => a.atS - b.atS);
+  state.cameraKeyId = entry.id;
   state.cameraMode = "shot";
+  return entry;
+}
+
+function selectedCameraKey() {
+  return state.cameraKeys.find((key) => key.id === state.cameraKeyId)
+    ?? [...state.cameraKeys].reverse().find((key) => key.atS <= state.time + 0.04)
+    ?? state.cameraKeys[0]
+    ?? null;
+}
+
+/** Every camera edit is undoable and refreshes the timeline in one place. */
+function mutateCamera(mutate) {
+  const before = snapshot();
+  mutate();
+  commit(before);
+  renderCast();
+  rebuildLanes();
+  updateClock();
 }
 
 function renderScene() {
@@ -354,7 +463,8 @@ function hydrateFromShot(shot, project, assets, options = {}) {
     : [];
   const previousCamera = JSON.stringify(state.cameraKeys);
   const previousMode = state.cameraMode;
-  state.cameraKeys = path.map((key) => ({ ...key }));
+  state.cameraKeys = path.map((key, index) => ({ ...key, id: key.id ?? `cam${index + 1}`, type: key.type ?? "free" }));
+  state.cameraKeyId = state.cameraKeys[0]?.id ?? null;
   const sameCamera = JSON.stringify(state.cameraKeys) === previousCamera;
   state.cameraMode = options.preserve && sameCamera ? previousMode : path.length ? "shot" : "orbit";
   scrubEl.max = String(state.duration);
@@ -378,9 +488,10 @@ function seedDemo() {
     { id: "platform", label: "andén", aliases: ["anden", "plataforma"], positionM: [0, 0, 0] },
   ];
   state.cameraKeys = [
-    { atS: 0, positionM: [2.85, 1.48, 5], targetM: [1.04, 1.47, -1.14], focalLengthMm: 27 },
-    { atS: 10, positionM: [2.8, 1.5, -8], targetM: [1, 1.2, -10], focalLengthMm: 27 },
+    { id: "cam1", type: "wide", atS: 0, positionM: [2.85, 1.48, 5], targetM: [1.04, 1.47, -1.14], focalLengthMm: 27 },
+    { id: "cam2", type: "close", actorId: "elena", atS: 10, positionM: [2.8, 1.5, -8], targetM: [1, 1.2, -10], focalLengthMm: 27 },
   ];
+  state.cameraKeyId = "cam1";
   state.cameraMode = "shot";
   scrubEl.max = "10";
 }
@@ -555,35 +666,125 @@ function renderCast() {
 
 const cameraModeLabel = () => state.cameraMode === "shot" ? "Toma" : state.cameraMode === "follow" ? "Seguir" : "Libre";
 
+function chipButton(label, active, onClick, title) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "key-chip" + (active ? " key-chip--on" : "");
+  button.textContent = label;
+  button.setAttribute("aria-pressed", String(active));
+  if (title) button.title = title;
+  button.onclick = onClick;
+  return button;
+}
+
+function stripLabel(text) {
+  return Object.assign(document.createElement("b"), { className: "strip-label", textContent: text });
+}
+
 function renderCameraStrip() {
   const strip = $("actor-strip");
   strip.hidden = false;
   $("strip-dot").style.background = "#121212";
   $("strip-name").textContent = "Cámara";
-  $("strip-count").textContent = state.cameraMode === "shot" ? `${state.cameraKeys.length} momentos · ${cameraModeLabel()}` : cameraModeLabel();
-  $("strip-delete").disabled = state.cameraMode !== "shot" || state.cameraKeys.length <= 1;
-  commandEl.placeholder = "Cámara: fija la cámara aquí, mira a Elena, plano general…";
+  const key = selectedCameraKey();
+  $("strip-count").textContent = `${state.cameraKeys.length} clave${state.cameraKeys.length === 1 ? "" : "s"} · ${cameraModeLabel()}`;
+  $("strip-delete").disabled = state.cameraMode !== "shot" || state.cameraKeys.length <= 1 || !key;
+  commandEl.placeholder = "Cámara: pov de Elena, primer plano de Tomás, contrapicado…";
   const box = $("strip-keys");
   box.innerHTML = "";
   if (state.cameraMode !== "shot") {
-    const chip = document.createElement("span");
-    chip.className = "key-chip";
-    chip.textContent = state.cameraMode === "follow" ? `Sigue a ${selected()?.name ?? "nadie"}` : "Tú miras: arrastra y rueda";
-    box.append(chip);
+    const note = document.createElement("span");
+    note.className = "key-chip";
+    note.textContent = "Vista libre: arrastra y rueda. Pulsa Toma para volver.";
+    box.append(note);
     return;
   }
-  state.cameraKeys.forEach((key, index) => {
-    const chip = document.createElement("button");
-    chip.type = "button";
-    chip.className = "key-chip";
-    chip.textContent = `${key.atS.toFixed(1)}s · ${index === 0 ? "encuadre" : "movimiento"} · ${Math.round(key.focalLengthMm ?? 32)}mm`;
-    chip.title = "Ir a este momento de cámara";
-    chip.onclick = () => {
-      state.time = clamp(key.atS, 0, state.duration);
+
+  const typeRow = document.createElement("div");
+  typeRow.className = "strip-row";
+  typeRow.append(stripLabel("Tipo"));
+  for (const [type, label] of CAMERA_TYPES) {
+    typeRow.append(chipButton(label, key?.type === type, () => {
+      mutateCamera(() => {
+        const target = key ?? setCameraKey(state.time, cameraPoseM(state.time), { type });
+        target.type = type;
+        if (CAMERA_NEEDS_ACTOR.has(type) && !target.actorId) target.actorId = selected()?.id ?? state.actors[0]?.id;
+        if (CAMERA_NEEDS_TWO.has(type)) {
+          target.actorId ??= state.actors[0]?.id;
+          target.actor2Id ??= state.actors.find((actor) => actor.id !== target.actorId)?.id;
+        }
+        state.cameraKeyId = target.id;
+        state.cameraMode = "shot";
+      });
+    }, `Tipo de cámara: ${label}`));
+  }
+  box.append(typeRow);
+
+  const keyRow = document.createElement("div");
+  keyRow.className = "strip-row";
+  keyRow.append(stripLabel("Claves"));
+  for (const entry of state.cameraKeys) {
+    keyRow.append(chipButton(`${entry.atS.toFixed(1)}s · ${CAMERA_TYPE_LABEL[entry.type] ?? ""}`, entry.id === key?.id, () => {
+      state.cameraKeyId = entry.id;
+      state.time = clamp(entry.atS, 0, state.duration);
+      state.cameraMode = "shot";
+      renderCameraStrip();
       updateClock();
-    };
-    box.append(chip);
-  });
+    }, "Ir a esta clave de cámara"));
+  }
+  keyRow.append(chipButton("+ aquí", false, () => {
+    mutateCamera(() => setCameraKey(state.time, cameraPoseM(state.time), { type: "free" }));
+  }, "Añadir una clave en el segundo actual"));
+  keyRow.append(chipButton("limpiar", false, () => {
+    mutateCamera(() => {
+      const keep = selectedCameraKey();
+      if (!keep) return;
+      const first = state.cameraKeys[0];
+      state.cameraKeys = keep.atS > 0 && first && first.id !== keep.id ? [first, keep] : [keep];
+      state.cameraKeyId = keep.id;
+    });
+  }, "Dejar solo el inicio y esta clave"));
+  box.append(keyRow);
+
+  if (key && CAMERA_NEEDS_ACTOR.has(key.type)) {
+    const actorRow = document.createElement("div");
+    actorRow.className = "strip-row";
+    actorRow.append(stripLabel("A"));
+    for (const actor of state.actors) {
+      actorRow.append(chipButton(actor.name, key.actorId === actor.id, () => {
+        mutateCamera(() => {
+          key.actorId = actor.id;
+          if (key.actor2Id === actor.id) key.actor2Id = state.actors.find((entry) => entry.id !== actor.id)?.id;
+        });
+      }, `Cámara sobre ${actor.name}`));
+    }
+    if (CAMERA_NEEDS_TWO.has(key.type)) {
+      actorRow.append(stripLabel("B"));
+      for (const actor of state.actors) {
+        actorRow.append(chipButton(actor.name, key.actor2Id === actor.id, () => {
+          mutateCamera(() => { key.actor2Id = actor.id; });
+        }, `Segundo actor: ${actor.name}`));
+      }
+    }
+    box.append(actorRow);
+  }
+
+  if (key) {
+    const lensRow = document.createElement("div");
+    lensRow.className = "strip-row";
+    lensRow.append(stripLabel("Lente"));
+    const input = document.createElement("input");
+    input.type = "number";
+    input.min = "8";
+    input.max = "300";
+    input.step = "1";
+    input.value = String(Math.round(key.focalLengthMm ?? 32));
+    input.className = "lens-input";
+    input.setAttribute("aria-label", "Distancia focal en milímetros");
+    input.onchange = () => mutateCamera(() => { key.focalLengthMm = clamp(Number(input.value) || 32, 8, 300); });
+    lensRow.append(input, Object.assign(document.createElement("span"), { className: "key-chip", textContent: "mm" }));
+    box.append(lensRow);
+  }
 }
 
 /** Plain-language view of the selected character's keyframes. */
@@ -608,6 +809,9 @@ function renderActorStrip() {
   commandEl.placeholder = `${actor.name}: espera 2 segundos, camina al reloj…`;
   const box = $("strip-keys");
   box.innerHTML = "";
+  const keyRow = document.createElement("div");
+  keyRow.className = "strip-row";
+  box.append(keyRow);
   actor.keys.forEach((key, index) => {
     const previous = actor.keys[index - 1];
     const same = previous && JSON.stringify(previous.positionM) === JSON.stringify(key.positionM);
@@ -621,7 +825,7 @@ function renderActorStrip() {
       state.time = clamp(key.atS, 0, state.duration);
       updateClock();
     };
-    box.append(chip);
+    keyRow.append(chip);
   });
 }
 
@@ -831,20 +1035,6 @@ function pickLandmark(text) {
   return sorted.find((landmark) => landmark.aliases.some((alias) => hasWord(text, alias))) ?? null;
 }
 
-function frameAll(theta = Math.PI - 0.18) {
-  const positions = state.actors.map((actor) => sample(actor.keys, state.time).positionM);
-  if (!positions.length) return;
-  const xs = positions.map((p) => p[0]);
-  const zs = positions.map((p) => p[2]);
-  const extent = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs), 2);
-  state.orbit.pivot = [(Math.min(...xs) + Math.max(...xs)) / 2, 1.2, (Math.min(...zs) + Math.max(...zs)) / 2];
-  // The bright, readable side of the AHA set is the far end: frame from there.
-  state.orbit.radius = clamp(extent * 0.7 + 5, 7, 16);
-  state.orbit.theta = theta;
-  state.orbit.phi = 0.06;
-  state.cameraMode = "orbit";
-}
-
 function holderAt(actor, t) {
   let holderId = null;
   for (const link of actor.links ?? []) {
@@ -1015,15 +1205,22 @@ function dispatch(raw) {
     }
   }
 
-  if (/camara|encuadre|plano general|primer plano|lateral|mira a/.test(text)) {
+  if (/camara|encuadre|plano|pov|lateral|mira a|contrapicado|picado/.test(text)) {
     const actor = pickActor(text);
+    const other = state.actors.find((entry) => entry.id !== actor?.id && entry.aliases.some((alias) => hasWord(text, alias)));
+    const setType = (type) => setCameraKey(state.time, cameraPoseM(state.time), {
+      type,
+      ...(actor ? { actorId: actor.id } : {}),
+      ...(other ? { actor2Id: other.id } : {}),
+    });
     if (/(fija|fijar|ancla|guarda|congela).*camara|camara (aqui|en este momento)/.test(text)) {
-      setCameraKey(state.time, cameraPoseM(state.time));
+      setCameraKey(state.time, cameraPoseM(state.time), { type: "free" });
       return `Cámara fijada en el segundo ${state.time.toFixed(1)}.`;
     }
     if (/(borra|quita).*camara/.test(text)) {
-      if (state.cameraMode === "shot" && state.cameraKeys.length > 1) state.cameraKeys.pop();
-      return "He quitado el último momento de cámara.";
+      const key = selectedCameraKey();
+      if (key && state.cameraKeys.length > 1) state.cameraKeys = state.cameraKeys.filter((entry) => entry.id !== key.id);
+      return "He quitado esa clave de cámara.";
     }
     if (/\blibre\b/.test(text)) {
       state.cameraMode = "orbit";
@@ -1034,46 +1231,55 @@ function dispatch(raw) {
       return "Cámara de la toma.";
     }
     if (/(mira|apunta|enfoca) a/.test(text) && actor) {
-      if (state.cameraMode === "shot" && state.cameraKeys.length) {
-        const entry = [...state.cameraKeys].reverse().find((key) => key.atS <= state.time + 0.04) ?? state.cameraKeys[0];
-        const p = actorPose(actor, state.time).positionM;
-        entry.targetM = [p[0], p[1] + 1.1, p[2]];
-        return `La cámara mira a ${actor.name}.`;
+      const key = selectedCameraKey();
+      if (key) {
+        if (key.type === "free") {
+          const p = actorPose(actor, state.time).positionM;
+          key.targetM = [p[0], p[1] + 1.1, p[2]];
+        } else key.actor2Id = actor.id;
       }
-      state.cameraMode = "follow";
-      return `La cámara sigue a ${actor.name}.`;
+      return `La cámara mira a ${actor.name}.`;
     }
-    if (/sigue|seguir/.test(text) && actor) {
-      state.cameraMode = "follow";
-      return `La cámara sigue a ${actor.name}.`;
+    if (/(pov|punto de vista|ojos de)/.test(text) && actor) {
+      setType("pov");
+      return `POV de ${actor.name}.`;
+    }
+    if (/(plano de dos|dos plano|a dos)/.test(text)) {
+      setType("two");
+      return "Plano de dos.";
     }
     if (/(primer plano|detalle|close)/.test(text) && actor) {
-      state.cameraMode = "follow";
-      state.followDistance = 2;
-      state.followHeight = 1.5;
+      setType("close");
       return `Primer plano de ${actor.name}.`;
     }
+    if (/(contrapicado|desde abajo|angulo bajo)/.test(text) && actor) {
+      setType("low");
+      return `Contrapicado de ${actor.name}.`;
+    }
+    if (/(picado|desde arriba|angulo alto|cenital)/.test(text) && actor) {
+      setType("high");
+      return `Picado de ${actor.name}.`;
+    }
+    if (/sigue|seguir/.test(text) && actor) {
+      setType("follow");
+      return `Seguir a ${actor.name}.`;
+    }
+    if (/(orbita|gira|roda|alrededor)/.test(text)) {
+      setType("orbit");
+      return "Órbita alrededor de la escena.";
+    }
     if (/(general|amplio|wide|abierto)/.test(text)) {
-      frameAll();
-      return "Plano general de la escena.";
+      setType("wide");
+      return "Plano general.";
     }
     if (/(lateral|perfil)/.test(text)) {
-      frameAll(Math.PI / 2);
-      return "Cámara lateral.";
-    }
-    if (/(gira|roda|alrededor|orbita)/.test(text)) {
-      state.cameraMode = "orbit";
-      state.orbit.theta += 0.7;
-      return "La cámara gira alrededor de la escena.";
+      setType("orbit");
+      return "Vista lateral en órbita.";
     }
     const landmark = pickLandmark(text);
     if (landmark && /(desde|en|pon|coloca)/.test(text)) {
-      state.cameraMode = "shot";
-      const target = actor ? sample(actor.keys, state.time).positionM : [0, 0, -5];
-      state.cameraKeys = [
-        { atS: Math.max(0, state.time - 0.01), positionM: [landmark.positionM[0], 1.6, landmark.positionM[2]], targetM: target, focalLengthMm: 32 },
-        { atS: state.duration, positionM: [landmark.positionM[0], 1.6, landmark.positionM[2]], targetM: target, focalLengthMm: 32 },
-      ];
+      const target = actor ? actorPose(actor, state.time).positionM : [0, 0, -5];
+      setCameraKey(state.time, { positionM: [landmark.positionM[0], 1.6, landmark.positionM[2]], targetM: target, lens: 32 }, { type: "free" });
       return `Cámara en ${landmark.label}.`;
     }
   }
@@ -1218,6 +1424,7 @@ function restore(raw) {
   if (state.actors.some((actor) => actor.id === saved.selectedId)) state.selectedId = saved.selectedId;
   state.beats = saved.beats ?? [];
   state.shotAction = saved.shotAction ?? "";
+  state.cameraKeyId = null;
   scrubEl.max = String(state.duration);
   renderCast();
   rebuildLanes();
@@ -1798,9 +2005,11 @@ for (const button of document.querySelectorAll("#camera-bar button")) {
 $("strip-delete").addEventListener("click", () => {
   const before = snapshot();
   if (state.cameraSelected) {
-    if (state.cameraMode !== "shot" || state.cameraKeys.length <= 1) return;
-    state.cameraKeys.pop();
-    if (commit(before)) addMsg("studio", "He quitado el último momento de cámara.");
+    const key = selectedCameraKey();
+    if (state.cameraMode !== "shot" || state.cameraKeys.length <= 1 || !key) return;
+    state.cameraKeys = state.cameraKeys.filter((entry) => entry.id !== key.id);
+    state.cameraKeyId = null;
+    if (commit(before)) addMsg("studio", "He quitado esa clave de cámara.");
   } else {
     const actor = selected();
     if (!actor || actor.keys.length <= 1) return;

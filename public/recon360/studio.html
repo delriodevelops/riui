@@ -130,9 +130,13 @@
     #strip-delete { border: 1px solid var(--line); background: var(--bg); border-radius: 6px; width: 22px; height: 20px; line-height: 1; color: var(--muted); }
     #strip-delete:hover:not(:disabled) { background: var(--hover); color: var(--text); }
     #strip-delete:disabled { opacity: .35; cursor: not-allowed; }
-    .strip-keys { display: flex; flex-wrap: wrap; gap: 4px; max-height: 46px; overflow: auto; scrollbar-width: thin; padding-bottom: 2px; }
+    .strip-keys { display: grid; gap: 4px; max-height: 132px; overflow: auto; scrollbar-width: thin; padding-bottom: 2px; }
+    .strip-row { display: flex; align-items: center; gap: 4px; overflow: auto; scrollbar-width: thin; }
+    .strip-label { font: 9px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); flex: none; min-width: 26px; }
     .key-chip { border: 1px solid var(--line); background: var(--subtle); border-radius: 999px; padding: 3px 8px; font: 10px var(--font-mono); color: var(--muted); white-space: nowrap; }
     .key-chip:hover { border-color: var(--line-strong); color: var(--text); background: var(--bg); }
+    .key-chip--on { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-ink); font-weight: 600; }
+    .lens-input { width: 58px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); padding: 2px 5px; font: 10px var(--font-mono); color: var(--text); }
     #quick-actions { display: flex; gap: 5px; flex-wrap: wrap; padding: 0 10px 8px; flex: none; }
     #quick-actions button { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 4px 9px; font-size: 11.5px; color: var(--muted); transition: background var(--t) var(--ease); }
     #quick-actions button:hover { background: var(--hover); color: var(--text); border-color: var(--line-strong); }
@@ -250,7 +254,7 @@
   <div id="help" class="glass">
     <h3>Cómo funciona</h3>
     <p><b>Momentos.</b> Cada personaje tiene una línea de tiempo con momentos: «0 s aquí», «2 s espera», «4 s camina a la puerta». Cuando hablas se añaden momentos. Los ves en la tira bajo el chat.</p>
-    <p><b>Cámara.</b> Son tres modos, arriba del chat: <b>Toma</b> es el recorrido guardado del plano; <b>Seguir</b> acompaña al personaje elegido; <b>Libre</b> es tu vista para mirar alrededor. Toca <b>Cámara</b> en el reparto para ver sus momentos y saltar a cada uno: <code>fija la cámara aquí</code> guarda la vista actual en ese segundo y <code>mira a Elena</code> la apunta al personaje.</p>
+    <p><b>Cámara.</b> <b>Toma</b> reproduce sus claves y <b>Libre</b> te deja mirar alrededor. Toca <b>Cámara</b> en el reparto para editar cada clave: eliges su tipo (POV, seguir, primer plano, dos, general, contrapicado, picado, órbita), a quién apunta y la lente. Cada clave manda desde su segundo hasta la siguiente; «limpiar» deja solo el inicio y la seleccionada. <code>fija la cámara aquí</code> guarda la vista actual en ese segundo.</p>
     <p><b>Acciones.</b> «Saluda», «golpea» o «mira a Tomás» mueven al personaje y además se escriben en la acción del plano, para que el modelo sepa qué interpreta.</p>
     <ul>
       <li><code>Elena camina al reloj</code> · <code>Tomás espera 2 segundos</code></li>
@@ -267,8 +271,7 @@
   <aside id="console" class="glass" aria-label="Consola de dirección">
     <div id="camera-bar" role="group" aria-label="Modo de cámara">
       <span class="bar-label">Cámara</span>
-      <button type="button" data-mode="shot" aria-pressed="false" title="El recorrido de cámara guardado en el plano">Toma</button>
-      <button type="button" data-mode="follow" aria-pressed="false" title="La cámara acompaña al personaje elegido">Seguir</button>
+      <button type="button" data-mode="shot" aria-pressed="false" title="Reproduce las claves de cámara de la toma">Toma</button>
       <button type="button" data-mode="orbit" aria-pressed="false" title="Tú miras alrededor; arrastra y usa la rueda">Libre</button>
     </div>
     <div id="log" aria-live="polite"></div>
