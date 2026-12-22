@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>El Andén · recorrido 360° · AHA-3D</title>
+<style>
+  :root { color-scheme: dark; --ui: #f3f1ec; --dim: rgba(243,241,236,.68); --line: rgba(255,255,255,.16); --bg: rgba(14,19,25,.72); --accent: #ff6f91; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #10171f; font-family: "Hanken Grotesk", "Segoe UI", system-ui, sans-serif; color: var(--ui); -webkit-user-select: none; user-select: none; }
+  #scene { position: fixed; inset: 0; display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  #scene.dragging { cursor: grabbing; }
+  .hud { position: fixed; z-index: 5; pointer-events: none; }
+  #brand { top: 18px; left: 20px; }
+  #brand strong { display: block; font-size: 20px; letter-spacing: .01em; text-shadow: 0 1px 14px rgba(0,0,0,.55); }
+  #brand span { display: block; margin-top: 3px; font: 11px/1.4 "IBM Plex Mono", ui-monospace, monospace; letter-spacing: .09em; text-transform: uppercase; color: var(--dim); text-shadow: 0 1px 8px rgba(0,0,0,.7); }
+  #reset { position: fixed; z-index: 6; top: 18px; right: 18px; pointer-events: auto; padding: 8px 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--ui); font: inherit; font-size: 12.5px; cursor: pointer; backdrop-filter: blur(12px); }
+  #reset:hover { background: rgba(28,36,46,.92); }
+  #reset:focus-visible, .nav-btn:focus-visible, #enter:focus-visible, .dot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #hint { left: 50%; bottom: 118px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; padding: 8px 13px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); backdrop-filter: blur(12px); font-size: 12.5px; white-space: nowrap; box-shadow: 0 8px 24px rgba(0,0,0,.25); transition: opacity .5s ease; }
+  #hint.fade { opacity: 0; }
+  #hint kbd { display: inline-block; min-width: 20px; padding: 1px 5px; border-radius: 5px; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.1); font: 11px/1.5 "IBM Plex Mono", ui-monospace, monospace; text-align: center; }
+  #hint .sep { width: 1px; height: 14px; background: var(--line); }
+  #enter { position: fixed; z-index: 8; left: 50%; top: 43%; transform: translateX(-50%); padding: 11px 19px; border-radius: 999px; border: 1px solid var(--line); background: rgba(14,19,25,.82); color: var(--ui); font: inherit; font-size: 13.5px; cursor: pointer; backdrop-filter: blur(12px); box-shadow: 0 8px 26px rgba(0,0,0,.3); transition: opacity .3s ease, transform .3s ease; }
+  #enter:hover { background: rgba(28,36,46,.94); }
+  #enter.hidden { opacity: 0; pointer-events: none; transform: translateX(-50%) translateY(6px); }
+
+  /* Bottom navigation */
+  #nav { position: fixed; z-index: 6; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(760px, calc(100vw - 28px)); padding: 12px 16px 11px; border-radius: 18px; background: var(--bg); border: 1px solid var(--line); backdrop-filter: blur(14px); box-shadow: 0 12px 34px rgba(0,0,0,.3); display: flex; flex-direction: column; gap: 9px; }
+  #nav-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  #stop { min-width: 0; }
+  #stop small { display: block; font: 10.5px/1.4 "IBM Plex Mono", ui-monospace, monospace; letter-spacing: .09em; text-transform: uppercase; color: var(--dim); }
+  #stop strong { display: block; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #arrows { display: flex; gap: 7px; flex: none; }
+  .nav-btn { pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 11px; border: 1px solid var(--line); background: rgba(255,255,255,.07); color: var(--ui); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: background .2s ease, opacity .2s ease; white-space: nowrap; }
+  .nav-btn:hover { background: rgba(255,255,255,.16); }
+  .nav-btn[disabled] { opacity: .32; cursor: default; pointer-events: none; }
+  #dots { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
+  .dot { pointer-events: auto; flex: 1; display: flex; flex-direction: column; gap: 5px; padding: 2px 0; border: 0; background: none; color: var(--dim); font: inherit; font-size: 10.5px; cursor: pointer; text-align: center; min-width: 0; }
+  .dot i { display: block; height: 4px; border-radius: 99px; background: rgba(255,255,255,.18); transition: background .25s ease, height .25s ease; }
+  .dot span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .8; transition: color .25s ease, opacity .25s ease; }
+  .dot:hover i { background: rgba(255,255,255,.4); }
+  .dot.on { color: var(--ui); }
+  .dot.on i { background: var(--accent); height: 5px; }
+  .dot.on span { opacity: 1; font-weight: 600; }
+
+  /* End-of-path hint */
+  #edge { position: fixed; z-index: 7; left: 50%; bottom: 134px; transform: translateX(-50%); padding: 8px 14px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); font-size: 12.5px; opacity: 0; pointer-events: none; transition: opacity .3s ease; white-space: nowrap; }
+  #edge.show { opacity: 1; }
+
+  /* Loading + transition */
+  #loader { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: radial-gradient(120% 90% at 50% 35%, #263544 0%, #101820 72%); transition: opacity .5s ease; }
+  #loader.done { opacity: 0; pointer-events: none; }
+  #loader h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  #loader p { margin: 0; font: 12px/1.5 "IBM Plex Mono", ui-monospace, monospace; color: var(--dim); letter-spacing: .06em; text-transform: uppercase; text-align: center; padding: 0 20px; }
+  #bar { width: min(320px, 70vw); height: 3px; border-radius: 99px; background: rgba(255,255,255,.13); overflow: hidden; }
+  #bar i { display: block; height: 100%; width: 0%; background: var(--accent); transition: width .25s ease; }
+  #fade { position: fixed; inset: 0; z-index: 10; background: #070b0f; opacity: 0; pointer-events: none; transition: opacity .28s ease; }
+  #fade.on { opacity: 1; }
+  #error { position: fixed; z-index: 30; left: 50%; top: 50%; transform: translate(-50%,-50%); max-width: 440px; padding: 18px 20px; border-radius: 14px; background: #1b232d; border: 1px solid var(--line); font-size: 14px; line-height: 1.5; display: none; }
+
+  @media (max-width: 700px) {
+    #brand strong { font-size: 17px; }
+    #hint { display: none; }
+    .dot span { display: none; }
+    #dots { gap: 5px; }
+    #nav { bottom: 10px; padding: 10px 12px; border-radius: 15px; }
+    #stop strong { font-size: 14px; }
+    .nav-btn { padding: 9px 10px; }
+    .nav-btn .long { display: none; }
+    #reset { top: 14px; right: 14px; }
+    #brand { top: 14px; left: 14px; }
+    #enter { top: 48%; }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Vista panorámica 360° de El Andén"></canvas>
+
+<div id="brand" class="hud"><strong>El Andén</strong><span>Recorrido 360° · renders Cycles de AHA-3D</span></div>
+<button id="reset" type="button">Reiniciar vista</button>
+
+<div id="hint" class="hud">
+  <span>Arrastra para <b>mirar</b></span>
+  <span class="sep"></span>
+  <span><kbd>W</kbd><kbd>S</kbd> avanzar / retroceder</span>
+  <span class="sep"></span>
+  <span><kbd>A</kbd><kbd>D</kbd> girar</span>
+  <span class="sep"></span>
+  <span>Rueda: zoom</span>
+</div>
+
+<button id="enter" type="button">Haz clic para entrar →</button>
+<div id="edge" class="hud"></div>
+
+<div id="nav" role="navigation" aria-label="Paradas del recorrido">
+  <div id="nav-top">
+    <div id="stop"><small id="stop-count">Parada 1 de 8</small><strong id="stop-name">Extremo sur</strong></div>
+    <div id="arrows">
+      <button id="prev" class="nav-btn" type="button" aria-label="Parada anterior">← <span class="long">Anterior</span></button>
+      <button id="next" class="nav-btn" type="button" aria-label="Parada siguiente"><span class="long">Siguiente</span> →</button>
+    </div>
+  </div>
+  <div id="dots"></div>
+</div>
+
+<div id="fade"></div>
+<div id="loader"><h1>El Andén</h1><p id="status">Cargando panorámica Cycles…</p><div id="bar"><i></i></div></div>
+<div id="error" role="alert"></div>
+
+<script type="importmap">
+{ "imports": { "three": "./three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+// Walking order, south -> north along the platform (rendered from AHA scene.blend in Cycles).
+const NODES = [
+  { id: '00-sur', label: 'Extremo sur', note: 'El andén desde el inicio de la plataforma', file: './aha-tour/pano-00-sur.jpg' },
+  { id: '01-anden-sur', label: 'Andén sur', note: 'Tren, marquesina y edificio de la estación', file: './aha-tour/pano-01-anden-sur.jpg' },
+  { id: '02-anden', label: 'Andén', note: 'Bajo la marquesina acristalada', file: './aha-tour/pano-02-anden.jpg' },
+  { id: '03-reloj', label: 'El reloj', note: 'Columnas de hierro fundido y reloj de estación', file: './aha-tour/pano-03-reloj.jpg' },
+  { id: '04-marquesina', label: 'Marquesina', note: 'Bancos, farolas y fachada de ladrillo', file: './aha-tour/pano-04-marquesina.jpg' },
+  { id: '05-tren', label: 'El tren', note: 'Los coches Pullman junto al andén', file: './aha-tour/pano-05-tren.jpg' },
+  { id: '06-locomotora', label: 'La locomotora', note: 'Atlantic No. 7 y la niebla del amanecer', file: './aha-tour/pano-06-locomotora.jpg', look: 0.95 },
+  { id: '07-norte', label: 'Extremo norte', note: 'Final de la plataforma, mar y niebla', file: './aha-tour/pano-07-norte.jpg' },
+];
+
+const canvas = document.getElementById('scene');
+const loaderEl = document.getElementById('loader');
+const statusEl = document.getElementById('status');
+const barEl = document.querySelector('#bar i');
+const errorEl = document.getElementById('error');
+const fadeEl = document.getElementById('fade');
+const edgeEl = document.getElementById('edge');
+const enterBtn = document.getElementById('enter');
+const hintEl = document.getElementById('hint');
+const stopCount = document.getElementById('stop-count');
+const stopName = document.getElementById('stop-name');
+const prevBtn = document.getElementById('prev');
+const nextBtn = document.getElementById('next');
+const dotsEl = document.getElementById('dots');
+
+function fail(message) {
+  errorEl.style.display = 'block';
+  errorEl.textContent = message;
+  statusEl.textContent = 'No se ha podido cargar';
+  loaderEl.classList.add('done');
+}
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+} catch (err) {
+  fail('Este navegador no ha podido iniciar WebGL: ' + err.message);
+  throw err;
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NoToneMapping;
+renderer.setClearColor(0x0a1016, 1);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(76, window.innerWidth / window.innerHeight, 0.1, 1100);
+camera.rotation.order = 'YXZ';
+
+// Equirectangular dome. geometry.scale(-1,1,1) + rotation.y = -PI/2 puts the
+// centre of each panorama (looking north along the platform) at -Z for yaw 0.
+const domeGeometry = new THREE.SphereGeometry(500, 96, 48);
+domeGeometry.scale(-1, 1, 1);
+const domeMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false, depthWrite: false, toneMapped: false });
+const dome = new THREE.Mesh(domeGeometry, domeMaterial);
+dome.rotation.y = -Math.PI / 2;
+scene.add(dome);
+
+const loader = new THREE.TextureLoader();
+const cache = new Map();
+const state = { index: 0, yaw: 0, pitch: 0, targetYaw: 0, targetPitch: 0, fov: 76, targetFov: 76, dragging: false, lastX: 0, lastY: 0, navigating: false, ready: false };
+const keys = new Set();
+let navTimer = 0;
+let navToken = 0;
+
+function abortNavigation(message) {
+  navToken++;
+  state.navigating = false;
+  clearTimeout(navTimer);
+  fadeEl.classList.remove('on');
+  if (message) showEdge(message);
+}
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const mod = (a, n) => ((a % n) + n) % n;
+
+function showEdge(text) {
+  edgeEl.textContent = text;
+  edgeEl.classList.add('show');
+  clearTimeout(showEdge.t);
+  showEdge.t = setTimeout(() => edgeEl.classList.remove('show'), 2200);
+}
+
+function loadTexture(node, onReady) {
+  if (cache.has(node.id)) {
+    const cached = cache.get(node.id);
+    if (cached.image && cached.image.complete) { onReady(cached); return; }
+    const img = new Image();
+    img.onload = () => { cached.needsUpdate = true; onReady(cached); };
+    img.onerror = () => fail('No se ha podido cargar la panorámica ' + node.file);
+    img.src = node.file;
+    return;
+  }
+  const tex = loader.load(
+    node.file,
+    () => onReady(tex),
+    undefined,
+    () => {
+      cache.delete(node.id);
+      if (firstLoad) {
+        abortNavigation('');
+        fail('No se ha podido cargar la panorámica ' + node.file);
+      } else {
+        abortNavigation('No se ha podido cargar esta panorámica. Prueba con otra parada.');
+      }
+    }
+  );
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  cache.set(node.id, tex);
+}
+
+function preloadNeighbours(i) {
+  for (const d of [-1, 1, 2]) {
+    const n = NODES[i + d];
+    if (n) {
+      const img = new Image();
+      img.src = n.file;
+    }
+  }
+}
+
+function updateChrome() {
+  const n = NODES[state.index];
+  stopCount.textContent = `Parada ${state.index + 1} de ${NODES.length}`;
+  stopName.textContent = n.label;
+  prevBtn.disabled = state.index === 0;
+  nextBtn.disabled = state.index === NODES.length - 1;
+  [...dotsEl.children].forEach((el, i) => {
+    el.classList.toggle('on', i === state.index);
+    el.setAttribute('aria-current', i === state.index ? 'true' : 'false');
+  });
+}
+
+let firstLoad = true;
+function goTo(index, opts = {}) {
+  index = clamp(index, 0, NODES.length - 1);
+  if (!firstLoad && index === state.index) return;
+  if (state.navigating) return;
+  state.navigating = true;
+  const token = ++navToken;
+  // Never leave the user trapped if an image stalls: release the lock after 9 s.
+  clearTimeout(navTimer);
+  navTimer = setTimeout(() => {
+    if (state.navigating) abortNavigation('La panorámica tarda demasiado. Prueba otra vez.');
+  }, 9000);
+
+  statusEl.textContent = 'Cargando panorámica Cycles…';
+  if (firstLoad) barEl.style.width = '45%';
+
+  const apply = () => {
+    const node = NODES[index];
+    loadTexture(node, (tex) => {
+      if (token !== navToken) return;
+      domeMaterial.map = tex;
+      domeMaterial.needsUpdate = true;
+      state.index = index;
+      // Going forward: face north (or the stop's own view, e.g. the locomotive to the left).
+      // Going back: turn around and face south.
+      if (!firstLoad) state.targetYaw = opts.yaw !== undefined ? opts.yaw : (opts.back ? Math.PI : (node.look || 0));
+      state.yaw = state.targetYaw;
+      state.targetPitch = 0;
+      state.pitch = 0;
+      state.navigating = false;
+      clearTimeout(navTimer);
+      updateChrome();
+      preloadNeighbours(index);
+      if (firstLoad) {
+        firstLoad = false;
+        state.ready = true;
+        loaderEl.classList.add('done');
+        statusEl.textContent = 'Lista';
+        barEl.style.width = '100%';
+      } else {
+        requestAnimationFrame(() => fadeEl.classList.remove('on'));
+      }
+    });
+  };
+
+  if (firstLoad) {
+    apply();
+    return;
+  }
+  fadeEl.classList.add('on');
+  setTimeout(apply, 300);
+}
+
+function resetView() {
+  state.targetYaw = NODES[state.index].look || 0;
+  state.targetPitch = 0;
+  state.targetFov = 76;
+}
+
+// Dots
+NODES.forEach((n, i) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'dot';
+  b.innerHTML = `<i></i><span>${n.label}</span>`;
+  b.title = n.note;
+  b.addEventListener('click', () => goTo(i));
+  dotsEl.appendChild(b);
+});
+
+prevBtn.addEventListener('click', () => step(-1));
+nextBtn.addEventListener('click', () => step(1));
+document.getElementById('reset').addEventListener('click', resetView);
+
+function step(dir) {
+  if (state.navigating) return;
+  const target = state.index + dir;
+  if (target < 0) { showEdge('Estás en el extremo sur del recorrido'); return; }
+  if (target >= NODES.length) { showEdge('Estás en el extremo norte del recorrido'); return; }
+  goTo(target, { back: dir < 0 });
+}
+
+// ---------------------------------------------------------------------------
+// Look controls: drag / touch, A-D slow turn, wheel zoom
+// ---------------------------------------------------------------------------
+canvas.addEventListener('pointerdown', (e) => {
+  enterBtn.classList.add('hidden');
+  hintEl.classList.add('fade');
+  state.dragging = true;
+  state.lastX = e.clientX;
+  state.lastY = e.clientY;
+  canvas.classList.add('dragging');
+  try { canvas.setPointerCapture?.(e.pointerId); } catch {}
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!state.dragging) return;
+  const dx = e.clientX - state.lastX;
+  const dy = e.clientY - state.lastY;
+  state.lastX = e.clientX;
+  state.lastY = e.clientY;
+  const k = 0.0019 * (state.fov / 76);
+  state.targetYaw += dx * k;
+  state.targetPitch = clamp(state.targetPitch + dy * k * 0.85, -1.05, 1.05);
+});
+function endDrag() { state.dragging = false; canvas.classList.remove('dragging'); }
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  state.targetFov = clamp(state.targetFov + Math.sign(e.deltaY) * 4.5, 46, 94);
+}, { passive: false });
+
+enterBtn.addEventListener('click', () => {
+  enterBtn.classList.add('hidden');
+  hintEl.classList.add('fade');
+  window.focus();
+});
+
+const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+window.addEventListener('keydown', (e) => {
+  if (MOVE_KEYS.has(e.code)) { keys.add(e.code); e.preventDefault(); }
+  if (e.repeat) return;
+  if (e.code === 'KeyW' || e.code === 'ArrowUp') step(1);
+  if (e.code === 'KeyS' || e.code === 'ArrowDown') step(-1);
+  if (e.code === 'KeyR') resetView();
+  if (e.code === 'Home') goTo(0);
+  if (e.code === 'End') goTo(NODES.length - 1);
+});
+window.addEventListener('keyup', (e) => keys.delete(e.code));
+window.addEventListener('blur', () => keys.clear());
+
+// Simple touch swipe also works through pointer events above.
+
+// ---------------------------------------------------------------------------
+// Loop
+// ---------------------------------------------------------------------------
+const clock = new THREE.Clock();
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  // Keyboard turning (A/D or left/right arrows)
+  const turn = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+  if (turn !== 0) state.targetYaw += turn * dt * 1.5;
+
+  // Frame-rate independent smoothing.
+  const k = 1 - Math.exp(-dt * 13);
+  state.yaw += (state.targetYaw - state.yaw) * k;
+  state.pitch += (state.targetPitch - state.pitch) * k;
+  state.fov += (state.targetFov - state.fov) * k;
+
+  camera.rotation.y = state.yaw;
+  camera.rotation.x = state.pitch;
+  camera.fov = state.fov;
+  camera.updateProjectionMatrix();
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false);
+}
+window.addEventListener('resize', resize);
+resize();
+// Small hook for automated checks (must exist before the first panorama callback can fire).
+window.__tour = { state, get ready() { return state.ready; }, goTo, step };
+updateChrome();
+goTo(0);
+frame();
+</script>
+</body>
+</html>
